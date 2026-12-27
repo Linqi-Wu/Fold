@@ -109,6 +109,25 @@ class Requests(unittest.TestCase):
         self.check('pick', '根据这个附件写一封回信。', '把所选的文件做个概要。', '请分别提取这两份文件的编号。',
                    'Can you explain the attached file?', 'List IDs from my attachments.')
 
+    def test_count_refers_to_exactly_the_explicit_comparison_inputs(self):
+        pair = '读取「晨.txt」和「暮.md」，核对班次，若这两份完全一致才新建「轮值.txt」，只写原值。'
+        for marker in ('这两份', '这二份材料', '这2份原件', '这两个文件', '这2个文档'):
+            self.check('auto', pair.replace('这两份', marker))
+        self.check('auto', pair.replace('和「暮.md」', '、午.txt、暮.md').replace('这两份', '这三份'))
+        self.check('pick', pair.replace('这两份', '这三份'), pair.replace('这两份', '这1份'),
+                   pair.replace('这两份', '那两份'), pair.replace('这两份', '这几份'),
+                   pair.replace('暮.md', '晨.txt'), pair.replace('暮.md', '轮值.txt'),
+                   pair.replace('和「暮.md」', ''), pair.replace('只写原值', '写入最大值'),
+                   pair.replace('这两份完全一致', '这两份和这两个文件完全一致'),
+                   pair.replace('若这两份', '若这两份附件'), '核对这两份的班次，相同时才新建「轮值.txt」。')
+
+    def test_count_does_not_supersede_history_or_permission(self):
+        pair = '读取「水星.txt」和「金星.md」，核对班次，若这两份一致才新建「轮值.txt」，只写原值。'
+        self.check('pick', '这是上次的要求。' + pair, '以前的要求如下。' + pair,
+                   pair.replace('这两份', '上轮这两份'), pair.replace('这两份', '我发来的这两份材料'),
+                   '不要读任何文件，' + pair, '请先问我是否允许读取。' + pair,
+                   '排除「金星.md」。' + pair, '比如，' + pair, pair + '否则请另外创建「补充.txt」。')
+
     def test_request_without_english_filename(self):
         self.check('pick', 'What does the document say?', 'Could you summarize my report?',
                    'Read a spreadsheet and check the totals.', 'Who is in charge according to the file?')

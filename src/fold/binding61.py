@@ -14,9 +14,13 @@ class NeedSources(ValueError):
         super().__init__(message)
 
 
+class EditAgreement(ValueError):
+    """A fixable conditional-copy request. No files or permissions are retained."""
+
+
 def picker_event(exc, request):
     """Return only correlation data. No question, local paths or model input."""
-    if (not isinstance(exc, NeedSources) or not isinstance(request, dict)
+    if (not isinstance(exc, (NeedSources,EditAgreement)) or not isinstance(request, dict)
             or request.get('action')!='ask' or request.get('mode','smart')!='smart'
             or 'attachments' in request or request.get('temporary47') or request.get('once48') is not None):
         return {}
@@ -25,6 +29,9 @@ def picker_event(exc, request):
     if (type(serial) is not int or not 0<serial<2**53 or type(thread) is not str
             or (thread and not re.fullmatch('[a-f0-9]{32}',thread))):
         return {}
+    if isinstance(exc,EditAgreement):
+        if request.get('reuse59') is not None or request.get('origin47'):return {}
+        return dict(editAgreement=True,request61=serial,thread47=thread)
     return dict(pick61=True,request61=serial,thread47=thread)
 
 

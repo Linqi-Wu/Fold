@@ -332,6 +332,7 @@ tests/test_alpha3.py
 tests/test_alpha4.py
 tests/test_alpha5.py
 tests/test_alpha6.py
+tests/test_alpha7.py
 tests/test_attachments57.py
 tests/test_background_mode.py
 tests/test_binding61.py

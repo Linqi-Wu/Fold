@@ -1076,6 +1076,44 @@ const same57=(a,b)=>a.normalize('NFKC').toLowerCase()===b.normalize('NFKC').toLo
 // A request for sources happens before a turn is saved. Keep the original
 // locally, not in history, and leave the editor available for the next draft.
 const source61={serial:0,pending:null,question:''};
+// Only the live, rejected request can offer its text for editing. A saved
+// transcript, matching error text or identical new message cannot recreate it.
+let agreementEdit=null;
+function syncAgreementEdit(){
+ const r=agreementEdit,h=chat47,q=queue97,button=$('#editAgreement');
+ if(!r)return;
+ const pending=source61.pending===r;
+ if(page!=='chat'||selected||!smart57()||!ready()||first70()||stopped92||recordingState()||
+    h.loading||h.broken||h.id!==r.id||h.epoch!==r.epoch||!r.folder||store.folder!==r.folder||
+    (h.id&&(h.data?.id!==h.id||h.folder59!==r.folder))||has57()||source57.pending||source61.question||
+    retry71||r.pick||source61.serial!==r.request||q.wait.length||
+    (q.active&&(q.active.stop||q.active.lane!==q.visible))||
+    (pending?!busy:busy||source61.pending||q.active||!r.error)||
+    (r.error?messages.at(-2)!==r.bubble||messages.at(-1)!==r.error:messages.at(-1)!==r.bubble)){
+  agreementEdit=null;
+  button?.parentElement.remove();
+  return
+ }
+ if(!button||pending)return;
+ const p=$('#prompt');
+ button.disabled=!!p.value||p.readOnly;
+ button.textContent=button.disabled?ui31('清空草稿后可编辑原请求','Clear the draft to edit the original request'):
+  ui31('编辑原请求','Edit original request')
+}
+function editOriginalRequest(ev,button){
+ syncAgreementEdit();
+ const r=agreementEdit,p=$('#prompt');
+ if(!ev.isTrusted||!r?.error||busy||!button.isConnected||button!==$('#editAgreement')||
+    button.dataset.id!==String(r.request)||composing86||$('#popup').open||p.readOnly||p.value)return;
+ p.value=r.text;
+ agreementEdit=null;
+ button.parentElement.remove();
+ renderSources57()
+}
+// A pointer click can restore the text without taking focus from the editor.
+document.addEventListener('mousedown',ev=>{
+ if(ev.button===0&&ev.target.closest('#editAgreement'))ev.preventDefault()
+});
 // A transient hint, never a grant. Keep the original text on the host and
 // never infer a retry by inspecting an error string or a historical reply.
 let retry71=null;
@@ -1224,6 +1262,7 @@ function pickerHint61(){
   t('请选择要读取的文件，或改写问题后再发送。原样新建时，请用引号标出正文。','Select files or rephrase your question before sending again. To create a file from your text, quote the exact text.')+'</small>'
 }
 $('#prompt').addEventListener('input',()=>{
+ if(agreementEdit)syncAgreementEdit();
  if(typeof syncChat86==='function')syncChat86();
  if(source61.pending)source61.pending.edited=true;
  if(source57.pending)source57.pending.edited=true;
@@ -1295,6 +1334,7 @@ function warn57(){
  notify(ui31('来源仅限智能模式。请先移除来源，再切换模式。','Sources require Smart mode. Remove them before switching modes.'),true)
 }
 function renderSources57(){
+ if(agreementEdit)syncAgreementEdit();
  if(typeof syncChat86==='function')syncChat86();
  refreshRoute88();
  const box=$('#attachments57'),t=ui31,files=source57.names;
@@ -1732,6 +1772,7 @@ document.addEventListener('click',ev=>{
   case 'help':popup(ui31('使用控制中心','Using Fold'),ui31('<div class="col"><b>开始任务</b><p>将材料放入工作区，选择文件或输入一句话。例：读取“明细.xlsx”，按产品分组，合计数量，新建“汇总.xlsx”。</p><b>任务模式</b><p>智能选择可读取当前工作区根目录中最多六份本地材料。请先移出不相关的文件，纯聊天请选择本地问答。自主编排会先找本地明细、只读技能与已保存组合，展示计划后等待授权。自主任务支持本地材料，办公汇总用于计算，普通计划可以从零创建文档。用“精确提取「台账.xlsx」金额合计”核对数字，加上“，保存为「汇总.docx」”可在批准后新建文件。选择 MCP 工具会将本次任务交给插件中心。请先在插件中心启用已核验的服务。本地问答不会调用工具。普通对话自动保存在本机。历史对话可搜索和恢复，临时对话不保存。</p><b>批准与暂停</b><p>普通审批只允许本次计划新建文件。定时任务默认只规划，在任务调度单独授权后可按指定范围自动新建。暂停在步骤结束后生效。任务记录、偏好和技能保存在本机 LocalData。请勿输入密码或敏感信息。</p></div>','<div class="col"><b>Start a task</b><p>Add files to Workspace. Pick a file or type a task, such as “Read Details.xlsx, group by product and sum quantities into Summary.xlsx.”</p><b>Task modes</b><p>Smart mode can read up to six files in the workspace root. Keep unrelated files out of the workspace. Choose Local chat for conversation only. Orchestration finds local files, read-only skills and saved sequences, then waits for approval. Use autonomous mode for local materials, office mode for calculations or a basic plan for new documents. For verified extraction in Chinese, try 精确提取「data.xlsx」金额合计. Add ，保存为「total.docx」 to create a document after approval. Enable a trusted service in Plugins before using MCP. Local chat uses no tools. Regular chats are saved locally and can be resumed. Temporary chats are not saved.</p><b>Approval and pause</b><p>Approval allows creation only within this plan. Schedules plan by default and need separate approval for automatic creation. Pausing takes effect after the current step. Fold stores history, preferences and skills in LocalData. Avoid entering passwords or sensitive information.</p></div>'));break;
   case 'close':$('#popup').close();break;
   case 'send':ask();break;
+  case 'editAgreement':editOriginalRequest(ev,b);break;
   case 'verify72':if(ev.isTrusted!==false&&b.isConnected!==false&&b.dataset.id===String(id))verify72(id);break;
   case 'open':if(b.closest('#hits'))$('#popup').close();openId(id);break;
   case 'filter':filter=key;draw();break;
@@ -1789,6 +1830,9 @@ function syncDesktopSkills(routes){
 }
 function receive(m){
  if(intercept97(m))return;
+ // Only a known earlier dispatch can be discarded. Keep ordinary errors visible.
+ if(m.type==='error'&&m.editAgreement===true&&busy&&source61.pending&&
+    Number.isSafeInteger(m.request61)&&m.request61>0&&m.request61<source61.pending.request)return;
  if(m.type==='checkFormat87'){result87(m);return}
  if(m.type==='compareFiles84'){result84(m);return}
  // Routine status pulses do not constitute another command. Workspace and
@@ -1877,7 +1921,12 @@ function receive(m){
    if(page==='pipe'){pipeError=m.text;draw(true)}
    if(page==='plugins'){hubError=m.text;draw(true)}
    if(page==='desk'){deskError=m.text;draw()}
-   if(page==='chat'&&!selected&&messages.length){messages.push({user:false,text:m.text});draw(true)}
+   if(page==='chat'&&!selected&&messages.length){
+    const error={user:false,text:m.text},r=agreementEdit;
+    if(m.editAgreement===true&&busy&&r&&source61.pending===r&&r.request===m.request61&&
+       r.id===m.thread47&&messages.at(-1)===r.bubble)r.error=error;
+    messages.push(error);draw(true)
+   }
    notify(m.text,true);break;
  case 'metrics':
    stats=m;series.push({cpu:m.cpu,ram:m.ram.pct,gpu:m.gpu?.pct,vram:m.gpu?m.gpu.used/m.gpu.total*100:null});if(series.length>30)series.shift();
@@ -2022,6 +2071,7 @@ function draft47(){
 }
 function startView47(id,temp=false){
  forget72();
+ agreementEdit=null;
  retry71=null;
  const h=chat47;
  settle57(true);
@@ -2105,7 +2155,13 @@ function chatBody47(){
    const job=store.jobs.find(j=>j.id===m.job);
    return '<button class="job47" data-h47="task" data-chat="'+m.job+'">'+ic('flow')+'<span>'+t('任务 #','Task #')+m.job+'</span>'+(job?tag(job):'')+'<span>'+esc(taskGuidance(job)||t('查看任务与结果','View task and result'))+'</span>'+ic('arrow')+'</button>'
   }
-  return m.user?'<div class="bubble mine">'+esc(m.text)+'</div>':'<div class="msg">'+logo+'<div class="bubble theirs">'+esc(m.text)+'</div></div>'+controls48(m)
+  if(m.user){
+   const edit=!busy&&agreementEdit?.error&&agreementEdit.bubble===m?
+    '<div class="actionline">'+btn('editAgreement',t('编辑原请求','Edit original request'),'','',
+     'type="button" id="editAgreement" data-id="'+agreementEdit.request+'"')+'</div>':'';
+   return '<div class="bubble mine">'+esc(m.text)+edit+'</div>'
+  }
+  return '<div class="msg">'+logo+'<div class="bubble theirs">'+esc(m.text)+'</div></div>'+controls48(m)
  }).join('')
 }
 function sendChat47(text,mode,inline=false){
@@ -2116,6 +2172,8 @@ function sendChat47(text,mode,inline=false){
  if(has57()&&(mode!=='smart'||!smart57()||source57.reselect)){warn57();return}
  const blocked=reuseProblem59();
  if(blocked){notify(blocked,true);return}
+ const editable=!first70()&&!selected&&!inline&&!source61.question&&!retry71;
+ agreementEdit=null;
  retry71=null;
  if(selected){selected=0;detail=null;post('select',{id:0})}
  const request=inline||h.temp||h.id||source61.question?null:view47.status?.root?view47.status.request:null;
@@ -2129,6 +2187,7 @@ function sendChat47(text,mode,inline=false){
   source61.pending={request:request47.request61,text:original,id:h.id,epoch:h.epoch,folder:store.folder,bubble,
    parent75:origin47||prior?.job,turn75:prior?.seq,
    missing82:inline?unnamedRequest82(text.trim()):'',expires82:Date.now()+300000}
+  if(editable)agreementEdit=source61.pending
  }
  if(source57.names.length){
   request47.attachments=source57.names.slice();

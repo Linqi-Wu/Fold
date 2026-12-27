@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.7 · Windows test candidate
+
+- 中文请求支持把核对条件和原值写入合在一句话里，也可以在多行中分别指定输出文件名、字段和原件。数量与列出的文件不一致、要求截取字段或近似比较时，会要求复核。
+- 如果请求缺少核对条件，普通智能对话提供「编辑原请求」入口。已有草稿会保留。编辑后需要手动发送，批准前不会写入。
+- Chinese requests can combine the comparison and the value to copy, or specify the filename, field and sources on separate lines. Fold checks the source count and blocks more ambiguous transformations and approximate comparisons.
+- In eligible Smart chats, **Edit original request** restores an incomplete request without replacing a draft or sending anything. The user must submit the revision and approve its plan.
+
 ## v1.0.0-alpha.6 · Windows test candidate
 
 - 核对多份原件时，可先说输出文件、分行列出条件或明确要求不一致就停止。修复了部分把有条件新建误当作普通写入计划的问题。在识别出条件但无法确定来源、字段或目标时，折页会要求澄清。

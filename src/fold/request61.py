@@ -5,6 +5,7 @@ name, count the candidates for 'single', or enforce approval and read limits.
 Always pass the original message, not this module's matching view, downstream.
 """
 import re
+import unicodedata
 
 
 _EXT = r'\.(?:txt|md|html?|xlsx?|docx?|pdf|csv|pptx?|json)(?![a-z0-9_])'
@@ -158,6 +159,27 @@ def restricted(text):
     return bool(_ASK.search(view) or _EXCLUDE.search(view) or limited_list(view))
 
 
+def _counted_agreement(text, words, prior):
+    """A single count can refer to the explicit sources in this very request."""
+    count = re.fullmatch(r'这([两二三四五六2-6])(?:份|个文件|个文档)', prior[0])
+    if (not count or _PRIOR.search(words, prior.end()) or
+            re.search(r'上次|上轮|上一轮|上一版|刚才|刚刚|先前|之前|以前|此前|前面|上面|早先|过去|上回|前一轮', text)):
+        return False
+    n = int(count[1].translate(str.maketrans('两二三四五六', '223456')))
+    # Count the destination separately. Never infer a missing name or remove
+    # a clause before asking the same parser that will validate the plan.
+    if len(_NAMED.findall(text)) != n + 1:
+        return False
+    from project56 import agreement
+    spec = agreement(text)
+    if not spec:
+        return False
+    sources = spec['sources']
+    if any(prior[0] in v for v in [*sources, spec['target'], *spec['fields']]):
+        return False
+    return len(sources) == n == len({unicodedata.normalize('NFKC', v).casefold() for v in sources})
+
+
 def classify(text: str) -> str:
     """Return chat, pick, single, all or auto. 'auto' preserves the existing router."""
     if not isinstance(text, str) or not text.strip() or len(text) > 1600:
@@ -189,16 +211,19 @@ def classify(text: str) -> str:
     named = [m for m in _NAMED.finditer(view) if not _OUTPUT.search(view[:m.start()])]
     example = _EXAMPLE.search(words)
     explain = _EXPLAIN.search(words)
-    unbound = _PRIOR.search(words) or _UNBOUND.search(words)
+    prior = _PRIOR.search(words)
+    unbound = prior or _UNBOUND.search(words)
     single = _SINGLE.search(words) or PAGE_REFERENCE.search(words)
     if not side_effect and not evidence and not unbound and not single:
         if example and (explain or _EDIT.search(words) or re.search(r'扩展名|后缀|文件名|extension|filename', words)):
             return 'chat'
         if not named and (explain or (draft and not _VAGUE.search(words))):
             return 'chat'
-    if s != view or (named and example) or _PRIOR.search(words):
+    if s != view or (named and example):
         return 'pick'
     if re.search(r'附件|附档|\b(?:attachment|attached)\b', words):
+        return 'pick'
+    if prior and not (len(named) >= 2 and _counted_agreement(text, words, prior)):
         return 'pick'
     if named:
         return 'auto'

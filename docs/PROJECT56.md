@@ -10,6 +10,16 @@
 
 > 新建「复核结果.txt」的前提是东库.txt和西库.md的箱号完全一致。只写原值，否则不要保存。
 
+也可以把核对条件和要写入的值放在一句话里。
+
+> 只有东库.txt和西库.md的箱号完全一致，才把该字段的原值写入新文件「复核结果.txt」，正文只写一次原值。
+
+如果文件名开头像动词或介词，或者字段名容易与条件中的词混淆，请用「」标明完整名称。例如「在库.txt」和「当前状态」。使用“这两份”时也要同时列出文件名，份数必须相符。
+
+在普通智能对话里，如果折页要求补充核对条件，可在原消息下点「编辑原请求」。请先保留或处理已有草稿。按钮只把文字放回空输入框，修改后需自己发送，并重新审批。这个入口仅在当前对话可用，切换会话或工作区后失效。附件、临时对话和排队请求不使用此入口。
+
+In an ordinary Smart chat, **Edit original request** can restore an incomplete conditional request to an empty composer. Review and send it yourself. A new plan still requires approval. This action is local to the current chat and workspace and excludes attached, queued and temporary requests.
+
 支持部分中文表达，尚不能理解任意改写。若提示补充信息，请逐项写明来源文件、一个字段、全部一致的条件、新文件名和仅写原值的要求。审批前请检查文件范围和核对条件。不同意计划时请拒绝。
 
 In local smart mode, name two to six single-record TXT or Markdown files and one field. You can put the destination first in the Chinese request. Review the proposed sources and condition. After approval, Fold creates a new file only if all extracted values match exactly, ignoring surrounding layout spaces. It preserves case, internal spaces and leading zeros. Unrecognized wording may need clarification.

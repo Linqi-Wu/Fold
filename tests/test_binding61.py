@@ -77,6 +77,18 @@ class Binding(unittest.TestCase):
         for serial in (True,False,1.0,0,-1,'1',2**53,None):
             self.assertFalse(picker_event(NeedSources(),dict(action='ask',request61=serial)))
 
+    def test_editable_error_correlates_only_to_the_current_plain_request(self):
+        from binding61 import EditAgreement
+        msg=dict(action='ask',mode='smart',request61=13,thread47='a'*32,text='private draft')
+        exc=EditAgreement('details')
+        self.assertEqual(picker_event(exc,msg),dict(editAgreement=True,request61=13,thread47='a'*32))
+        for delta in (dict(action='open'),dict(mode='chat'),dict(attachments=[]),dict(once48='once'),
+                      dict(origin47=2),dict(temporary47=True),dict(reuse59='last'),dict(thread47=' '),
+                      dict(request61=True),dict(request61=0),dict(request61=2**53)):
+            self.assertEqual(picker_event(exc,dict(msg,**delta)),{})
+        self.assertFalse(picker_event(ValueError('details'),msg))
+        self.assertFalse(picker_event(exc,None))
+
     def test_bad_thread(self):
         for value in ('a'*31, 'a'*33,'A'*32,0,True,None,'work.txt'):
             self.assertFalse(picker_event(NeedSources(),dict(action='ask',request61=1,thread47=value)))

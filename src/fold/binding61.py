@@ -103,7 +103,7 @@ def check_quoted(text):
 def _locate_unclear(text):
     """Highlight only a uniquely located, unconsumed clause. Never omit it."""
     if (len(text)>600 or restricted(text) or
-            text.lower().count('.txt')+text.lower().count('.md')<3):return
+            text.lower().count('.txt')+text.lower().count('.md')<2):return
     import agreement
     from journal import SECRET
     from planning import FORBIDDEN
@@ -113,10 +113,17 @@ def _locate_unclear(text):
     # half of an already validated pair as a separate missing instruction.
     from project56 import agreement as complete
     if complete(text):return
-    from agreement_parts import frame
-    evidence=frame(text)
-    if evidence and evidence.unresolved:
-        start,end=evidence.unresolved[0]
+    from agreement_parts import diagnostic
+    evidence=diagnostic(text)
+    if evidence:
+        gap,unresolved=evidence
+        if gap:raise EditAgreement(agreement._MESSAGES[gap],gap)
+        if len(unresolved)>1:
+            raise EditAgreement(
+                '已找到原件、字段、一致条件、新文件名和正文要求。还有多处说明不明确，请检查附加要求。'
+                ' / I found the sources, field, condition, new filename and content. Please check the additional requirements.')
+        start,end=unresolved[0]
+        if text[end-1] in '！？!?':end-=1
         if end-start<=200:
             from assist import inspection
             units=lambda n:len(text[:n].encode('utf-16-le','surrogatepass'))//2
@@ -126,6 +133,7 @@ def _locate_unclear(text):
                 review_text=text if inspection(text) else None,clarify_span=[units(start),units(end)])
             error.original_text=text
             raise error
+    if text.lower().count('.txt')+text.lower().count('.md')<3:return
     try:
         request=agreement._Request()
         for part in agreement._clauses(text):
@@ -165,6 +173,13 @@ def _counted_edit(text):
     except Unclear:return
     hint,gap=correction(text)
     if gap or hint==_COUNT_MISMATCH:raise EditAgreement(hint,gap)
+    from agreement_parts import diagnostic
+    if evidence:=diagnostic(text):
+        # A local explanation can replace a redundant picker, never a
+        # refusal to use the assistant or a restriction on processing.
+        from agreement import _BLOCK
+        if not any(_BLOCK.search(text[i:j]) for i,j in evidence[1]):
+            _locate_unclear(text)
     if any(m.startswith('这些') for m in markers):
         from agreement_parts import frame
         evidence=frame(text)
@@ -213,7 +228,7 @@ def smart_plan(text, request):
         if (parsed.gaps()!=['body'] or 'conditional-action' not in parsed.seen
                 or sorted(quoted)!=sorted([*parsed.names,parsed.label,parsed.target])
                 or parsed.seen.intersection(('wait','pending','defer','body-instruction'))
-                or not any((m:=agreement._DEST.fullmatch(part)) and m['verb']=='新建'
+                or 'linked-create' not in parsed.seen and not any((m:=agreement._DEST.fullmatch(part)) and m['verb']=='新建'
                            and agreement._THEN.search(m['before'].strip())
                            for part in agreement._clauses(text))):
             return text

@@ -527,8 +527,6 @@ class _Request:
         if m:=_NAMED.fullmatch(part):
             self.bind_target(m,1)
             return ''
-        if 'equality' in self.seen:
-            part=re.sub(r'^满足(?:这个|该|上述)条件(?:后|时)?(?=(?:就|才|再)'+_CREATE+')','',part)
         if part.endswith(('里','中','内')) and (located:=_DEST.fullmatch(part[:-1])):
             if not _TRANSFER.fullmatch(located['before']):raise Unclear(_OUTPUT)
             part=part[:-1]
@@ -753,9 +751,12 @@ def _sequential(goal):
     if (type(goal) is not str or not 1<=len(goal)<=1600
             or any(not x.isprintable() and x not in '\r\n\t' for x in goal)):
         raise Unclear(_HINT)
+    from agreement_parts import linked
+    parts=list(_clauses(goal))
+    if consequence:=linked(parts):return consequence
     request=_Request()
     prior=''
-    for part in _clauses(goal):
+    for part in parts:
         # A separate "only once" refers to a value only immediately after
         # an explicit transfer of that original value to the bound target.
         if (re.fullmatch(r'(?:只|仅)写入?'+_ONCE,part) and request.target

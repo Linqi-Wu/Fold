@@ -14,7 +14,7 @@ from discovery29 import GIB
 from compat33 import budgets
 from office_tools import create_document, inspect_document
 
-VERSION = 'v1.0.0-alpha.24'
+VERSION = 'v1.0.0-alpha.25'
 # Snapshot sizes for rough screening. The hub obtains current sizes and digests before download.
 PLANNERS = (
     ('Qwen/Qwen2.5-7B-Instruct-GGUF', 'qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf', 4683073632),

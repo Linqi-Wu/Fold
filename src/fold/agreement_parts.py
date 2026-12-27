@@ -642,6 +642,70 @@ _BOUND = re.compile(r'(?:(?:只有当|仅当|只有|若|如果|当)\s*)?'
                     r'(?:字段的?)?(?:原值|原始值|字段值|取值)'+a._TEST.pattern)
 
 
+# A separate consequence needs a single explicit antecedent. A pass label
+# (as opposed to a condition reference) needs a definition of "pass" too.
+_LINK = re.compile(
+    r'(?:(?:仅当|只有|若|如果|当|在)\s*)?(?:'
+    r'满足(?:这项|这一|这个|该|上述|此)?(?:条件|前提)|'
+    r'(?:这项|这一|这个|该|上述|此)?(?:条件|前提)(?:成立|满足|得到满足)|'
+    r'(?P<pass>(?:核对|比对|检查)?通过))'
+    r'(?:时|后|的情况下|的话)?\s*(?=才|再|则|就|方|$)')
+_RESULT = re.compile(r'(?:才(?:允许|能|可以|可)?|再|则|就|方可|方能)\s*(?:请)?'
+                     r'(?P<action>(?:新建|创建|另建|生成|建立).*)')
+_TITLE = re.compile(r'(?P<title>通过条件|通过标准|新建条件|创建条件)\s*[:：]\s*')
+_PASS = re.compile(r'(?:才算通过|即为通过)$')
+
+
+def linked(parts):
+    """Resolve one backwards reference. Never skip an intervening clause.
+
+    Consume names, counts, content, vetoes and formatting through the same
+    validators used by the ordinary reader. A reference is not an equality
+    test and a permission to create is not a permission to inspect later.
+    """
+    links=[(i,m) for i,p in enumerate(parts) if (m:=_LINK.match(p))]
+    if not links:return
+    if len(links)!=1:raise a.Unclear(a._EQUAL)
+    index,link=links[0]
+    tail=parts[index][link.end():]
+    action=index if tail else index+1
+    if action>=len(parts) or not (result:=_RESULT.fullmatch(tail or parts[action])):
+        raise a.Unclear(a._OUTPUT)
+    verb=result['action']
+    destination=a._DEST.fullmatch(verb) or a._IMPLIED.fullmatch(verb)
+    if not destination or destination['before']:raise a.Unclear(a._OUTPUT)
+    req=a._Request()
+    defined=False
+    for i,part in enumerate(parts):
+        if i==action:
+            if link['pass'] and not defined:raise a.Unclear(a._EQUAL)
+            if 'output' in req.seen or 'equality' not in req.seen:raise a.Unclear(a._OUTPUT)
+            if req.destination(result[0]):raise a.Unclear(a._OUTPUT)
+            if not req.target and verb.endswith(('这个文件','该文件')):raise a.Unclear(a._OUTPUT)
+            if destination.groupdict().get('verb')=='新建':req.seen.add('linked-create')
+        elif i!=index:
+            previous='equality' in req.seen
+            if previous and i<index:
+                # Between the predicate and its reference only accept
+                # independent output details or a complete mismatch veto.
+                if (veto(req,part) or detail(req,part)):continue
+                if not (a._NAMED.fullmatch(part) or a._FORMAT.fullmatch(part)):
+                    raise a.Unclear(a._EQUAL)
+            title=_TITLE.match(part)
+            passed=_PASS.search(part)
+            if title or passed:
+                part=part[title.end() if title else 0:passed.start() if passed else None].strip()
+                if previous or not a._TEST.search(part):raise a.Unclear(a._EQUAL)
+                defined=bool(passed or title['title'].startswith('通过'))
+            req.consume(part)
+            if (title or passed) and 'equality' not in req.seen:raise a.Unclear(a._EQUAL)
+            if not previous and 'equality' in req.seen:
+                if not req.label or len(req.names)<2:raise a.Unclear(a._EQUAL)
+                req.expect_count(str(len(req.names)))
+    if 'conditional-action' not in req.seen or 'defer' in req.seen:raise a.Unclear(a._EQUAL)
+    return req
+
+
 def _mark(req,part):
     """Bind one complete statement. No guessing of bare operands."""
     if item:=_INDEXED.fullmatch(part):
@@ -700,7 +764,7 @@ def _mark(req,part):
     return 'gate+action'+('+target' if link and action['title'] else '')
 
 
-def frame(text):
+def _scan_frame(text,*,diagnostic):
     """Resolve independent roles across lines without changing their order.
 
     An adjacent condition and consequence can span a comma or a line break.
@@ -712,7 +776,7 @@ def frame(text):
         return
     try:
         literals=a.literals(text)
-        if not 4<=len(literals)<=10:return
+        if not (3 if diagnostic else 4)<=len(literals)<=10:return
         segments=[]
         for fragment in re.finditer(r'[^，。；,;\r\n]+',text):
             piece=fragment[0].strip()
@@ -740,7 +804,23 @@ def frame(text):
             role=_mark(req,part)
             if role:seen.append((role,start,end))
             else:missing.append((start,end))
-        if req.gaps() or len(missing)>1:return
+        gaps=req.gaps()
+        if diagnostic:
+            # Never mix an unknown requirement with a proposed completion.
+            # Return only offsets or a gap name, not the partially bound plan.
+            if not any(role.startswith('gate+action') for role,_,_ in seen):return
+            if not missing and len(gaps)==1:return gaps[0],()
+            if missing and not gaps:return None,tuple(missing)
+            return
+        if gaps or len(missing)>1:return
         return Frame(req,tuple(seen),tuple(missing))
     except a.Unclear:
         return
+
+
+def frame(text):
+    return _scan_frame(text,diagnostic=False)
+
+
+def diagnostic(text):
+    return _scan_frame(text,diagnostic=True)

@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.25 · Windows test candidate
+
+- 可先说明核对标准，再写满足条件时要新建的文件。折页会检查「通过」指的是哪条标准，并保留原文中的文件名、数量和正文要求。
+- 分行列出核对任务时，缺少一项可单独补充。遇到无法判断的附加要求时，折页会尽量指出原句。改完需要重新发送并审批。
+
+Chinese comparison requests can refer back to one explicit equality rule. Sectioned requests can prompt for one missing detail without reopening the file picker. The revised request still needs a fresh check and approval.
+
 ## v1.0.0-alpha.24 · Windows test candidate
 
 - 在中文核对请求中按顺序识别编号清单。已列清原件时，可以用「这些文件」或「它们」指代整组。重复、缺项、数目冲突和历史引用仍需确认。

@@ -1098,6 +1098,8 @@ let agreementEdit=null;
 // Match the complete host notice. Slashes in arbitrary errors, paths and
 // conversation text are content, never a language selector.
 const agreementNotices=new Map([
+ ['已找到原件、字段、一致条件、新文件名和正文要求。请只说明标出的这句对任务有什么影响。','I found the sources, field, condition, new filename and content. How does the highlighted part affect the task?'],
+ ['已找到原件、字段、一致条件、新文件名和正文要求。还有多处说明不明确，请检查附加要求。','I found the sources, field, condition, new filename and content. Please check the additional requirements.'],
  ['核对后，什么情况下可以新建文件，里面写什么？','When may I create the file after comparing, and what should it contain?'],
  ['条件不完整或有其他要求。请分开说明来源、核对字段、一致条件和新文件名。','Review sources, field, condition and destination.'],
  ['请给每个文件名和核对字段分别加上成对的引号，例如“文件名”和“字段名”。','Use paired quotes around each filename and the field, for example “filename” and “field”.'],

@@ -2,6 +2,16 @@
 
 ## 当多份原件一致时才写入
 
+### 分句示例 / Referring to a condition
+
+> 请核对「仓单.txt」和「装箱单.md」里的「箱号」。
+> 通过条件：两份原值必须完全一致。
+> 核对通过后才新建「箱签.txt」。正文只写一遍原值。
+
+在同一条消息中写出原件和字段，再给出一条明确的核对标准。新文件名和正文可以单独成句。「通过」必须有明确的定义。计划需要审批，遇到不一致会停下。不要把额外审批、稍后才可读取等限制当作可省略的背景。
+
+Give the files, field and one exact match rule in the same request. A reference to passing the check needs a definition. Review the plan and approve it separately. Differences block creation.
+
 ### 编号示例 / Numbered inputs
 
 在新对话里一次发送以下内容。原件数量必须和清单一致。序号从一开始，逐行递增，标记保持一致。

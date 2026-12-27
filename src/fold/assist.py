@@ -133,7 +133,12 @@ def _recognize(text,*,partial):
     from agreement_parts import delayed_access,frame
     if delayed_access(text):return
     if not partial and (evidence:=frame(text)) and evidence.unresolved:return
-    if _DEPENDENCY.search(re.sub(r'\s+','',surrounding)):return
+    compact=re.sub(r'\s+','',surrounding)
+    # This reviewer can check a single literal equality clause. It cannot
+    # verify an indirect condition, a pass definition or an outside reply.
+    if (_DEPENDENCY.search(compact) or re.search(
+            r'通过|(?:条件|前提)(?:成立|满足|得到满足)|满足(?:这项|这一|这个|该|上述|此)?(?:条件|前提)|'
+            r'收到|回复|答复|消息后|批准后|签字后',compact)):return
     if partial:
         # Unfamiliar context may be displayed for correction, never elided
         # to synthesize a command. Keep the exact input for the single click.

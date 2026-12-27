@@ -364,6 +364,7 @@ tests/test_conversations47.py
 tests/test_core54.py
 tests/test_counted17.py
 tests/test_delivery50.py
+tests/test_diagnostic25.py
 tests/test_diff80.py
 tests/test_draft21.py
 tests/test_draft22.py
@@ -404,6 +405,7 @@ tests/test_inputs24.py
 tests/test_intent55.py
 tests/test_language31.py
 tests/test_layers93.py
+tests/test_links25.py
 tests/test_listing83.py
 tests/test_literal68.py
 tests/test_local70.py

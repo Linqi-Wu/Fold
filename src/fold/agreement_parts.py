@@ -427,24 +427,58 @@ def declaration(request, text):
 
 
 _SAME_SET = r'(?:它们|(?:这些|上述|以上|每份|各份|所有)'+_DOCUMENT+r')'
-_SET_FIELD = re.compile(a._INSPECT+_SAME_SET+a._PLACE+r'?的'+_FIELD+r'(?:这一[栏项列]|的原值)?')
-_SET_VALUE = re.compile(_SAME_SET+a._PLACE+r'?的(?:字段)?(?:原值|原始值)')
+# A collective noun in the *field selector* refers to one earlier group.
+# It cannot be used as a count in the creation rule or a file declaration.
+_LISTED = r'(?:上面|上文|前面|以上|这里)(?:所)?列(?:出)?的'
+_GROUP_REFERENCE = (r'(?:'+_SAME_SET+r'|这(?:一)?组'+_DOCUMENT+r'|这几份'+_DOCUMENT+r'?|'
+                    r'这几个'+_DOCUMENT+r'|'+_LISTED+_DOCUMENT+r'|'
+                    r'(?:上述|以上|'+_LISTED+r')'+_NUMBER+_DOCUMENT+r'?)')
+_SELECT_GROUP = r'(?:请|请帮我|帮我|麻烦你?)?'+a._INSPECT+r'\s*(?P<reference>'+_GROUP_REFERENCE+r')'
+_SET_FIELD = re.compile(_SELECT_GROUP+a._PLACE+r'?的'+_FIELD+r'(?:这一[栏项列]|的原值)?')
+_SET_COLUMN = re.compile(_SELECT_GROUP+a._PLACE+r'的\s*(?P<label>'+_BARE+r')')
+_EMBEDDED_GROUP = re.compile(
+    r'(?:'+_GROUP_REFERENCE+r'|'+_DOCUMENT+r'|附件|附档)'+a._PLACE+r'?的|'
+    r'随(?:信|文|函|件|邮件|消息)?附|转发的|(?:另(?:一)?|那|其余|其他|剩下的)组')
 
 
-def refer_to_inputs(request,*,before_target=False):
+def contains_group(token):
+    """An unquoted field cannot smuggle in a second source selection."""
+    return bool(_EMBEDDED_GROUP.search(token))
+_SET_VALUE = re.compile(r'(?P<reference>'+_SAME_SET+r')'+a._PLACE+r'?的(?:字段)?(?:原值|原始值)')
+
+
+def refer_to_inputs(request,mention,*,before_target=False):
     # A plural reference can only point back to a complete named set.
     # Lock its size so that later numbered entries cannot silently extend it.
     if not 2<=len(request.names)<=6 or (not before_target and (request.target or 'output' in request.seen)):
         raise a.Unclear(a._SOURCES)
     request.expect_count(str(len(request.names)))
     request.seen.add('same-inputs')
+    request.references.append(mention)
+
+
+def reference_view(text,request):
+    """Exclude only proven group mentions from the prior-turn detector.
+
+    Neither the input nor the executable request is rewritten. A second
+    occurrence in a title, field, or unknown clause invalidates this view.
+    """
+    view=text
+    for mention in sorted(set(request.references),key=len,reverse=True):
+        if text.count(mention)!=request.references.count(mention):return
+        if any(mention in value for value in [*request.names,request.label,request.target]):return
+        view=view.replace(mention,'#')
+    return view
 
 
 def selection(request, text):
     """Read both operands of a comparison at their original boundaries."""
     if paired_fields(request,text):return True
-    if repeated:=_SET_FIELD.fullmatch(text):
-        refer_to_inputs(request)
+    if repeated:=_SET_FIELD.fullmatch(text) or _SET_COLUMN.fullmatch(text):
+        if repeated.re is _SET_COLUMN and a._TEST.search(repeated['label']):
+            raise a.Unclear(a._FIELD)
+        refer_to_inputs(request,repeated['reference'])
+        if repeated['number']:request.expect_count(repeated['number'])
         request.field_name(repeated['label'])
         return True
     if 'current' in request.seen and request.label and re.fullmatch(r'(?:不用管|无需核对)其他字段',text):
@@ -490,8 +524,8 @@ def unframe(prefix,test):
 
 def qualifier(request,prefix,*,negative=False,before_target=False):
     """Check the subject of a comparison, separately from its polarity."""
-    if not negative and _SET_VALUE.fullmatch(prefix) and prefix.startswith(('它们','这些','上述','以上')):
-        refer_to_inputs(request,before_target=before_target)
+    if not negative and (group:=_SET_VALUE.fullmatch(prefix)) and prefix.startswith(('它们','这些','上述','以上')):
+        refer_to_inputs(request,group['reference'],before_target=before_target)
         return True
     inverted=_INVERTED.fullmatch(prefix)
     text=inverted['scope'] if inverted else prefix
@@ -602,7 +636,7 @@ def delayed_access(text):
             if _AFTER.match(re.sub(r'^(?:请|帮我|帮忙|麻烦你?|我想|想要|想)+','',compact)):
                 return True
             if pending and _ACCESS.match(compact) and (re.search(r'\.(?:txt|md)',part,re.I)
-                    or caption(part) or _SET_FIELD.fullmatch(part)):
+                    or caption(part) or _SET_FIELD.fullmatch(part) or _SET_COLUMN.fullmatch(part)):
                 return True
         # An unqualified, independent source statement can follow a complete
         # creation rule. A read between an if and its consequence cannot.
@@ -714,7 +748,7 @@ def _mark(req,part):
     if header:=source_header(part):
         if not re.fullmatch(a._GROUP,part[header.end():],re.I):raise a.Unclear(a._SOURCES)
         if declaration(req,part):return 'source+field' if header.groupdict().get('label') else 'source'
-    if _SET_FIELD.fullmatch(part) and selection(req,part):return 'field'
+    if (_SET_FIELD.fullmatch(part) or _SET_COLUMN.fullmatch(part)) and selection(req,part):return 'field'
     if group:=_INPUTS.fullmatch(part):
         if group['number']:req.expect_count(group['number'])
         req.sources(group['names'])

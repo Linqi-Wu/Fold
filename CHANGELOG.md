@@ -1,5 +1,13 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.26 · Windows test candidate
+
+- 同一条消息已列出全部原件时，折页可以理解「这组文件」「上面列出的文件」等指代。声明的份数必须和清单相符。只缺一项时，支持在原请求里补充。
+- 当附件来源或候选清单不明确时，限制模型复核，避免替用户选择原件。
+- 安装清单和程序文件版本统一校验。源码归档、安装文件和安装标记从项目版本生成。分片文档改用通用文件名。
+
+Fold can bind a field to a previously named group in the same Chinese request. History, access limits and ambiguous file groups remain separate checks. Source packaging now verifies Windows version metadata.
+
 ## v1.0.0-alpha.25 · Windows test candidate
 
 - 可先说明核对标准，再写满足条件时要新建的文件。折页会检查「通过」指的是哪条标准，并保留原文中的文件名、数量和正文要求。

@@ -106,6 +106,13 @@ _STOP_REVIEW=re.compile(
     r'对不上|否则|分歧|冲突|差别|不同|差异|出入|照做|即使|即便|废弃|审核|批准|签字|征求|'
     r'沿用|上轮|上回|刚才|上次|等到|待我|[前后末][一二两三四五六七八九十\d]')
 _DEPENDENCY=re.compile(r'我(?:先|再|要先)(?:核|看|查|读|确)|由我|经我|等我|先由|才问|[吗么][？?]|[?？]')
+# A literal list alone cannot settle an alternative group, a forwarded
+# attachment or a list from another occasion. Never offer to resolve these
+# through model review, including when the original would be retained.
+_OTHER_GROUP=re.compile(
+    r'随(?:信|文|邮件|函|件|消息)?附|附来|转发的|另外|或(?:者)?另|二选一|'
+    r'(?:另(?:一)?|那|其余|其他|别的|剩下的|任选)(?:一?[组批份]|文件|材料|文档|原件|来源)|'
+    r'(?:上(?:个)?(?:周|月|星期)|昨天|昨日|前天|之前|上回|上轮|上次).{0,8}(?:列|选|传|交|发)')
 
 
 def _mask_stop(text):
@@ -136,7 +143,7 @@ def _recognize(text,*,partial):
     compact=re.sub(r'\s+','',surrounding)
     # This reviewer can check a single literal equality clause. It cannot
     # verify an indirect condition, a pass definition or an outside reply.
-    if (_DEPENDENCY.search(compact) or re.search(
+    if (_DEPENDENCY.search(compact) or _OTHER_GROUP.search(compact) or re.search(
             r'通过|(?:条件|前提)(?:成立|满足|得到满足)|满足(?:这项|这一|这个|该|上述|此)?(?:条件|前提)|'
             r'收到|回复|答复|消息后|批准后|签字后',compact)):return
     if partial:

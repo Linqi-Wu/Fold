@@ -6,10 +6,10 @@
 
 协调端和工作节点都接受 `v0.54`、`v1.0.0` 等发布版。Alpha 版须在三段版本号后加 `-alpha.N`，其中 N 为 1 至 9999 的整数，不加前导零。版本号只使用半角数字。节点独立校验完整版本号，无需复制协调端的 `core54.py`。
 
-以下示例在 Python 3.12 下运行。协调端从源码根目录生成一个全新任务，压缩包及评测目录应选用未占用的名称。
+以下示例在 Python 3.12 下运行。协调端从源码根目录生成一个全新任务。请把 `SOURCE_ZIP` 换成本次构建的 `Fold-版本号-source.zip` 实际路径，把 `sample-run-01` 换成本批次独有的任务编号。输出压缩包及评测目录应选用未占用的名称。
 
 ```text
-python -I -S -B -X utf8 scripts/grid54.py prepare ../Fold-v1.0.0-alpha.11-source.zip ../public.zip sample-run-11 --workers 2 --reserve
+python -I -S -B -X utf8 scripts/grid54.py prepare "SOURCE_ZIP" ../public.zip sample-run-01 --workers 2 --reserve
 ```
 
 通过可信渠道记录输出的 zip、job、source 和 core 摘要。先核对 ZIP，再在隔离、无凭据、断网的新目录解压。命令中的 JOB 替换为 job 摘要。下例在一台主机上用 pool 并行执行分片 0 和 1，预留分片 2 含最后一项，可在另一台主机执行。也可让不同主机分别执行 worker 0、1、2。同一批次内每个分片只执行一次。
@@ -24,7 +24,9 @@ python -I -S -B -X utf8 scripts/grid54.py merge JOB summary.json pool-results/sh
 
 ## 版本校验与同步
 
-Windows 日用与独立构建共用 package28 的文件清单。构建时核对两个 C# 版本、Python 版本和共用程序文件。下列命令导出只读清单，并对照日用应用目录。差异报告只列程序文件名，不扫描历史和权重。
+Windows 日用与独立构建共用 package28 的文件清单。源码归档名、Windows 安装包名和安装标记取自 `first_run32.py` 的 `VERSION`。升级时请同步两个 C# 程序的版本和 `Deployment/setup.manifest` 中的 `assemblyIdentity`。四段数字版本的末段使用 Alpha 序号，正式版缺少的段补零。运行 `python -B scripts/release.py` 可检查这些版本，无需构建安装包。
+
+下列命令导出只读清单，并对照日用应用目录。差异报告只列程序文件名，不扫描历史和权重。
 
 ```text
 python -I -S -B scripts/core54.py --snapshot ../core.json --app ../Daily --report ../compare.json
@@ -39,6 +41,8 @@ python -I -S -B scripts/sync54.py ../old/src/fold ../Daily ../recovery --previou
 此工具只管理开发目录的共用程序文件。宿主 EXE、运行时、双模型、账户和用户数据不在通用同步命令范围内。独立安装版请使用对应架构的新安装程序，不要在安装目录做增量替换。
 
 ## English
+
+Replace `SOURCE_ZIP` with the path to this build's source archive and `sample-run-01` with a unique run ID. Source and installer names use `first_run32.VERSION`. When upgrading, keep both C# versions and the setup manifest's `assemblyIdentity` in sync. Run `python -B scripts/release.py` to check them without building an installer.
 
 Prepare a frozen public job from the reviewed archive with the first command. Both the coordinator and standalone workers accept two- or three-part releases and three-part versions with an `-alpha.N` suffix. Use ASCII digits and an alpha number from 1 to 9999 without leading zeros. Share the digest separately. Verify the archive before opening it in an offline disposable host with Python 3.12 and no credentials. The example uses two pool processes on one host. Individual workers can also run on separate hosts. With the reserve option the last case is assigned to an additional worker. Replace JOB with the commitment and merge the original JSON receipts using a trusted local copy. Only a complete, nonduplicated set of passing results succeeds. Checksums detect drift. Worker identity requires independent verification. Keep first attempts and assign retries fresh run IDs.
 

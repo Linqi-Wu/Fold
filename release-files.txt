@@ -431,6 +431,7 @@ tests/test_project96.py
 tests/test_proof43.py
 tests/test_receipt72.py
 tests/test_record60.py
+tests/test_references26.py
 tests/test_release31.py
 tests/test_report66.py
 tests/test_report74.py
@@ -503,3 +504,4 @@ tests/test_table77.py
 tests/test_tools55.py
 tests/test_transfer51.py
 tests/test_verify72.py
+tests/test_version26.py

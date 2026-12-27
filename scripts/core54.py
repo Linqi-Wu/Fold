@@ -8,9 +8,11 @@ from pathlib import Path, PureWindowsPath
 import re
 import stat
 import sys
+from xml.etree import ElementTree
 
 
 SOURCE = Path(__file__).absolute().parents[1] / 'src' / 'fold'
+VERSION_PATTERN = r'v[0-9]+\.[0-9]+(?:\.[0-9]+(?:-alpha\.[1-9][0-9]{0,3})?)?'
 # Same two first-party plugins as Deployment/package28.application and check_core48.
 PLUGINS = tuple(f'MCPPlugins/{name}/{leaf}' for name in ('lines', 'numbers')
                 for leaf in ('plugin.json', 'server.py'))
@@ -79,6 +81,46 @@ def _setting(tree, key):
     return ast.literal_eval(node)
 
 
+def _host_versions(read):
+    initial = read('first_run32.py')
+    version = _setting(ast.parse(initial), 'VERSION')
+    if not isinstance(version, str) or not re.fullmatch(VERSION_PATTERN, version):
+        raise ValueError('Invalid first_run32.VERSION')
+    numeric = version[1:].replace('-alpha.', '.')
+    numeric += '.0' * (3 - numeric.count('.'))
+    for filename in ('CenterHost.cs', 'Deployment/FoldSetup.cs'):
+        content = read(filename).decode('utf-8-sig')
+        versions = re.findall(r'(?m)^\s*\[assembly:\s*AssemblyFileVersion\("([^"]+)"\)\]', content)
+        if versions != [numeric]:
+            raise ValueError('AssemblyFileVersion mismatch in ' + filename)
+        if any(v != version for v in re.findall(r'(?:Fold[- ]|折页 )('+VERSION_PATTERN+r')\b(?!\.\d)', content)):
+            raise ValueError('Product version mismatch in ' + filename)
+    return version, numeric, initial
+
+
+def release_version(files=None):
+    """Validate release metadata without adding installer files to the daily core or old baselines."""
+    if files is None:
+        root = _root(SOURCE)
+        def read(name):
+            return _read(root, name)
+    else:
+        # Check the bytes that will go into the source archive, without reopening the checkout.
+        def read(name):
+            return files['src/fold/' + name]
+    version, numeric, _ = _host_versions(read)
+    try:
+        manifest = ElementTree.fromstring(read('Deployment/setup.manifest'))
+    except ElementTree.ParseError as exc:
+        raise ValueError('Invalid setup.manifest') from exc
+    ns = '{urn:schemas-microsoft-com:asm.v1}'
+    items = manifest.findall(ns + 'assemblyIdentity')
+    if (manifest.tag != ns + 'assembly' or len(items) != 1
+            or items[0].get('name') != 'Fold.Setup' or items[0].get('version') != numeric):
+        raise ValueError('assemblyIdentity mismatch in setup.manifest')
+    return version
+
+
 def _inventory(root):
     package = _read(root, 'Deployment/package28.py').decode('utf-8-sig')
     tree = ast.parse(package)
@@ -94,20 +136,8 @@ def _inventory(root):
             names.append(item + ext)
     if len({name.casefold() for name in names}) != len(names) or 'first_run32.py' not in names:
         raise ValueError('Invalid or duplicate package names')
-    initial = _read(root, 'first_run32.py')
-    version = _setting(ast.parse(initial), 'VERSION')
-    pattern = r'v[0-9]+\.[0-9]+(?:\.[0-9]+(?:-alpha\.[1-9][0-9]{0,3})?)?'
-    if not isinstance(version, str) or not re.fullmatch(pattern, version):
-        raise ValueError('Invalid first_run32.VERSION')
-    numeric = version[1:].replace('-alpha.', '.')
-    for filename in ('CenterHost.cs', 'Deployment/FoldSetup.cs'):
-        content = _read(root, filename).decode('utf-8-sig')
-        versions = re.findall(r'(?m)^\s*\[assembly:\s*AssemblyFileVersion\("([^"]+)"\)\]', content)
-        if versions != [numeric + '.0' * (3 - numeric.count('.'))]:
-            raise ValueError('AssemblyFileVersion mismatch in ' + filename)
-        if any(v != version for v in re.findall(r'(?:Fold[- ]|折页 )('+pattern+r')\b(?!\.\d)', content)):
-            raise ValueError('Product version mismatch in ' + filename)
-    labels = re.findall(r'Fold(?: Standalone |\-Setup\-)('+pattern+r')\b(?!\.\d)', package)
+    version, _, initial = _host_versions(lambda name: _read(root, name))
+    labels = re.findall(r'Fold(?: Standalone |\-Setup\-)('+VERSION_PATTERN+r')\b(?!\.\d)', package)
     if any(v != version for v in labels):
         raise ValueError('Product version mismatch in package28.py')
     return version, sorted(names), initial

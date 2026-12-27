@@ -167,10 +167,26 @@ def _counted_edit(text):
     view=_QUOTED_NAME.sub('""',' '.join(text.casefold().split()))
     if _EXAMPLE.search(view) or re.search(r'附件|附档|\b(?:attachment|attached)\b',view):return
     markers=_PRIOR.findall(view)
-    if not markers or not all(re.fullmatch(r'这(?:[两二三四五六2-6](?:份|个文件|个文档)|些文件|些材料)',m)
-                              for m in markers):return
+    if not markers:return
     try:literals(text)
     except Unclear:return
+    if not all(re.fullmatch(r'这(?:[两二三四五六2-6](?:份|个文件|个文档)|些文件|些材料)',m)
+               for m in markers):
+        # Keep the picker for genuine history and ambiguous selections.
+        # A proven reference plus one missing detail can only open the
+        # original editor. This branch never creates a model review offer.
+        from agreement import _collect
+        from request61 import local_markers
+        try:
+            bound=_collect(text)
+            if not bound.references or len(bound.gaps())!=1:return
+        except Unclear:return
+        rest=local_markers(text,bound)
+        if rest is None or not all(re.fullmatch(r'这[两二三四五六2-6](?:份|个文件|个文档)',m) for m in rest):
+            return
+        hint,gap=correction(text)
+        if gap:raise EditAgreement(hint,gap)
+        return
     hint,gap=correction(text)
     if gap or hint==_COUNT_MISMATCH:raise EditAgreement(hint,gap)
     from agreement_parts import diagnostic

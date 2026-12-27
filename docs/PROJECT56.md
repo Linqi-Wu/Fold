@@ -2,6 +2,16 @@
 
 ## 当多份原件一致时才写入
 
+### 清单指代示例 / Referring to a source list
+
+> 原件：「封面.md」、「封底.txt」和「书脊.txt」。
+> 请逐份核对上面列出的文件中的「印次」。
+> 这三份原值完全一致才新建「印次条.txt」。正文只写一次原值。
+
+在同一条消息中先列出所有原件，再指出要比对的字段。可以把第二句换成「请核对这组文件里的“印次”」。也可以写「请逐份核对这几份的“印次”」。新文件不计入原件。请明确写出全部原件必须满足的条件。「这几份」只能在这里指代原件，不能代替条件中的确切数量。
+
+List all originals before referring to the group in a single request. State the exact comparison rule separately. Fold checks the group size without counting the output and still requires approval before creation. A reference to a previous conversation or an unspecified subset can trigger a clarification.
+
 ### 分句示例 / Referring to a condition
 
 > 请核对「仓单.txt」和「装箱单.md」里的「箱号」。

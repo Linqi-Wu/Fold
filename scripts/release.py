@@ -2,6 +2,9 @@
 import argparse,hashlib,json,os,re,stat,sys,zipfile
 from pathlib import Path,PurePosixPath
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'scripts'))
+try:from core54 import release_version
+finally:sys.path.pop(0)
 LIST='release-files.txt'
 ALLOWED={'.md','.py','.js','.cs','.css','.html','.svg','.ico','.lock','.manifest','.json','.txt','.yml'}
 SPECIAL={'.gitignore','.gitattributes','.editorconfig','LICENSE'}
@@ -45,6 +48,8 @@ def reviewed():
     require(names==sorted(set(names)) and len(set(x.casefold() for x in names))==len(names),'Duplicate or unsorted manifest')
     required={LIST,'LICENSE','README.md','README.zh-CN.md','SECURITY.md','THIRD_PARTY_NOTICES.md',
               'src/fold/Windows-MCP-LICENSE.md','src/fold/Deployment/runtime.lock','src/fold/uia_text.py',
+              'src/fold/CenterHost.cs','src/fold/Deployment/FoldSetup.cs','src/fold/Deployment/setup.manifest',
+              'src/fold/Deployment/package28.py','tests/test_version26.py',
               'src/fold/language31.py','src/fold/first_run32.py','src/fold/compat33.py','src/fold/modelhub30.py','scripts/test.py','docs/checks.example.yml',
               'src/fold/acceptance34.py','src/fold/amount34.py','tests/test_stage34.py','docs/CONFORMANCE.md',
               'src/fold/autopair35.py','tests/test_stage35.py','tests/test_stage36.py','src/fold/pair_core.py',
@@ -135,11 +140,14 @@ def check_repo(names):
             if target.startswith(('https://','http://','#')):continue
             path=(md.parent/target.split('#')[0]).resolve()
             require(path.is_relative_to(ROOT) and path.relative_to(ROOT).as_posix() in names,'Missing document link '+md.name+' '+target)
+def source_name(files):
+    return 'Fold-'+release_version(files)+'-source.zip'
 def bundle(files,directory):
     directory=Path(directory).resolve()
     require(not directory.is_relative_to(ROOT),'Choose an output folder outside this repository')
+    # The archive writer is also used with small non-application reproducibility fixtures.
+    dest=directory/source_name(files if any(n.startswith('src/fold/') for n in files) else None)
     directory.mkdir(exist_ok=True,parents=True)
-    dest=directory/'Fold-v1.0.0-alpha.25-source.zip'
     digest=dest.with_suffix('.sha256')
     require(not dest.exists() and not digest.exists(),'Use a fresh output folder')
     with zipfile.ZipFile(dest,'x') as z:
@@ -160,6 +168,6 @@ def main():
     args=cli.parse_args()
     files=dict(reviewed())
     check_repo(files)
-    print('Reviewed',len(files),'source files')
+    print('Reviewed',len(files),'source files for',source_name(files))
     if args.out:print('Source SHA-256',bundle(files,args.out))
 if __name__=='__main__':main()

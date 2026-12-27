@@ -302,6 +302,8 @@ class _Request:
     veto_label: str = ''
     count: int = 0
     seen: set = field(default_factory=set)
+    # Exact mentions bound to the source group in this request only.
+    references: list = field(default_factory=list)
 
     def once(self,key):
         if key in self.seen:raise Unclear(_HINT)
@@ -323,7 +325,8 @@ class _Request:
         if token[:1] in _QUOTES:
             token=re.sub(r'\s*字段$','',token)
         else:
-            from agreement_parts import column_name
+            from agreement_parts import column_name,contains_group
+            if contains_group(token):raise Unclear(_SOURCES)
             if not parsed and not declared:token=column_name(token)
             # A single column suffix inside a declared name is data. Check
             # the stem for restrictions without changing the actual key.

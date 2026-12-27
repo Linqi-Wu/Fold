@@ -253,17 +253,24 @@ def _extract_request(goal, sources, output):
     return dict(sources=names,fields=fields,separator=sep,raw_fields=True)
 
 
-def agreement(goal):
-    """Bind only explicit names and one unchanged field, never inferred sources."""
-    from agreement import parse, Unclear
+def agreement_request(goal):
+    """Validate operands once and retain evidence for local reference checks."""
+    from agreement import _collect, Unclear
     try:
-        spec=parse(goal)
+        bound=_collect(goal)
+        spec=bound.finish()
     except Unclear:
         return None
     if (not _files(spec['sources']) or not _field(spec['fields'][0])
             or not _path(spec['target']) or _fold(spec['target']) in {_fold(n) for n in spec['sources']}):
         return None
-    return spec
+    return spec,bound
+
+
+def agreement(goal):
+    """Bind only explicit names and one unchanged field, never inferred sources."""
+    result=agreement_request(goal)
+    return result[0] if result else None
 
 
 def conditional_copy(goal):

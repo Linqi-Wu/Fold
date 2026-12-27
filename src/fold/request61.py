@@ -212,16 +212,29 @@ def restricted(text):
     return bool(_ASK.search(view) or _EXCLUDE.search(view) or limited_list(view))
 
 
-def _counted_agreement(text, words, prior):
+def local_markers(text,bound):
+    """The exact same source evidence is required for edits and routing."""
+    from agreement_parts import reference_view
+    local=reference_view(text,bound)
+    if not local or re.search(r'上次|上轮|上一轮|上一版|刚才|刚刚|先前|之前|以前|此前|前面|上面|早先|过去|上回|前一轮',local):
+        return
+    words=_QUOTED_NAME.sub('""',' '.join(local.casefold().split()))
+    return _PRIOR.findall(words)
+
+
+def _counted_agreement(text):
     """A count or an explicit conflict veto can refer to the named set."""
-    if re.search(r'上次|上轮|上一轮|上一版|刚才|刚刚|先前|之前|以前|此前|前面|上面|早先|过去|上回|前一轮', text):
-        return False
     # One destination and two to six sources. A heading and a condition
     # may each give the count, and every mention must match the same set.
     n = len(_NAMED.findall(text.casefold()))-1
     if not 2 <= n <= 6:
         return False
-    markers = [prior[0], *(m[0] for m in _PRIOR.finditer(words,prior.end()))]
+    from project56 import agreement_request
+    result=agreement_request(text)
+    if not result:return False
+    _,bound=result
+    markers=local_markers(text,bound)
+    if markers is None:return False
     veto = None
     for marker in markers:
         count = re.fullmatch(r'这([两二三四五六2-6])(?:份|个文件|个文档)', marker)
@@ -230,21 +243,10 @@ def _counted_agreement(text, words, prior):
                 return False
         elif marker in ('任一份','任意一份') and not veto:
             veto = marker
-        elif marker in ('这些文件','这些材料'):
-            # The exact parser must also bind this plural reference below.
-            continue
         else:
             return False
-    # Validate the complete original request, including every restriction.
-    from project56 import agreement
-    spec = agreement(text)
-    if not spec:
-        return False
-    sources = spec['sources']
-    if any(m in ('这些文件','这些材料') for m in markers):
-        from agreement import _collect
-        if 'same-inputs' not in _collect(text).seen:return False
-    if any(m in v for v in [*sources, spec['target'], *spec['fields']] for m in markers):
+    sources=bound.names
+    if any(m in v for v in [*sources, bound.target, bound.label] for m in markers):
         return False
     if veto:
         # Never turn permission to pick an arbitrary input into an all-files read.
@@ -302,7 +304,7 @@ def classify(text: str) -> str:
     if prior:
         # The generic output cue can span a line break after "只写入原值".
         # Require the exact parser to bind all roles before accepting a count.
-        return 'auto' if _counted_agreement(text, words, prior) else 'pick'
+        return 'auto' if _counted_agreement(text) else 'pick'
     if named:
         return 'auto'
     if _ALL.search(words):

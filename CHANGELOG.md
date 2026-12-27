@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.19 · Windows test candidate
+
+- 对话开头只说活动名称和延期、改期或取消时，部分中文通知会单独列出撰写依据。若草稿夹带未提供的细节，折页会改用简短通知。多轮对话和自定格式仍由模型处理，请检查成稿。
+- 智能选择能从分开的问句和陈述中提取核对对象，也能识别更多“原样抄一次”的写法。单独的问句不会触发新建文件。
+- For supported short Chinese notices, Fold separates the draft from its basis and can fall back to a minimal notice. Check custom formats and follow-ups carefully.
+- Smart can identify a field and its sources in separate clauses. A comparison question alone never authorizes file creation.
+
 ## v1.0.0-alpha.18 · Windows test candidate
 
 - 文字对话优先给可用草稿，再说明关键假设。要求精确格式时，提示模型只输出所需内容。

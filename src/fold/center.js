@@ -2418,6 +2418,15 @@ function results47(m){
 function transcript47(data){
  return data.turns.flatMap(turn=>[{user:true,text:turn.ask},turn.job?{job:turn.job}:{user:false,text:turn.reply,seq:turn.seq}])
 }
+function draftText19(text){
+ if(typeof text!=='string')return esc(text);
+ const parts=Array.from(text.matchAll(/\n\n(?:撰写依据|Draft basis)\n/g));
+ if(parts.length!==1||!parts[0].index)return esc(text);
+ const i=parts[0].index;
+ if(!text.slice(i+parts[0][0].length).trim())return esc(text);
+ // Only typography changes. Preserve the archived response verbatim.
+ return esc(text.slice(0,i))+'\n\n<span class="draftBasis19">'+esc(text.slice(i+2))+'</span>'
+}
 function chatBody47(){
  const t=ui31,h=chat47;
  if(selected){
@@ -2430,7 +2439,7 @@ function chatBody47(){
    return '<button class="job47" data-h47="task" data-chat="'+m.job+'">'+ic('flow')+'<span>'+t('任务 #','Task #')+m.job+'</span>'+(job?tag(job):'')+'<span>'+esc(taskGuidance(job)||t('查看任务与结果','View task and result'))+'</span>'+ic('arrow')+'</button>'
   }
   if(m.user)return '<div class="bubble mine">'+esc(m.text)+agreementActions(m)+'</div>';
-  return '<div class="msg">'+logo+'<div class="bubble theirs">'+esc(m.agreementNotice?t(...m.agreementNotice):m.text)+'</div></div>'+controls48(m)
+  return '<div class="msg">'+logo+'<div class="bubble theirs">'+(m.agreementNotice?esc(t(...m.agreementNotice)):draftText19(m.text))+'</div></div>'+controls48(m)
  }).join('')
 }
 function sendChat47(text,mode,inline=false){

@@ -172,7 +172,7 @@ def possible(goal):
     from attachments57 import _EXT
     if len(re.findall(_EXT,goal,re.I))<2:
         return False
-    create=_CREATE+r'|保存|另存|整理成|输出|导出|文件名|新文件|存到|写成|做成|交付|存入|写至|记到|放[到进]'
+    create=_CREATE+r'|保存|另存|覆盖|整理成|输出|导出|文件名|新文件|存到|写成|做成|交付|存入|写至|记到|放[到进]'
     if not re.search(create,goal):
         return False
     # An incomplete comparison in a sectioned request is not a plain export.
@@ -189,7 +189,7 @@ def possible(goal):
     # All supported content expressions need the same positive gate. A
     # question and a request to transcribe a value cannot become free writing.
     hint,gap=correction(goal)
-    if gap=='equality' or hint==_RULE:
+    if gap=='equality' or hint in (_RULE,_EQUAL):
         return True
     if re.search(r'(?:对得上|一样|相同|一致)吗[？?]',goal):
         return True
@@ -214,22 +214,11 @@ def _literal(token):
 
 def _components(part):
     """Separate only fully bounded questions, section headers and output clauses."""
-    from agreement_parts import polite_selection,body_clause
+    from agreement_parts import body_clause
     if heading:=re.fullmatch(r'#{1,3}\s+('+_INSPECT+r'.+)',part):
         part=heading[1]
-    if polite_selection(part):
+    if part.endswith(('？','?')):
         yield part
-        return
-    if part.endswith(('吗？','吗?')):
-        from agreement_parts import _QUESTION,ask_set
-        if _QUESTION.fullmatch(part) or ask_set(part):
-            yield part
-            return
-        question=part[:-2]
-        test=_TEST.search(question)
-        if not test or not question[:test.start()].endswith(('是不是','是否')):
-            raise Unclear(_HINT)
-        yield re.sub(r'^能(?:帮忙|帮我)?(?='+_COMPARE+r')','',question)
         return
     heading=re.fullmatch(r'(?:条件|处理|前提)\s*[：:]\s*(.+)',part)
     if heading:
@@ -261,7 +250,7 @@ def _clauses(goal):
     # Adjacent names in a labelled list can be comma separated. Do not turn
     # an instruction that happens to end with a filename into a new input.
     parts=[]
-    for chunk in re.split(r'[。；;\r\n]+|(?<=[吗么][？?])',_list_commas(source_blocks(goal.strip()))):
+    for chunk in re.split(r'[。；;\r\n]+|(?<=[？?])',_list_commas(source_blocks(goal.strip()))):
         chunk=chunk.rstrip().removesuffix('.')
         line=[]
         for raw in re.split('[，,]',chunk):
@@ -480,7 +469,9 @@ class _Request:
         if self.label and re.fullmatch(r'(?:这个|那个|该)(?:号码|编号)',text) and self.label.endswith(('号','号码')):
             text='该值'
         if not re.fullmatch(_NAME_REFERENCE,text):
-            if m:=re.fullmatch(r'(.+?)(?:的)?'+_VALUE,text):
+            if only and (reference:=_VALUE_LABEL.fullmatch(text)):
+                self.field_name(reference['label'])
+            elif m:=re.fullmatch(r'(.+?)(?:的)?'+_VALUE,text):
                 self.field_name(m[1])
             elif not only:
                 self.field_name(text)
@@ -595,6 +586,17 @@ class _Request:
         if polite:=polite_selection(part):
             self.subject(polite['selection'],False)
             return
+        if part.endswith(('？','?')):
+            from agreement_parts import ask_operand,bind_operand
+            if question:=ask_operand(part):
+                self.once('question' if question.groupdict().get('label') else 'source-question')
+                bind_operand(self,question)
+                return
+            # Older bare-label questions require an explicit interrogative.
+            test=_TEST.search(part[:-2])
+            if not (part[-2:] in ('吗？','吗?') and test and part[:test.start()].endswith(('是不是','是否'))):
+                raise Unclear(_HINT)
+            part=re.sub(r'^能(?:帮忙|帮我)?(?='+_COMPARE+r')','',part[:-2])
         stripped=re.sub(r'^(?:请帮我|请|帮我|帮忙|麻烦(?:你)?帮我(?='+_INSPECT+r'\s*[「“"《‘\x60])|麻烦你|麻烦|我想|想要|想)\s*','',part)
         if stripped!=part and _LIST.fullmatch(stripped) and not _SOURCE.match(stripped):
             raise Unclear(_SOURCES)

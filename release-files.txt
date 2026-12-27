@@ -364,6 +364,7 @@ tests/test_core54.py
 tests/test_counted17.py
 tests/test_delivery50.py
 tests/test_diff80.py
+tests/test_drafts19.py
 tests/test_execution55.py
 tests/test_execution56.py
 tests/test_execution57.py
@@ -431,6 +432,7 @@ tests/test_report_retry75.py
 tests/test_request61.py
 tests/test_retry71.py
 tests/test_reuse76.py
+tests/test_roles19.py
 tests/test_routing52.py
 tests/test_save67.py
 tests/test_scope53.py

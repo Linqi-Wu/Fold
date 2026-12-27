@@ -14,6 +14,42 @@ import approvals,qwen
 from request61 import capability_request
 
 
+# A complete, fact-sparse request is the only case in which we can check
+# the entire factual content of a notice against two literal operands.
+# Never drop modifiers, requested formats or a prior turn to fit this shape.
+_NOTICE=re.compile(
+    r'(?:请)?(?:帮我|给我|替我|麻烦你)?(?:起草|拟写|拟|写|草拟|撰写)(?:一?[份条封则个])?(?:关于)?'
+    r'(?P<event>(?:线上|线下|季度|月度|年度|部门|项目|公司|团队|全体)?'
+    r'(?:会议|例会|周会|晨会|年会|研讨会|活动|讲座|培训|课程|面试|读书会|分享会|展览|比赛|演出|聚会|排练))'
+    r'(?P<change>延期|延后|推迟|取消|改期)的?(?:通知|公告)(?:草稿)?[。！!]?')
+_DRAFT=re.compile(r'^(?:请|帮我|给我|替我|麻烦你|能否|可以|用中文|用英文|再){0,4}'
+                  r'(?:起草|草拟|撰写|拟写|写一|拟一|写[份条封则个])|'
+                  r'^(?:(?:please|can you|could you) )*(?:compose|draft|write)\b',re.I)
+_COURTESY=re.compile(r'各位(?:好|同事|同学|老师|朋友|伙伴|大家好)?|大家好|您好|'
+                       r'请(?:大家)?(?:知悉|留意后续安排|谅解)|'
+                       r'(?:给(?:大家|您)?带来(?:的)?不便|由此带来的不便|敬请谅解|深表歉意|非常抱歉)|'
+                       r'(?:感谢|谢谢)(?:您|大家|各位)?(?:的)?(?:理解|配合|支持)(?:与配合|和支持)?|特此通知')
+
+
+def _notice_reply(scope,reply):
+    """Keep a grounded draft or substitute a minimal notice, never an action."""
+    event,change=scope['event'],scope['change']
+    topic=event+change
+    title=topic+'通知'
+    parts=[s.strip() for s in re.split(r'[，。！、：,:!\n]+',reply) if s.strip()]
+    statement=re.compile(r'(?:原定的|本次|此次|本场|本期|这次)?'+event+
+                         r'(?:现已|现|将|已|决定)?'+change+('' if change=='取消' else r'(?:举行|进行|召开)?'))
+    facts=[p for p in parts if not _COURTESY.fullmatch(p) and p not in (title,topic+'公告')]
+    if not (len(parts)<=8 and len(facts)==1 and statement.fullmatch(facts[0])):
+        # No scheduled date, location, commitment, sender or reason can be
+        # inferred. Avoid partial deletion that could reverse a negation.
+        body=f'各位好，本次{topic}。'
+        if change!='取消':body+='新的时间安排请以确认后的通知为准。'
+        reply=title+'\n\n'+body+'感谢理解。'
+    note=f'你只说明了“{topic}”。按简短通知起草，未补写具体时间、地点或原因。'
+    return reply+'\n\n撰写依据\n'+note
+
+
 def capability_reply(language,smart):
     if language=='en':
         mode=('You’re in Smart mode. This reply uses no tools or files.' if smart else
@@ -207,9 +243,18 @@ class Controller:
                 '用用户的语言简洁回答。结合上下文，目标基本明确就先给可直接使用的答案或成稿，再简述依据和关键假设。'
                 '次要偏好用合理默认值，未知事实可用占位符。只有这样仍无法作答时，才问一个会改变结果的关键问题，不重复问。'
                 '在上述权限内优先遵守用户的明确要求。要求精确输出或限定格式时，不加额外说明。')
+        notice=_NOTICE.fullmatch(goal)
+        window=self.window48 or qwen.profile.get('context',4096)
+        if notice or _DRAFT.search(goal):
+            rules=('起草时省略未知事实或用方括号占位。不假设安排不变，不虚构原因、时间、地点或承诺。'
+                   '仅正文、限字、逐字或指定格式时不附解释。否则在成稿后空一行，单列标题“撰写依据”'
+                   '（英文用 Draft basis），用一句话区分用户给出的事实与写作假设。')
+            # Optional guidance must not crowd an otherwise valid long request
+            # out of a small local context. Allow for recall framing and output.
+            if len((system+goal+rules).encode('utf8'))+640<=int(window or 4096):
+                system+=rules
         args=dict(model=qwen.MODEL,stream=False,temperature=.25,max_tokens=1450,
                   messages=[dict(role='system',content=system)]+messages,chat_template_kwargs={'enable_thinking':False,'reasoning_effort':'off'})
-        window=self.window48 or qwen.profile.get('context',4096)
         if self.recall48:
             args.update(self.recall48(goal,system,window))
         else:
@@ -223,6 +268,9 @@ class Controller:
         reply=(choice['message'].get('content') or '').strip()
         require(reply,'模型未返回文字')
         if choice.get('finish_reason')=='length':reply+='\n（回答已截断）'
+        elif (notice and choice.get('finish_reason') in (None,'stop')
+              and len(args['messages'])==2 and args['messages'][-1]==dict(role='user',content=goal)):
+            reply=_notice_reply(notice,reply.partition('\n\n撰写依据\n')[0].strip())
         self.dialog=messages+[dict(role='assistant',content=reply)]
         return reply
     def perform(self,m,focus,*,reuse=None):

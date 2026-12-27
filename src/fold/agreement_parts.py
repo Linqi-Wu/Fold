@@ -46,8 +46,6 @@ _MODAL = re.compile(r'(?:全都|全部|都|均)?(?:必须|需要|应当|要|得|
 _STRENGTH = re.compile(r'(?:逐字(?:核对|比较|比对)|(?:连)?(?:空格|标点|大小写)(?:也要|都得|也得)(?:一样|相同|算在内))')
 _LAYOUT = re.compile(r'(?:(?:末尾|结尾|最后)?(?:别|不要|不用|不|不得)(?:另)?(?:加|添加|添|带)?'
                      r'(?:换行符?|标题|字段名|别的内容|其他内容)|(?:只|仅)?写'+a._ONCE+r'(?:即可|就好|就行))')
-_VERBATIM = re.compile(r'(?:只|仅)?(?:照原样|按原样|原样|原封不动地?)'
-                       r'(?:抄录|抄|写入|写)'+a._ONCE+r'(?P<value>'+a._NAME_REFERENCE+r')')
 _TRANSFER = re.compile(r'(?P<only>只|仅)?(?:把|将)(?P<value>.+?)'
                        r'(?P<literal>照原样|按原样|原样|原封不动地?)?(?:抄录|抄|写入|写)'+a._ONCE+
                        r'(?:进去|到里面|就好|即可|就行)?')
@@ -105,23 +103,35 @@ _READING = r'(?:所?(?:填写|标注|记录|写|填)的|的)?(?:原始值|原值
 _PROPERTY = _COLUMN+r'(?:'+_READING+r')?'
 _DIRECT = _SET_OF_FILES+r'(?:'+a._PLACE+r'的?|的)\s*'+_PROPERTY
 _IN_FILES = _SET_OF_FILES+a._PLACE
-_LOCATED = (_DIRECT, _COLUMN+r'在'+_IN_FILES+r'(?:'+_READING+r')?',
-            _COLUMN+_READING+r'在'+_IN_FILES)
+_IN_SET = r'这?'+_NUMBER+_DOCUMENT+a._PLACE
+_LOCATED = (_DIRECT,
+            *(_COLUMN+r'在'+location+r'(?:'+_READING+r')?' for location in (_IN_FILES,_IN_SET)),
+            *(_COLUMN+_READING+r'在'+location for location in (_IN_FILES,_IN_SET)))
 _PREDICATES = tuple(re.compile(p,re.I) for p in _LOCATED)
 _FETCH = a._SEQUENCE+r'(?:提取|取出|取|读取|查看|'+a._COMPARE+r')\s*'+_PROPERTY
 _FROM = r'(?:先)?(?:从|在)'+_IN_FILES
 _OPERATIONS = tuple(re.compile(p,re.I) for p in (
     r'(?:要|需要)?'+a._COMPARE+r'的是\s*'+_DIRECT,
     *(a._INSPECT+r'\s*'+p for p in _LOCATED),
-    r'(?:先)?(?:把|将)'+_DIRECT+r'\s*'+_ACTION,
+    *(r'(?:先)?(?:把|将)'+p+r'\s*'+_ACTION for p in (*_LOCATED,_PROPERTY)),
     _FROM+r'\s*'+_FETCH,
     a._READ+_SET_OF_FILES+r'(?:并且?|再)\s*'+_FETCH,
     _FETCH,
 ))
+_ASK_INPUTS = re.compile(r'(?:'+a._INSPECT+r'|'+a._READ+r'(?:一下)?|'+_ACTION+r')'+_SET_OF_FILES,re.I)
+_ASK_COLUMN = re.compile(_PROPERTY)
+_COURTESY = re.compile(r'^(?:能|可以|请|麻烦你)?(?:帮忙|帮我)?\s*')
+_QUERY = re.compile(r'(?:是不是|是否)$')
 _LOCATION_HEAD = re.compile(r'(?:请帮我|请|帮我|帮忙|麻烦你|麻烦)?\s*'+_FROM,re.I)
 _LOCATION_TAIL = re.compile(_FETCH)
 _CONTENT = re.compile(r'^(?:(?:新?文件的?)?(?:正文|内容)(?:要求)?(?:[：:]|中|里|为|是)?|新文件(?:中|里|内))\s*')
 _LABELED_COPY = re.compile(r'(?P<value>'+a._LABEL+r'的?'+a._VALUE+r')(?:只|仅)写入?'+a._ONCE)
+_COPY_VALUE = r'(?P<value>'+a._NAME_REFERENCE+r'|'+a._LABEL+r'的?(?:原值|原始值|取值|值))'
+_EXACT = r'(?:照原样|按原样|原样|原封不动地?)'
+_COPY = r'(?:写入|写|抄录|抄)'
+_EXACT_COPY = re.compile(r'(?:只|仅)?'+_EXACT+_COPY+r'(?P<before>'+a._ONCE+r')?'+
+                         _COPY_VALUE+r'(?P<after>'+a._ONCE+r')?')
+_VALUE_FIRST = re.compile(_COPY_VALUE+_EXACT+r'(?:只|仅)?'+_COPY+a._ONCE)
 
 
 def join_location(parts):
@@ -135,6 +145,38 @@ def join_location(parts):
     return result
 
 
+def bind_operand(request, match):
+    roles=match.groupdict()
+    if roles.get('number'):request.expect_count(roles['number'])
+    if roles.get('names'):request.sources(roles['names'])
+    if roles.get('label'):request.field_name(roles['label'])
+
+
+def ask_operand(part):
+    """Reuse only the bounded inspection grammar inside a question.
+
+    A question can bind just the files, just the field, or both. Its
+    predicate is consumed here and never reaches the positive gate parser.
+    """
+    if not part.endswith(('？','?')):return
+    if match:=_QUESTION.fullmatch(part) or _ASK_SET.fullmatch(part):return match
+    text=_COURTESY.sub('',part[:-1],count=1)
+    polite=text.endswith(('吗','么'))
+    if polite:text=text[:-1].removesuffix('好')
+    test=a._TEST.search(text)
+    if test:
+        if test['ending']:return
+        text=text[:test.start()].strip()
+        if not polite and not _QUERY.search(text):return
+        text=_QUERY.sub('',text).strip()
+        patterns=(*_PREDICATES,_ASK_COLUMN,*_OPERATIONS)
+    elif polite:
+        patterns=(_ASK_INPUTS,*_OPERATIONS)
+    else:
+        return
+    return next((m for p in patterns if (m:=p.fullmatch(text))),None)
+
+
 def operand(request, text, *, predicate=False):
     """Bind after full consumption. Neither use supplies permission to write."""
     if not any(ch in a._QUOTES for ch in text):return False
@@ -143,10 +185,7 @@ def operand(request, text, *, predicate=False):
             text=text[:modal.start()].strip()
     for pattern in (_PREDICATES if predicate else _OPERATIONS):
         if not (match:=pattern.fullmatch(text)):continue
-        roles=match.groupdict()
-        if roles.get('number'):request.expect_count(roles['number'])
-        if roles.get('names'):request.sources(roles['names'])
-        request.field_name(roles['label'])
+        bind_operand(request,match)
         return True
     return False
 
@@ -162,10 +201,6 @@ def caption(text):
 def polite_selection(text):
     """A courtesy question can select sources and field, never a write."""
     return _POLITE.fullmatch(text)
-
-
-def ask_set(text):
-    return _ASK_SET.fullmatch(text)
 
 
 def join_veto(parts):
@@ -218,10 +253,6 @@ def declaration(request, text):
     # Other dates, conditions and time filters must still parse independently.
     if _PERSONAL_USE.fullmatch(text):
         request.once('personal-use')
-        return True
-    if asked:=ask_set(text):
-        request.once('source-question')
-        request.sources(asked['names'])
         return True
     if item:=_INDEXED.fullmatch(text):
         request.numbered_source(int(item[1]),item[2])
@@ -294,15 +325,12 @@ def selection(request, text):
         if not group or group['tail']:raise a.Unclear(a._SOURCES)
         request.sources(group['names'])
         return True
-    question = _QUESTION.fullmatch(text)
-    match = question or next((m for p in _SELECTIONS if (m:=p.fullmatch(text))),None)
+    match = next((m for p in _SELECTIONS if (m:=p.fullmatch(text))),None)
     if not match:
         return False
     if 'names' in match.groupdict():
         request.sources(match['names'])
     request.field_name(match['label'])
-    if question:
-        request.once('question')
     return True
 
 
@@ -376,10 +404,15 @@ def body_clause(part):
     """Return only a complete instruction to write an unchanged value."""
     part=re.sub(r'^(?:写入?|抄录)(?:的时候|时)','',part)
     part=_CONTENT.sub('',part,count=1)
+    if exact:=_EXACT_COPY.fullmatch(part):
+        if bool(exact['before'])==bool(exact['after']):raise a.Unclear(a._BODY)
+        return exact['value']
+    if exact:=_VALUE_FIRST.fullmatch(part):
+        return exact['value']
     if raw:=a._RAW.fullmatch(part):
         if raw['count'] and raw['after']:raise a.Unclear(a._BODY)
         return raw['value']
-    if raw:=_VERBATIM.fullmatch(part) or _FRONTED.fullmatch(part) or _LABELED_COPY.fullmatch(part):
+    if raw:=_FRONTED.fullmatch(part) or _LABELED_COPY.fullmatch(part):
         return raw['value']
     if once:=a._ONCE_ONLY.fullmatch(part):
         return once[1]

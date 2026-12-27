@@ -33,6 +33,19 @@ def check_agreement(page,lang):
         stats.status='ready';store.folder='warehouse';store.files=['北仓.txt','南仓.md']
     }""")
 
+    # Reopen an archived chat and verify the untrusted note remains plain text.
+    title='撰写依据' if lang=='zh' else 'Draft basis'
+    note=title+'\n<em>source</em> & text'
+    reply='Draft\n\n'+note
+    page.evaluate("""reply=>{
+        startView47('');nav();messages=transcript47({turns:[{ask:'Draft',reply,seq:7}]});draw(true)
+    }""",reply)
+    assert bubble.text_content()==reply
+    basis=bubble.locator('.draftBasis19')
+    assert basis.is_visible() and basis.text_content()==note and not basis.locator('em').count()
+    for literal in ('{"note":"source"}','Draft\n\n'+title+'\n',reply+'\n\n'+note):
+        assert page.evaluate("text=>draftText19(text)===esc(text)",literal)
+
     def begin(preview=False,text=original):
         page.evaluate("""preview=>{
             startView47('');nav();draw(true);

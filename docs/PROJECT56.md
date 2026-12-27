@@ -1,5 +1,13 @@
 # 多文件逐列摘录 · Multi-file extraction
 
+## 按字段摘录
+
+在本地智能模式中，一份文件也可以只取一个字段。例如“读取甲.txt，提取值班员，只回答原值。”如果希望存成文件，请指定新文件名，例如“读取甲.txt，提取值班员，写入名单.txt，只写原值。”只支持每行一项、用冒号分隔字段名与值的纯文本或简单 Markdown 记录。
+
+多份原件应列明文件顺序、每份一行和多列的分隔符。例如“来源：甲.txt，乙.txt。按来源顺序提取岗位和值班员，每份一行，用竖线分隔，写入安排.txt。”若你只允许读取其中一份，请先单独选择该文件。预览后再批准新建。
+
+## 指定每行格式
+
 在本地智能模式中，选择 2 至 6 份 UTF-8 纯文本或简单 Markdown 原件。每个文件代表一条记录，每行只写一项字段与值。明确列出文件名和列的顺序。
 
 > 根据「甲.txt」、「乙.txt」，新建「交接.txt」。按文件提及顺序，每个文件一行，每行格式为「岗位｜值班员｜班次」，只写原值，不加标题。
@@ -24,6 +32,8 @@
 清楚指定的原文摘录由本机直接完成，无需启动模型推理。复杂改写、跨行字段、多条记录、公式和任意表格转换不属于这个提取工具。未能识别的任务可能进入原有的规划流程，或要求重述。来源行号不能证明原文件里的事实本身正确。
 
 ## English
+
+Chinese field extraction requests can also name a single TXT or Markdown record. For example, “读取甲.txt，提取值班员，只回答原值。” returns just the value of 值班员 in chat. When requesting a saved copy, name a new file and approve the preview. With several inputs, specify their order, one row per file and a separator between fields. Select just the files you authorize Fold to read.
 
 In local Smart mode, name two to six UTF-8 text files, each containing one record with a single label and value per line. Use a colon between them. A simple example is `Name: Ivy` followed on the next line by `Shift: PM`.
 

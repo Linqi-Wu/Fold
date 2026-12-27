@@ -51,6 +51,10 @@ _EXCLUDE = re.compile(
     r'\b(?:exclude|excluding|except|skip|ignore|omit|apart from|other than|without)\b.{0,42}(?:' + _EXT +
     r'|\b(?:first|last|second|third)\b|\b' + _EN_DOC + r')')
 _PRIOR = re.compile(
+    r'(?:我|我们)(?:昨天|今天|刚刚?|之前|早些时候|已经)?(?:发来|提供|分享|交给你|传给你|发给你)的?'
+    r'(?:那|这)?(?:几|两|[一二三四五六0-9])?(?:份|张|个)?(?:说明|笔记|简报|纪要|摘录|表单|清单|资料|材料|文档|文件|记录|报告)|'
+    r'\b(?:notes?|memos?|briefs?|minutes|records?|lists?) (?:that )?(?:i|we) '
+    r'(?:(?:just|previously|already) )?(?:sent|shared|uploaded|attached|provided)\b|'
     r'(?:上次|上轮|上一轮|刚才|刚刚|先前|之前|前面|上面|前一轮|上一版|上回).{0,12}(?:份|张表|附件|来源|文件|材料|资料|文档|报告|表格|那几|那两|交付物|成品)|'
     r'(?:那|某|哪|任意一|其中一|任一|其中的|另一|其余|其他|别的|上面这|上面那|第[一二三四五六\d]+)(?:一?份|张表|个文件|个文档|份材料|些文件|几份|些材料)|'
     r'(?:已选|选中|所选|选定|上传|附上|附带|随附|发来|给你|我传|我发)[^，,。；;]{0,7}' + _DOC +
@@ -129,9 +133,29 @@ def _inline(text):
     return not re.search(r'[”」"’。！？；;，,]\s*(?:[，,]\s*)?(?:然后|再|并|另|请|and |then )', body)
 
 
+# A list may be followed by a narrower permission. Resolve this before
+# workspace discovery or hashing, including when a bare name looks like a verb.
+_LIST_LIMIT = re.compile(
+    r'无权|未获?授权|未经(?:许可|授权|同意)|没有(?:访问|读取)?权限|权限不足|'
+    r'(?:严禁|禁止|不可|不准|不要|别|勿|不得|无需|不许|不能|不允许|不用|不应|不必|不)(?:再|去|直接|自动)?'
+    r'(?:读|查看|查阅|翻阅|访问|打开|使用|参考|处理|看|用)|'
+    r'(?:只|仅)(?:能|允许|可|准)?(?:读取|读|查看|使用|查阅|参考|打开|访问|看|用|根据|依据|取)(?!原值|原文|字段)|'
+    r'(?:前者|后者|前一份|后一份)(?:可读|才可|才允许|为准|除外)|'
+    r'\b(?:only (?:read|use|access)|(?:read|use) only|off limits|no access|not authori[sz]ed)\b')
+_LAYOUT_ONLY = re.compile(
+    r'(?:只|仅)用(?:半角逗号|中文逗号|逗号|制表符|竖线|竖杠|顿号)(?:分隔|隔开)|'
+    r'不用(?:加|添加|写|输出|保留)?(?:标题|表头|列名)(?=[，。；,; ]|$)')
+
+
+def limited_list(text):
+    if not re.match(r'^\s*(?:来源|输入文件|材料|原件)\s*[:：]',text) or not _NAMED.search(text):
+        return False
+    return bool(_LIST_LIMIT.search(_LAYOUT_ONLY.sub(' ',text)))
+
+
 def restricted(text):
     view = ' '.join(text.casefold().split())
-    return bool(_ASK.search(view) or _EXCLUDE.search(view))
+    return bool(_ASK.search(view) or _EXCLUDE.search(view) or limited_list(view))
 
 
 def classify(text: str) -> str:
@@ -150,6 +174,10 @@ def classify(text: str) -> str:
         '', s)
     if restricted(view):
         return 'pick'
+    if re.fullmatch(r'(?:请问|请教一下|请教)?(?:一般)?(?:如何|怎么|怎样)(?:给|为)?'
+                    r'(?:多|几|两|[一二三四五六\d])?(?:份|个)?(?:文档|文件|表格|报表|资料)'
+                    r'(?:起名|命名|分类|归档|编号)(?:比较好|更好|才好|呢)?[？?。！! ]*',view):
+        return 'chat'
     words = _QUOTED_NAME.sub('""', view)
     # A version adjective on an explicitly named artefact is not a reference
     # to the previous selection. A later output name must not satisfy it.

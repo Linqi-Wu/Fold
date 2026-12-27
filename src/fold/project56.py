@@ -184,6 +184,75 @@ def _comparison(names, query):
     return dict(sources=names,fields=[label],separator='｜',lookup58=True,compare64=language)
 
 
+_COPY_ORDER = r"(?:按(?:照)?|保持)(?:文件|原件|来源|材料|提及|列出)?顺序"
+_COPY_SEPARATORS = {"竖线":"|","竖杠":"|","半角逗号":",","逗号":",","中文逗号":"，","顿号":"、","制表符":"\t"}
+
+
+def _extract_request(goal, sources, output):
+    """Copy only explicitly selected scalar values. Consume every clause."""
+    if (type(goal) is not str or not 1<=len(goal)<=1600 or not _files(sources,minimum=1)
+            or type(output) is not str or (output and (not _path(output)
+                or _fold(output) in {_fold(s) for s in sources}))
+            or any(not c.isprintable() and c not in "\t\r\n" for c in goal)):
+        return None
+    files=sources+([output] if output else [])
+    parts,quoted=_tokenize(goal.strip().replace('\r\n','\n').replace('\r','\n'),files)
+    if parts and not parts[-1].strip():parts.pop()
+    if not parts:return None
+    # Require a named list. Never select implicit workspace files here.
+    source=re.fullmatch(r'(?:请)?(?:(?:只|仅)?(?:根据|依据|读取|从|查阅|使用)|(?:来源|材料|输入文件|原件)\s*[:：])'
+                        r'\s*('+_FILE+r'(?:\s*(?:、|和|与|及|以及)\s*'+_FILE+r'){0,5})'
+                        r'(?:中|里)?\s*(?P<inline>提取.+)?',parts[0].strip())
+    if not source:return None
+    names=[files[int(i)] for i in re.findall(_FILE,source[1])]
+    if sorted(names)!=sorted(sources):return None
+    tail=parts[1:]
+    if source['inline']:tail.insert(0,source['inline'])
+    seen=set()
+    fields=sep=None
+    for raw in tail:
+        part=raw.strip().removeprefix('请').strip()
+        if not part:return None
+        if part.startswith('按') and (m:=re.fullmatch(_COPY_ORDER+r'(提取.+)',part)):
+            if 'order' in seen:return None
+            seen.add('order')
+            part=m[1]
+        if m:=re.fullmatch(r'(?:新建|另存为|生成|创建|写入|写到|保存到|保存为|输出到)(?:新文件)?\s*'
+                           +_FILE+r'|(?:输出文件名|结果文件名)\s*[:：]\s*'+_FILE,part):
+            if not output or files[int(m[1] or m[2])]!=output:return None
+            key='target'
+        elif re.fullmatch(_COPY_ORDER,part):key='order'
+        elif re.fullmatch(r'每(?:份|个文件|份文件|个来源|份材料)(?:各|取|占|写)?一行',part):key='rows'
+        elif re.fullmatch(r'(?:正文)?(?:只|仅)(?:写|回答|输出|保留)(?:字段)?原值',part):
+            if output and '回答' in part:return None
+            key='raw'
+        elif m:=re.fullmatch(r'提取(?:字段(?:\s*[:：]|\s+))?\s*(.+)',part):
+            if fields is not None or re.search('然后|之后|最新|最早|排序|去重|不含|排除|合计|一共|并且|再|仅|只|的值|前两|最后',m[1]):
+                return None
+            fields=[x.strip() for x in re.split('、|以及|和|与',m[1])]
+            key='fields'
+        elif m:=re.fullmatch(r'(?:用|以)(.+?)(?:分隔|隔开)',part):
+            if sep is not None or m[1] not in _COPY_SEPARATORS:return None
+            sep=_COPY_SEPARATORS[m[1]]
+            key='separator'
+        elif m:=re.fullmatch(r'(?:每行)?格式(?:为|是|[:：])?(.+)',part):
+            if fields is not None or sep is not None:return None
+            template=_template(m[1],quoted)
+            if not template:return None
+            fields,sep=template
+            key='template'
+        else:return None
+        if key in seen:return None
+        seen.add(key)
+    if not fields or ('target' in seen)!=bool(output):return None
+    if len(names)>1 and not {'order','rows'}<=seen:return None
+    if len(fields)==1:
+        if sep is not None or (len(names)==1 and 'raw' not in seen):return None
+        sep='|'
+    if not _format(fields,sep,minimum=1):return None
+    return dict(sources=names,fields=fields,separator=sep,raw_fields=True)
+
+
 def compile_request(goal, sources, output, *, followup=False):
     from attachments57 import roles
     if output and type(goal) is str and len(goal)<=1600:
@@ -200,6 +269,8 @@ def compile_request(goal, sources, output, *, followup=False):
                     spec['table77']=True
                 return spec
     explicit=_explicit(goal,sources,output)
+    if explicit is None and not followup:
+        explicit=_extract_request(goal,sources,output)
     if explicit is not None or output != '' or not _files(sources,minimum=2 if followup else 1) or type(goal) is not str:
         return explicit
     # Only a bound local selection may imply a default display. Unrelated
@@ -386,6 +457,8 @@ def render(spec, docs, unsafe, choices=None, *, confirmed=None):
     compare=lookup and not single and not selected and spec.get('compare64') in ('zh','en')
     multi=lookup and not single and not selected and not compare and spec.get('compare65') in ('zh','en')
     keys={'sources','fields','separator'}
+    raw=type(spec) is dict and not lookup and spec.get('raw_fields') is True
+    if raw:keys.add('raw_fields')
     if lookup:keys.add('lookup58')
     if single:keys.add('single59')
     if selected:keys.add('selected62')
@@ -394,9 +467,9 @@ def render(spec, docs, unsafe, choices=None, *, confirmed=None):
     if (compare or multi) and spec.get('report66') is True:keys.add('report66')
     if 'report66' in keys and spec.get('table77') is True:keys.add('table77')
     if (type(spec) is not dict or set(spec) != keys or (lookup and spec['separator']!='｜')
-            or not _files(spec["sources"],minimum=1 if selected else 2) or not (
+            or not _files(spec["sources"],minimum=1 if selected or raw else 2) or not (
                 type(spec['fields']) is list and len(spec['fields'])==1 and _field(spec['fields'][0])
-                if single or compare else _format(spec["fields"], spec["separator"],minimum=1 if selected else 2))
+                if single or compare else _format(spec["fields"], spec["separator"],minimum=1 if selected or raw else 2))
             or ((selected or multi) and len(spec['fields'])>6)):
         raise Missing("提取计划无效，请重新确认文件、列和分隔符。")
     names, fields, sep = spec["sources"], spec["fields"], spec["separator"]

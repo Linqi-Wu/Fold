@@ -26,6 +26,10 @@ def select(root, goal, *, natural=False):
         return None
     if routing52.NO_ACCESS.search(goal) or re.search('(?:不|勿|别|禁止|不要|无需|不用)(?:再|去)?(?:读取|读文件|使用工作区|看材料)',goal):
         return None
+    from request61 import limited_list
+    if limited_list(goal.casefold()):
+        from binding61 import NeedSources
+        raise NeedSources()
     from general49 import named
     roles=named(goal)
     explicit_scope=False

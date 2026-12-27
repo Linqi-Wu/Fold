@@ -92,6 +92,21 @@ def explicit_roles(goal):
         if not re.match(r'^(?:请|请你|帮我|麻烦|仅|只|先|直接|\s){0,5}(?:'+_READ_ROLE+r')',goal):return
     masked=QUOTED.sub(lambda m:'#'*len(m[0]),goal)
     masked=_INLINE.sub(lambda m:'#'*len(m[0]),masked)
+    # A comma only joins files inside a labelled source list. Keep character
+    # offsets identical so scope checks still see every verb in the original.
+    declared=re.match(r'^\s*(?:来源|输入文件|材料|原件)\s*[:：]\s*'
+                      r'(?:#+|[\w（）()\-]{1,64}'+FILE_EXT+r')'
+                      r'(?:\s*[,，]\s*(?:#+|[\w（）()\-]{1,64}'+FILE_EXT+r')){1,5}'
+                      r'(?=\s*[。；;\n]|$)',masked,re.I)
+    if declared:
+        # An instruction following a comma may itself end in a file name.
+        # Do not turn it into a literal source. Ambiguous names need quotes.
+        for item in re.split(r"[,，]", declared[0])[1:]:
+            if re.search(r'严禁|禁止|不得|不能|拒绝|跳过|忽略|排除|无需|不要|不许|不准|勿|别|'
+                         r'读取|阅读|查看|参考|摘录|查阅|选择|使用|打开|访问|载入|处理|'
+                         r'写入|生成|创建|输出|保存|交付|删除|修改|重命名|移动|复制|提交|发送',item):
+                return
+        masked=re.sub('[，,]','、',declared[0])+masked[declared.end():]
     if re.search(r'["“「《‘『][^"”」》’』\n]*'+FILE_EXT,masked,re.I):return
     refs=[(m.start(),m.end(),m[1],None) for m in QUOTED.finditer(goal)]
     refs.extend((m.start(),m.end(),m[1],'inline') for m in inline)
@@ -113,7 +128,8 @@ def explicit_roles(goal):
         if re.search(r'(?:'+_CREATE_ROLE+'|'+_LABELLED+r')\s*[：:]?\s*$',goal[last:start],re.I):
             outputs.append(name)
         elif (re.search(r'(?:'+_READ_ROLE+r')\s*[：:]?\s*$',left)
-              or (inputs and not outputs and re.fullmatch(_JOIN_ROLE,left))):
+              or (inputs and not outputs and (re.fullmatch(_JOIN_ROLE,left)
+                  or (declared and end<=declared.end() and left in (',','，'))))):
             inputs.append(name)
         else:return
         segments.extend((goal[last:start],'〔文件〕'))

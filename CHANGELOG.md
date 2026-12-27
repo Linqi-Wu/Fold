@@ -1,5 +1,10 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.4 · Windows test candidate
+
+- 对明确指定来源、字段和输出格式的中文摘录任务，按要求排列原值并保留原文行号。原件缺项或存在歧义时暂停交付。提到先前发送的材料时提示选择来源，普通命名问题留在对话中。
+- Preserve requested order, literal values and line evidence in explicit Chinese extraction requests for structured TXT and Markdown records. Stop on missing or ambiguous values. Distinguish references to previously shared material from general naming advice.
+
 ## v1.0.0-alpha.3 · Windows test candidate
 
 - 对工作簿按单元格类型和数值核验，保留文本编号，拦截意外工作表、公式和数值变化。改进新文件名、带反引号的文件名和保护原件指令的识别。

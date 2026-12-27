@@ -34,10 +34,20 @@ def number(v):
     require(type(v)==int and 0<v<2**53,'任务编号无效')
     return v
 
+def display_goal(w,n,plan):
+    # A user can explicitly type the same suffix. Only the atomic plan
+    # record distinguishes an actual default from their own instruction.
+    from binding61 import DEFAULT_BODY,BODY_NOTE
+    if plan.endswith(DEFAULT_BODY) and w.db.execute(
+            'select 1 from workflow_log where job=? and seq=0 and event=?',(n,BODY_NOTE)).fetchone():
+        return plan[:-len(DEFAULT_BODY)]
+    return plan
+
+
 def row_state(w,n):
     j=w.job(n)
     marker=w.db.execute('select decision,ticket from center_reviews where job=?',(n,)).fetchone()
-    return dict(id=n,state=j['status'],goal=j['goal'],modified=j['time'],review=marker[0] if marker else '',
+    return dict(id=n,state=j['status'],goal=display_goal(w,n,j['goal']),modified=j['time'],review=marker[0] if marker else '',
                 ticket=marker[1] if marker else '',error=j['error'],auto=bool(j['steps'][0].get('auto')))
 
 def task_guidance(w,n,state,review,error,job=None):
@@ -90,6 +100,12 @@ def details(w,n):
                 fields=proof.get('fields',0),route=proof.get('route',''),
                 revised=len(proof.get('proposals',[]))==2)
             lookup=stage.get('project56') or {}
+            if lookup.get('agreement') is True:
+                defaulted=item['goal']!=j['goal']
+                item['agreement18']=dict(field=lookup['fields'][0],count=len(lookup['sources']),
+                    defaultBody=defaulted,verified=j['status']=='done' and item['review']=='approved'
+                    and len(item['sources'])==len(lookup['sources'])
+                    and all(source.get('project56') for source in item['sources']))
             if 'reuse59' in stage and not stage['output']:
                 item['validation55']['reuse59']=dict(job=stage['reuse59'],filename=bool(lookup.get('single59')))
             report=lookup.get('report66') is True and bool(stage['output'])
@@ -158,7 +174,7 @@ class Controller:
             left join center_reviews c on w.id=c.job where w.root=? order by w.id desc""",(str(w.root),)).fetchall()
         items=[]
         for i,g,s,t,d,error in jobs:
-            item=dict(id=i,goal=g,state=s,modified=t,review=d)
+            item=dict(id=i,goal=display_goal(w,i,g),state=s,modified=t,review=d)
             hint=task_guidance(w,i,s,d,error)
             if hint:item['guidance']=hint
             items.append(item)
@@ -184,11 +200,13 @@ class Controller:
             self.dialog=messages+[dict(role='assistant',content=reply)]
             return reply
         mode='智能选择' if smart else '本地问答'
-        system=(f'你是本机桌面助手「折页」。用户当前选择「{mode}」。本次回复是纯文字对话，没有工具或文件权限，'
-                '不能声称已读取文件或执行操作。简洁回答，使用用户的语言。'
-                '问到能力时，区分本次回复与折页其他功能。可在「智能选择」中指定工作区文件，'
-                '例如核对两份文本的同一字段，原值一致时提出新建文件计划，待用户审批。'
-                '不要凭空承诺可执行的操作，也不要要求切换到「自主任务」才能处理文件。')
+        system=(f'你是本机桌面助手「折页」。当前选择「{mode}」。本次纯文字对话，没有工具或文件权限，'
+                '不能声称已读取文件或执行操作，不编造事实或来源。'
+                '问及能力时区分本次与其他功能。「智能选择」可核对用户在工作区指定的两份文本的同一字段，'
+                '原值一致时可提出新建文件计划，待用户审批。勿虚假承诺或要求切换到「自主任务」。'
+                '用用户的语言简洁回答。结合上下文，目标基本明确就先给可直接使用的答案或成稿，再简述依据和关键假设。'
+                '次要偏好用合理默认值，未知事实可用占位符。只有这样仍无法作答时，才问一个会改变结果的关键问题，不重复问。'
+                '在上述权限内优先遵守用户的明确要求。要求精确输出或限定格式时，不加额外说明。')
         args=dict(model=qwen.MODEL,stream=False,temperature=.25,max_tokens=1450,
                   messages=[dict(role='system',content=system)]+messages,chat_template_kwargs={'enable_thinking':False,'reasoning_effort':'off'})
         window=self.window48 or qwen.profile.get('context',4096)
@@ -223,11 +241,14 @@ class Controller:
             if inline68.request(m):
                 focus(w.submit(m['text'],literal=True))
                 return ''
+            import attachments57,binding61
+            submitted=goal
+            goal=binding61.smart_plan(goal,m)
+            defaulted=goal!=submitted
             if mode!='chat':
                 import save67
                 require(not save67.parse(goal,clarify=mode=='smart' and 'attachments' not in m),
                         '请在原对话中保存核对结果。 / Save from the original comparison chat.')
-            import attachments57,binding61
             route61,recovered=(binding61.initial(goal,clarify=True)
                                if mode=='smart' and 'attachments' not in m else ('auto',None))
             if mode=='smart' and 'attachments' not in m and route61=='auto':
@@ -283,6 +304,12 @@ class Controller:
             if mode=='smart':
                 import workspace40
                 selection=workspace40.select(w.root,goal,natural=True)
+                if defaulted:
+                    import project56
+                    spec=project56.agreement(goal)
+                    require(goal==submitted+binding61.DEFAULT_BODY and selection and spec and
+                            sorted(spec['sources'])==selection[0] and spec['target']==selection[1],
+                            '请核对原件和新文件。 / Check the sources and destination.')
                 if route61 in ('all','single') and (not selection or
                         (route61=='single' and len(selection[0])!=1)):
                     raise binding61.NeedSources()
@@ -306,7 +333,11 @@ class Controller:
                 mode='plan' if re.match(r'^(?:(?:请)?(?:新建|创建)|精确提取\s*「)',goal) else 'auto'
             if mode=='plan':
                 require('://' not in goal,'图形入口只允许本地材料')
-            n=w.submit(goal,workspace=selection) if selection else w.submit(goal,auto=mode=='auto',office=mode=='office')
+            if defaulted:
+                require(mode=='plan' and selection,'未生成核对计划。 / No comparison plan.')
+                n=w.submit(goal,workspace=selection,default_body=True)
+            else:
+                n=w.submit(goal,workspace=selection) if selection else w.submit(goal,auto=mode=='auto',office=mode=='office')
             focus(n)
             if m.get('preview') is not True and row_state(w,n)['review']!='pending':
                 w.resume(n)

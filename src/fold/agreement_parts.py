@@ -29,6 +29,11 @@ _QUESTION = re.compile(r'(?:(?:能|可以)?(?:帮忙|帮我)?'+a._INSPECT+r')?'+
 _POLITE = re.compile(r'(?:请|帮忙|帮我|麻烦你)?(?P<selection>'+a._INSPECT+
                      r'(?=\s|[「《“"‘\x60])\s*'+a._NAMES+
                      r'\s*'+_LOCATION+_FIELD+r')好[么吗][？?]',re.I)
+# A question may establish the operands without establishing the operation.
+# It cannot supply the positive creation condition, field or output.
+_ASK_SET = re.compile(r'(?:能|可以)(?:帮忙|帮我)?(?:先)?(?:把|将)'+_LIST+_ACTION+r'吗[？?]',re.I)
+_PERSONAL_USE = re.compile(r'(?:我|我们)(?:今天|明天|后天|今晚|明早|下周|这周|稍后|一会儿?)'
+                           r'(?:上午|下午|早上|晚上)?(?:就)?(?:需要用到?|要用到?|会用到?)')
 _BASIS = re.compile(r'(?:先)?以(?=\s|[「《“"‘\x60])\s*(.+?)\s*为准')
 _DOCUMENT = r'(?:来源文件|源文件|输入文件|来源|文件|记录|原件|材料|文档)'
 _UNIT = r'(?:处|个|份|边|者)'
@@ -159,6 +164,10 @@ def polite_selection(text):
     return _POLITE.fullmatch(text)
 
 
+def ask_set(text):
+    return _ASK_SET.fullmatch(text)
+
+
 def join_veto(parts):
     """Attach a comma-delimited stop only to its own conflict condition."""
     joined=[]
@@ -205,6 +214,15 @@ def source_blocks(goal):
 
 
 def declaration(request, text):
+    # A statement of the speaker's own use is not a scheduling instruction.
+    # Other dates, conditions and time filters must still parse independently.
+    if _PERSONAL_USE.fullmatch(text):
+        request.once('personal-use')
+        return True
+    if asked:=ask_set(text):
+        request.once('source-question')
+        request.sources(asked['names'])
+        return True
     if item:=_INDEXED.fullmatch(text):
         request.numbered_source(int(item[1]),item[2])
         return True

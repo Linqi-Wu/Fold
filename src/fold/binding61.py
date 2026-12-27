@@ -109,6 +109,10 @@ def _locate_unclear(text):
     from planning import FORBIDDEN
     text=text.strip()
     if SECRET.search(text) or FORBIDDEN.search(text) or not agreement.possible(text):return
+    # Some operands bind across adjacent clauses. Do not flag the second
+    # half of an already validated pair as a separate missing instruction.
+    from project56 import agreement as complete
+    if complete(text):return
     try:
         request=agreement._Request()
         for part in agreement._clauses(text):
@@ -148,6 +152,52 @@ def _counted_edit(text):
     except Unclear:return
     hint,gap=correction(text)
     if gap or hint==_COUNT_MISMATCH:raise EditAgreement(hint,gap)
+
+
+DEFAULT_BODY = '\n正文只写一次原值。'
+BODY_NOTE = 'auto 正文未指定，计划默认只写一次原值'
+
+
+def smart_plan(text, request):
+    """Resolve a presentation choice, never a missing operand or permission.
+
+    The desktop dispatcher, history preflight and controller see the same
+    plan. Keep the submitted text in history and bind the expanded plan to
+    the normal approval ticket. Preview and contextual turns stay literal.
+    """
+    if (not isinstance(text,str) or len(text)>600 or request.get('action')!='ask'
+            or request.get('mode','smart')!='smart' or request.get('preview',False) is not False
+            or 'attachments' in request or 'reuse59' in request or request.get('temporary47')
+            or request.get('once48') is not None or request.get('origin47')
+            or '新建' not in text or len(re.findall(r'\.(?:txt|md)',text,re.I))<3
+            or restricted(text)):
+        return text
+    import agreement,project56,qwen
+    from journal import SECRET
+    from planning import FORBIDDEN
+    if (qwen.profile.get('mode') not in ('gguf','builtin') or SECRET.search(text) or FORBIDDEN.search(text)
+            or re.search(r'正文|内容|格式|换行|标题|空格|引号|字段名|写|审批|许可|等我|先别|只读|示例|例如|假设',text)):
+        return text
+    try:
+        parsed=agreement._collect(text)
+        # A bare noun can include a second requirement ("编号加上日期").
+        # Default the format only for independently delimited operands.
+        quoted=[span.value for span in agreement.literals(text)]
+        if (parsed.gaps()!=['body'] or 'conditional-action' not in parsed.seen
+                or sorted(quoted)!=sorted([*parsed.names,parsed.label,parsed.target])
+                or parsed.seen.intersection(('wait','pending','defer','body-instruction'))
+                or not any((m:=agreement._DEST.fullmatch(part)) and m['verb']=='新建'
+                           and agreement._THEN.search(m['before'].strip())
+                           for part in agreement._clauses(text))):
+            return text
+    except agreement.Unclear:
+        return text
+    plan=text+DEFAULT_BODY
+    spec=project56.agreement(plan)
+    if (spec and spec['sources']==parsed.names and spec['target']==parsed.target
+            and spec['fields']==[parsed.label] and classify(plan)=='auto'):
+        return plan
+    return text
 
 
 def initial(text, *, dispatch=False, clarify=False):

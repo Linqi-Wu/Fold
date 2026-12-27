@@ -108,6 +108,7 @@ _FIELD = '请明确指定要核对的一个字段。 / Specify one field to comp
 _OUTPUT = '请明确指定一个不同于原件的新文件名。 / Specify one new filename distinct from the sources.'
 _BODY = '请明确新文件是否只写原值。 / Confirm whether to write only the original value.'
 _EQUAL = '请明确所有原件的字段原值完全一致时才新建。 / Require exact agreement across all sources.'
+_RULE = '核对后，什么情况下可以新建文件，里面写什么？ / When may I create the file after comparing, and what should it contain?'
 
 
 class Unclear(ValueError):
@@ -187,7 +188,8 @@ def possible(goal):
         return True
     # All supported content expressions need the same positive gate. A
     # question and a request to transcribe a value cannot become free writing.
-    if correction(goal)[1]=='equality':
+    hint,gap=correction(goal)
+    if gap=='equality' or hint==_RULE:
         return True
     if re.search(r'(?:对得上|一样|相同|一致)吗[？?]',goal):
         return True
@@ -219,8 +221,8 @@ def _components(part):
         yield part
         return
     if part.endswith(('吗？','吗?')):
-        from agreement_parts import _QUESTION
-        if _QUESTION.fullmatch(part):
+        from agreement_parts import _QUESTION,ask_set
+        if _QUESTION.fullmatch(part) or ask_set(part):
             yield part
             return
         question=part[:-2]
@@ -728,8 +730,22 @@ def _collect(goal):
             or any(not x.isprintable() and x not in '\r\n\t' for x in goal)):
         raise Unclear(_HINT)
     request=_Request()
+    prior=''
     for part in _clauses(goal):
+        # A separate "only once" refers to a value only immediately after
+        # an explicit transfer of that original value to the bound target.
+        if (re.fullmatch(r'(?:只|仅)写入?'+_ONCE,part) and request.target
+                and 'raw' not in request.seen and (dest:=_DEST.fullmatch(prior))
+                and re.search(r'(?:把|将)'+_VALUE+r'$',dest['before'].strip())):
+            request.once('body-instruction')
+            request.seen.add('raw')
+            prior=''
+            continue
         request.consume(part)
+        prior=part
+    if (request.seen.intersection(('source-question','personal-use'))
+            and 'conditional-action' not in request.seen):
+        raise Unclear(_EQUAL)
     return request
 
 
@@ -749,6 +765,9 @@ def correction(goal):
         return str(exc),None
     if len(missing)==1:
         return _MESSAGES[missing[0]],missing[0]
+    if missing==['equality','body'] and re.search(_COMPARE,goal):
+        # Do not route a comparison with no result policy to a free writer.
+        return _RULE,None
     return _HINT,None
 
 

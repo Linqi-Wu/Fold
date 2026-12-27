@@ -88,7 +88,9 @@ function missionStart(text){
  if(/^边聊边定/.test(text)){const goal=text.replace(/^边聊边定[，,：:\s]*/,'');if(goal)missionSend('discuss26',{goal});else m26Compose(false);return true}
  const goal=text.replace(/^(?:请)?(?:帮我)?(?:接管任务|接手任务|任务接管|接管一下|接手一下|交给你处理)[，,:：\s]*/,'');
  if(!goal){page='studio';missionOpen=true;nav();draw(true);return true}
- missionSend('start',{goal});return true
+ // The Smart shortcut may prepare a read-only plan. It never authorizes it.
+ const smartTable=page==='chat'&&m26Vague(text)&&$('#mode')?.value==='smart'&&$('#preview')?.checked===false;
+ missionSend('start',smartTable?{goal,smartTable:true}:{goal});return true
 }
 let m24Example;bind31(()=>{m24Example=ui31('读取“销售.xlsx”，按区域汇总金额，合计超过 300 元才生成 Excel 和 Word 报告并归档，否则只回答。','Read “Sales.xlsx”, group amounts by region and create and archive Excel and Word reports only if the total exceeds 300. Otherwise reply only.')});
 function missionForm(goal=''){
@@ -152,6 +154,7 @@ function missionView(){
  const pair=(l,v)=>'<div class="pLine"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>';
  const t=d.table,w=d.window;
  const plan=ui31('<div class="qBlock"><div class="row spread"><h2>执行步骤</h2>','<div class="qBlock"><div class="row spread"><h2>Steps</h2>')+badge(d.done.length+' / '+d.steps.length)+'</div><div class="m24Steps">'+labels+'</div>'+
+ (d.defaultRead26&&d.out==='read'?ui31('<p class="m24Tip">你指定了分组和合计列，没有要求保存文件。默认只在这里显示结果，不新建文件。</p>','<p class="m24Tip">You specified the grouping and sum columns without asking to save a file. Results appear here only.</p>'):'')+
  (d.omitted?ui31('<p class="m24Tip">已跳过　','<p class="m24Tip">Skipped　')+esc(d.omitted.map(k=>m24Labels[k]).join('、'))+'</p>':'')+
  (d.modelOK===false?ui31('<p class="m24Tip">模型建议与约束不同，已按明确要求收窄计划，请复核。</p>','<p class="m24Tip">The model suggestion differed from your instructions. Fold narrowed the plan to your request. Please review it.</p>'):'')+
  (d.origin&&d.group?ui31('<p class="m24Tip">沿用「','<p class="m24Tip">Use “')+esc(d.group)+ui31('」分组和「','” to group and “')+esc(d.measure)+ui31('」求和</p>','” to sum</p>'):'')+

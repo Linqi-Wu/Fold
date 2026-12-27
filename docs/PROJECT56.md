@@ -116,7 +116,11 @@ Compare the five details and the proposed wording with your request, including a
 
 ### 只补充缺少的一项
 
-例如，输入“核对东库.txt和西库.md的箱号，若全部相同才新建复核结果.txt。”这里没有说明正文写什么。如果只想保存原值，点「补充“仅写原值”」，检查输入框里的完整请求，再手动发送。你也可以直接编辑原请求。
+在本机「智能选择」中，关闭「仅预览计划」，可以直接说“核对「东库.txt」和「西库.md」的「箱号」，完全一致才新建「复核结果.txt」。”如果只缺正文要求，折页会在符合条件的计划中标明“默认只写一次原值”。审批时可检查或拒绝。原话保留在对话中。核验完成后，打开「来源」可查看各原件的行号。
+
+默认方案要求每个文件名和字段名都用成对的引号标明，以免把附加要求当作名称。如果正文另有要求，请直接说明。无法核实的格式或附加条件会阻止这类新建计划。预览模式仍保留明确补充正文的步骤。只想保存原值时，点「补充“仅写原值”」，检查草稿再手动发送。
+
+In local Smart mode, leave preview off to use an original-value-only proposal for supported requests like the example above. The files, field, exact-match condition and new filename must be explicit. The proposed body is shown for approval. History preserves the original request. After verified delivery, open Sources to see the supporting lines. Explicit preview still asks you to supply the body.
 
 | 缺少的信息 | 点击后的草稿变化 |
 | --- | --- |

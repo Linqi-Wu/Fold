@@ -786,7 +786,7 @@ def main(test):
                 if 'reuse59' in m and (action!='ask' or not m.get('thread47') or 'attachments' not in m):
                     raise ValueError('请在原对话中选择来源。 / Select sources in the original chat.')
                 if action=='ask' and 'attachments' not in m and m.get('mode','smart')=='smart':
-                    instruction=task_text(m.get('text'))
+                    instruction=binding61.smart_plan(task_text(m.get('text')),m)
                     import save67,inline68
                     if pending69.route(m,archive47):
                         if 'thread47' not in m:raise ValueError(pending69.NEW_REQUEST)

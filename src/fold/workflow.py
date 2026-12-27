@@ -51,7 +51,7 @@ class Workflows:
                 msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
     def log(self,n,k,event):
         self.db.execute('insert into workflow_log values(?,?,?,?)',(n,k,event,now()))
-    def submit(self,goal,office=False,auto=False,skill=None,workspace=None,*,reuse=None,comparison=None,literal=False,naming=None):
+    def submit(self,goal,office=False,auto=False,skill=None,workspace=None,*,reuse=None,comparison=None,literal=False,naming=None,default_body=False):
         require(naming is None or (self.center and workspace and reuse is None and comparison is None),
                 '请在原对话中补名。 / Supply the name in the original chat.')
         require(reuse is None or workspace,'请在当前工作区重新选择来源。')
@@ -118,6 +118,12 @@ class Workflows:
             n=self.db.execute("insert into workflows(goal,root,steps,sources,status,modified) values(?,?,?,?,'planned',?)",
                 (goal,str(self.root),dumps(steps),dumps(inputs),now())).lastrowid
             self.log(n,0,'plan')
+            if default_body:
+                from binding61 import DEFAULT_BODY,BODY_NOTE
+                require(self.center and workspace and goal.endswith(DEFAULT_BODY)
+                        and any((s.get('project56') or {}).get('agreement') and s.get('output') for s in steps)
+                        and sum(s['op']=='create' for s in steps)==1,'请重新核对计划')
+                self.log(n,0,BODY_NOTE)
             if auto:
                 self.library.log(n,steps[0])
                 for msg in steps[0]['corrections']:self.log(n,0,'auto '+msg)

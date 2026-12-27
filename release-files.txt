@@ -337,6 +337,7 @@ tests/test_alpha14.py
 tests/test_alpha15.py
 tests/test_alpha16.py
 tests/test_alpha17.py
+tests/test_alpha18.py
 tests/test_alpha2.py
 tests/test_alpha3.py
 tests/test_alpha4.py
@@ -394,6 +395,7 @@ tests/test_general49.py
 tests/test_grid54.py
 tests/test_guidance.py
 tests/test_guides89.py
+tests/test_initiative18.py
 tests/test_intent55.py
 tests/test_language31.py
 tests/test_layers93.py
@@ -481,6 +483,7 @@ tests/test_stage9.py
 tests/test_summary81.py
 tests/test_supply69.py
 tests/test_sync54.py
+tests/test_table18.py
 tests/test_table77.py
 tests/test_tools55.py
 tests/test_transfer51.py

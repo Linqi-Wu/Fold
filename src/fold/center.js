@@ -767,6 +767,20 @@ function result72(m){
     new Date(parts[1]+'Z').toISOString().slice(0,19)!==parts[1])return finish72(c,'failed');
  finish72(c,m.status,stamp)
 }
+function agreementBasis18(j,dialog=false){
+ const v=j.agreement18,t=ui31;
+ if(!v||typeof v.field!=='string'||!v.field.trim()||!Number.isInteger(v.count)||
+    v.count<2||v.count>6||typeof v.defaultBody!=='boolean')return '';
+ const done=j.state==='done'&&j.review==='approved'&&v.verified===true;
+ const rule=t('逐字核对 '+v.count+' 份原件的「'+v.field+'」。仅在全部相同时新建。',
+              'Compare “'+v.field+'” exactly across '+v.count+' sources. Create only if all match.');
+ const body=v.defaultBody?t('未指定正文，默认只写一次原值。','No body specified. Default to one copy of the original value.'):
+              t('按要求只写一次原值。','Write the original value once, as requested.');
+ const evidence=done?t('每份原件的行号见「来源」。','See Sources for the line in each original.'):'';
+ return '<div class="note pre"'+(dialog?'':' id="basis18"')+'><b>'+
+   (done?t('完成依据','Basis for this result'):t('核对规则','Comparison rule'))+'</b><br>'+
+   esc(rule+' '+body+(evidence?' '+evidence:''))+'</div>'
+}
 function task(j){
  const id='data-id="'+j.id+'"',inReview=j.review==='pending'&&!j.clarify&&!j.record60,live=busy&&j.state==='running';
  const record=recordIssue60(j);
@@ -794,7 +808,7 @@ function task(j){
  (Object.keys(j.prefs).length?ui31('<p class="small">本次偏好　','<p class="small">Preferences for this run　')+esc(Object.values(j.prefs).join(' · '))+'</p>':'')+
  meter(delivery.report||literal?ui31('步骤进度','Step progress'):ui31('已核验','Verified'),j.count+' / '+j.steps.length,j.count/j.steps.length*100,'#898989')+
  j.steps.map((s,i)=>'<div class="step"><span class="index '+(s.state==='done'?'ok':i===j.count&&live?'activebg':'')+'">'+(s.state==='done'?ic('check'):i+1)+'</span><div class="grow"><b>'+esc(s.name+' '+s.path)+'</b><small>'+esc(s.purpose)+'</small></div>'+(i===j.count&&live?'<span class="spin"></span>':'')+'</div>').join('')+
- literal+verification55(j.validation55,delivery)+
+ literal+agreementBasis18(j)+verification55(j.validation55,delivery)+
  (j.sources?.some(s=>s.project56)?'<div class="actionline"><button type="button" data-pane="sources" aria-controls="dock47">'+ic('book')+ui31('核对逐行来源','View sources by row')+'</button></div>':'')+
  (inReview&&literal&&j.local70===false?ui31('<p class="alert">预览已失效。请重新提交新文件名和原文。</p>','<p class="alert">Preview expired. Submit the new filename and exact text again.</p>'):
   inReview&&!delivery.report?ui31('<p class="alert">等待你批准新建计划。尚未写入目标文件。</p>','<p class="alert">Waiting for approval. No output files have been written.</p>'):'')+
@@ -1084,6 +1098,7 @@ let agreementEdit=null;
 // Match the complete host notice. Slashes in arbitrary errors, paths and
 // conversation text are content, never a language selector.
 const agreementNotices=new Map([
+ ['核对后，什么情况下可以新建文件，里面写什么？','When may I create the file after comparing, and what should it contain?'],
  ['条件不完整或有其他要求。请分开说明来源、核对字段、一致条件和新文件名。','Review sources, field, condition and destination.'],
  ['请给每个文件名和核对字段分别加上成对的引号，例如“文件名”和“字段名”。','Use paired quotes around each filename and the field, for example “filename” and “field”.'],
  ['请明确列出 2 至 6 份不同的 TXT 或 Markdown 原件。','Name two to six distinct TXT or Markdown sources.'],
@@ -1953,6 +1968,7 @@ function review(j,approve){
  const literal=literalPreview68(j);
  const scope=literal||'<p>'+esc(j.goal)+ui31('</p><div class="note pre"><b>指定来源</b>\n','</p><div class="note pre"><b>Allowed sources</b>\n')+esc(inputs||ui31('无','None'))+ui31('\n\n<b>准备新建</b>\n','\n\n<b>Files to create</b>\n')+esc(names)+'</div>';
  popup(approve?(revised?ui31('重新审批报告','Review the revised report'):ui31('批准本次计划','Approve this plan')):ui31('拒绝本次计划','Decline this plan'),scope+
+ agreementBasis18(j,true)+
  (delivery.table77?'<p class="small pre">'+esc(delivery.table77.layout+'\n'+delivery.table77.header)+'</p>':'')+
  (revised?ui31('<p>补充说明仅更新了计划，尚未新建报告。原审批已失效。</p>','<p>The clarification updated the plan only. No report has been created. The earlier approval has expired.</p>'):'')+
  (origin?'<p class="small">'+esc(origin)+'</p>':'')+

@@ -9,7 +9,7 @@ from mission24 import pick,signatures,seal
 from mission_plan24 import candidates,plan,KINDS
 from resume25 import Resumable,STABLE
 from requirements26 import (initial,extract,update,question,summary,canonical,guided,
-                            validate_text,OUTPUT)
+                            validate_text,OUTPUT,smart_summary)
 
 EDIT=tuple(STABLE)
 def ordinal(text):
@@ -152,12 +152,13 @@ class Dialogue(Resumable):
         if t:self.recent=(t['group'],t['measure'])
         self.forget()
 
-    def begin(self,goal):
+    def begin(self,goal,*,smart_table=False):
         require(not self.key and self.state in ('idle','done','failed'),'请先暂存当前任务')
         text=validate_text(goal)
         f=initial()
         p=extract(self.root,f,text,'start',candidates(self.root),signatures(self.bot),self.model)
         brief=dict(first=text,facts=update(f,p),draft=True,turns=[dict(question='任务目标',reply=text,prior=f)])
+        if smart_table:brief['smartTable']=True
         self.forget()
         self.show(brief)
 
@@ -209,9 +210,14 @@ class Dialogue(Resumable):
         if len(turns)>13:turns.pop(1)
         brief['facts']=new
         self.show(brief)
+        if (self.prompt['field'] in ('output','ready')
+                and smart_summary(brief,picked_columns=field=='columns' and cmd=='pick26')):
+            return self.build(default_read=not new['out'])
 
-    def build(self):
+    def build(self,*,default_read=False):
         f=self.brief['facts']
+        # Keep the original draft available if compilation fails or candidates change.
+        if default_read:f=update(f,dict(out='read'))
         if self.ask(f)['field']!='ready':return self.show(self.brief)
         goal=canonical(f)
         p=plan(self.root,goal,signatures(self.bot),self.model)
@@ -224,10 +230,12 @@ class Dialogue(Resumable):
             require(s['wanted'] in s['options'],'材料清单已经改变，请刷新候选')
             s['options']=[s['wanted']]
         p.update(group=f['group'],measure=f['measure'])
-        self.brief=dict(self.brief,draft=False)
+        self.brief=dict(self.brief,draft=False,facts=f)
+        if default_read:self.brief['defaultRead26']=True
         self.reset()
         self.p=p
         self.data.update(goal=goal,events=['已根据本轮补充重新核对范围，等待独立授权'])
+        if self.brief.get('defaultRead26'):self.data['defaultRead26']=True
         try:self.review()
         except Exception:
             self.wait('failed','计划保存失败，请返回原断点')
@@ -240,7 +248,7 @@ class Dialogue(Resumable):
     def act(self,m):
         cmd=m.get('cmd')
         if cmd=='discuss26' or (cmd=='start' and guided(m.get('goal'))):
-            return self.begin(m.get('goal'))
+            return self.begin(m.get('goal'),smart_table=cmd=='start' and m.get('smartTable') is True)
         if cmd in ('reply26','amend26','undo26','pick26','build26','reload26'):
             return self.change(m)
         if self.brief and cmd=='refresh' and self.state in ('review','missing','failed'):

@@ -39,6 +39,34 @@ def initial():
     return dict(table=False,source='',exact=False,docs=[],exactDocs=[],document=False,desktop=False,skill='',group='',measure='',
                 later=False,channel='',link='',gate=[],out='',dest='')
 
+def smart_summary(brief,*,picked_columns=False):
+    """Only default the delivery choice after an explicit workbook and two columns."""
+    if not brief.get('smartTable') or 'before' in brief:return False
+    f=brief['facts']
+    if (not f['table'] or not f['source'].lower().endswith('.xlsx') or not f['group'] or not f['measure']
+            or f['out'] not in ('','read')
+            or any(f[k] for k in ('dest','gate','desktop','document','channel','link','later'))):
+        return False
+    # Check whole turns, not just extracted facts. Never drop a qualifier,
+    # a requested output, a correction, or an unrecognized clause.
+    turns=brief['turns']
+    if not 2<=len(turns)<=3 or turns[0]['reply']!=brief['first']:return False
+    if not re.fullmatch(r'(?:请)?(?:帮我|给我|麻烦你)?(?:汇总|整理|统计|处理)(?:一下)?'
+                        r'(?:销售|订单|库存|费用|交易)?(?:数据|明细|表格)[吧啊呢。！!？?]*',brief['first']):
+        return False
+    name=re.escape(f['source'])
+    source=rf'(?:就用|用|选择|读取|选)?\s*(?:{name}|“{name}”|「{name}」|"{name}")'
+    # Only a validated picker choice (including an ordinal) can set exact.
+    if len(turns)==3 and not f['exact'] and not re.fullmatch(source+r'[。！!]?',turns[1]['reply']):return False
+    if picked_columns:return len(turns)==3
+    group,measure=f['group'],f['measure']
+    if any(re.search(r'或|以及|和|并|再|只|仅|先|问|确认|等我|保存|另存|存为|写|归档|导出|生成|输出|报告|排除|条件|如果|若|不要|不含|除外|跳过|按|汇总|合计|求和|加总',v)
+           for v in (group,measure)):return False
+    columns=rf'按(?:照)?\s*{re.escape(group)}\s*(?:分组[，,]?\s*)?(?:汇总|合计|求和|加总)\s*{re.escape(measure)}'
+    prefix=source+r'\s*[，,]\s*' if len(turns)==2 else ''
+    suffix=r'\s*[，,]\s*(?:只回答|仅回答|只读)' if f['out']=='read' else ''
+    return bool(re.fullmatch(prefix+columns+suffix+r'[。！!]?',turns[-1]['reply']))
+
 def summary(f):
     pairs=[]
     if f['table']:

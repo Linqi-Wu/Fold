@@ -1,5 +1,14 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.18 · Windows test candidate
+
+- 文字对话优先给可用草稿，再说明关键假设。要求精确格式时，提示模型只输出所需内容。
+- 智能选择中，若已指定原件、单一字段、完全一致才新建的条件和文件名，部分请求可省略正文要求。在审批卡上核对默认值。交付后可查逐行依据。
+- 通过智能选择发起简单分组汇总，明确工作簿和两列后可直接审核只读计划。仍需授权才能读取。
+- Chat asks the local model to draft first and respect exact output constraints. This is guidance, not a guarantee of model accuracy.
+- For supported exact comparisons, Smart can propose a single copy of the original value when the body is unspecified. Review the rule before approving and inspect source lines after delivery.
+- A simple grouped sum started in Smart can proceed to read-only review once the workbook and columns are clear. Reading still requires authorization.
+
 ## v1.0.0-alpha.17 · Windows test candidate
 
 - 分行给出新文件、来源和条件时，折页会核对所有份数和来源编号。填写了完整来源的部分请求可以单独补充缺失信息。

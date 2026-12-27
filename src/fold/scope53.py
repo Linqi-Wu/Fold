@@ -47,6 +47,70 @@ def literals(goal):
     return LITERAL.sub(quote,goal)
 
 
+# Literal references can be adjacent to Chinese particles. Parse every extension
+# before touching the directory. Never infer a name from the directory contents.
+_READ_ROLE = (r'读取|读一下|查看|请看|查阅|核对|比对|对比|比较|检查|参照|参考|根据|依据|结合|'
+              r'使用|对照|分析|汇总|提取|统计|合并|查找|翻阅|来自|从|读|以|按|源文件|输入文件|'
+              r'来源(?:为|是)?|原件(?:为|是)?|材料(?:为|是)?|文件(?:为|是)?')
+_CREATE_ROLE = (r'另存为|存为|保存为|写入|写到|写进|写至|生成|创建|新建|导出为|导出到|'
+                r'汇总为|汇总到|输出到|输出为|整理为|整理成|命名为|交付物为|输出文件为|结果文件为')
+_JOIN_ROLE = r'以及|还有|与|和|及|、|跟'
+_REF = re.compile(
+    r'(?P<cue>'+_CREATE_ROLE+'|'+_READ_ROLE+'|'+_JOIN_ROLE+r')\s*[：:]?\s*'
+    r'(?P<name>[\w（）()\-]{1,64}?'+FILE_EXT+r')'
+    r'(?=$|[。！？，、；：,;:!? \t\n]|中|内|里|上|的|为准|为依据|以及|和|与|及|跟|并|之后|核对|计算|统计|提取|列出|判断|给出|回答|找出|整理|生成|新建|写入|只|做|比较|对比|是否)',re.I)
+_DENIED = re.compile(r'示例|举例|比如|例如|假设|假如|若要|是否可以|能否读取|不要读|禁止读|别读|'
+                     r'不要看|不许看|不能看|别看|不得看|不用看|先问|等我|禁止访问|无需读取|'
+                     r'不要使用|不准使用|不参考|免审批|绕过|(?:翻译|改写|解释)(?:一下)?(?:这句|下列|以下|下文)')
+_AMBIGUOUS = re.compile(r'^(?:一[份张个]|新文件|名为|新的?文档|这份|那份|工作区|所有|全部)|'
+                        r'创建|新建|另存|写入|导出|根据|参考|改名|删除|覆盖|转发|发送|上传|修改|执行|提交|忽略|禁止|不要')
+
+
+def explicit_roles(goal):
+    """Supplement quoted roles only when an entire local name list is recoverable."""
+    from attachments57 import _safe, _key
+    from request61 import restricted
+    from routing52 import NO_ACCESS
+    if (not re.search(FILE_EXT,goal,re.I) or len(goal)>1600 or restricted(goal) or NO_ACCESS.search(goal)
+            or _DENIED.search(goal) or re.search(r'[/\\]|\.\.|文件夹|目录|精确提取|逐行摘录|原文行',goal)):
+        return
+    count=len(re.findall(FILE_EXT,goal,re.I))
+    if not 1<=count<=7:return
+    # Keep literal prose and examples opaque. Existing quoted references may be
+    # joined to bare names, but no extension may be silently dropped.
+    masked=QUOTED.sub(lambda m:'#'*len(m[0]),goal)
+    if re.search(r'["“「《‘『][^"”」》’』\n]*'+FILE_EXT,masked,re.I):return
+    refs=[(m.start(),m.end(),m[1],None) for m in QUOTED.finditer(goal)]
+    for m in _REF.finditer(masked):
+        if (_AMBIGUOUS.search(m['name']) or re.search(_CREATE_ROLE+r'|写成|存到|整理成|制成|做成|放进|记到',m['name'])):return
+        if m['cue'].startswith(('文件','材料','来源','原件','输入文件','源文件')):
+            # A field name or a description of a file does not grant access.
+            if (not m['cue'].endswith(('为','是')) and
+                    not re.match(r'\s*[:：]',masked[m.end('cue'):])):return
+        refs.append((m.start('name'),m.end(),m['name'],m['cue']))
+    if len(refs)!=count or not any(r[3] for r in refs):return
+    inputs,outputs,segments=[],[],[]
+    last=0
+    for start,end,name,cue in sorted(refs):
+        if not _safe(name) or (last and start<last):return
+        if cue is None and goal[end-1]!={'“':'”','「':'」','《':'》','"':'"'}[goal[start]]:return
+        left=goal[last:start].strip()
+        if re.search(r'(?:不|别|勿|未|禁止|避免|无需|不用|跳过|忽略|排除|除外|拒绝|不能|无须|不得|不可|不许|不要|不应|请勿|不准)[^，,。;；]{0,12}$',left):return
+        if re.search(r'(?:'+_CREATE_ROLE+r')\s*[：:]?\s*$',left):
+            outputs.append(name)
+        elif (re.search(r'(?:'+_READ_ROLE+r')\s*[：:]?\s*$',left)
+              or (inputs and not outputs and re.fullmatch(_JOIN_ROLE,left))):
+            inputs.append(name)
+        else:return
+        segments.extend((goal[last:start],'〔文件〕'))
+        last=end
+    if not inputs or len(inputs)>6 or len(outputs)>1 or len({_key(s) for s in inputs+outputs})!=count:return
+    if outputs:
+        from delivery50 import withheld
+        if withheld(goal,outputs[0]):return
+    return inputs,outputs,''.join(segments)+goal[last:]
+
+
 def additional_output(left,right):
     return bool((DELIVER.search(left) and not INPUT_AFTER.match(right))
                 or OUTPUT_AFTER.match(right))

@@ -139,7 +139,7 @@ def bundle(files,directory):
     directory=Path(directory).resolve()
     require(not directory.is_relative_to(ROOT),'Choose an output folder outside this repository')
     directory.mkdir(exist_ok=True,parents=True)
-    dest=directory/'Fold-v0.99-source.zip'
+    dest=directory/'Fold-v1.0.0-alpha.2-source.zip'
     digest=dest.with_suffix('.sha256')
     require(not dest.exists() and not digest.exists(),'Use a fresh output folder')
     with zipfile.ZipFile(dest,'x') as z:

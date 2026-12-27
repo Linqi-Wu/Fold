@@ -74,7 +74,7 @@ _PATTERNS = {
     "source": _SOURCE + r"\s*" + _LIST + r"(?:中|里)?",
     "ordered_source": r"(?:依次读取|按顺序读取|read in order\s+)\s*" + _LIST,
     "target": _TARGET + r"\s*" + _FILE,
-    "order": (r"(?:按|按照|保持)(?:文件的?|原文件|上述文件|上述|以上|上面|给出的?|所列|列出的|提及的?|"
+    "order": (r"(?:按|按照|保持)(?:来源的?|文件的?|原文件|上述文件|上述|以上|上面|给出的?|所列|列出的|提及的?|"
               r"文件提及的?|文件出现的?|文件列出的?|我提到的|我给出的|给出的文件|列出的文件|上述的文件|"
               r"文件在(?:问题|请求|指令)中出现的)(?:先后)?顺序"
               r"|(?:按|按照|保持)(?:先后|(?:附件的?|所选(?:文件|附件)的?|(?:文件|附件)的?(?:选择|选中)的?|"
@@ -266,6 +266,23 @@ def _explicit(goal, sources, output):
     if parts and not parts[-1].strip():
         parts.pop()
     seen = set()
+    # A fully specified row and separator can also be given in two clauses.
+    # Keep the caller's ordering and exact-record renderer, including ambiguity
+    # handling and revalidation against the approved source hashes.
+    expanded=[]
+    for i,part in enumerate(parts):
+        layout=re.fullmatch(r'每行(?:按|按顺序|依次)?([\w -]+(?:、[\w -]+){1,11})(?:列出|输出|排列)',part.strip())
+        if layout and i+1<len(parts):
+            separator=re.fullmatch(r'(?:用|以)(竖线|竖杠|半角逗号|中文逗号|顿号|制表符)(?:分隔|隔开)',parts[i+1].strip())
+            if separator:
+                fields=[s.strip() for s in layout[1].split('、')]
+                sep={'竖线':'|','竖杠':'|','半角逗号':',','中文逗号':'，','顿号':'、','制表符':'\t'}[separator[1]]
+                if not _format(fields,sep) or seen:return None
+                seen.update(('format','one'))
+                parts[i+1]=''
+                continue
+        if part or not expanded:expanded.append(part)
+    parts=expanded
     for part in _clauses(parts):
         match = re.fullmatch(_FORMAT, part, re.I) or _USING_TEMPLATE.fullmatch(part)
         if match:

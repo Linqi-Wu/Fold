@@ -98,8 +98,30 @@ def _check_order(plan, goal):
 def calculate(req, corpus, tables, plan):
     rows = sheet53.execute(plan, tables)
     _ground(plan, req.goal, corpus)
+    check_sorted_values(req.goal, rows)
     ledger52.verify(req, corpus, rows)
     return rows
+
+
+def check_sorted_values(goal, rows):
+    """Check actual numbers independently of two plans agreeing on lexical order."""
+    if len(rows)<2:return
+    labels=rows[0]
+    match=re.search(r'(?:^|[，,。；;\n])\s*(?:请|最后|首先|先|然后)?按(?:照)?\s*[「“"]?'
+                    r'([\w（）() -]{1,48}?)[」”"]?\s*(?:进行)?'
+                    r'(升序|降序|从小到大|从大到小|由低到高|由高到低)(?:排序|排列)?(?=[，,。；;\n]|$)',goal)
+    if not match:return
+    label=match[1].strip()
+    if label not in labels and label.endswith('列'):label=label[:-1]
+    if label not in labels or re.search(r'编号|代码|编码|号码|证件|序列号|账号|邮编|ID$',label,re.I):return
+    values=[r[labels.index(label)] for r in rows[1:]]
+    if not all(re.fullmatch(r'-?(?:0|[1-9]\d*)(?:\.\d+)?',str(v)) for v in values):return
+    numbers=[Decimal(str(v)) for v in values]
+    if numbers!=sorted(numbers,reverse=match[2] in ('降序','从大到小','由高到低')):
+        raise NeedsInput('实际数值顺序与指定排序不符，未写入。')
+    if (re.search(r'数|金额|单价|价格|合计|总计|重量|时长|成本|得分|分值|余额|库存',label)
+            and any(type(v) is str for v in values)):
+        raise NeedsInput('数值排序列含文本，请核对单元格类型。')
 
 
 def propose(req, corpus, material, fallback, infer, strip, event):

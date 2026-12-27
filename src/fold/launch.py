@@ -66,14 +66,25 @@ def connect_planner(owned,stop,progress):
         stop.wait(.6)
     raise RuntimeError('模型服务启动超时')
 
+def _check_resources(pair,stop):
+    """Commit from a previous local pair can take a moment to become available."""
+    from compat33 import preflight, LOW_RAM
+    for wait in (2,4,None):
+        if stop.is_set():raise InterruptedError('已取消启动')
+        try:
+            return preflight(pair)
+        except ConfigError as exc:
+            if (wait is None or str(exc)!=LOW_RAM or pair.get('serial') or
+                    not all(pair[k]['mode']=='gguf' for k in ('planner','vision'))):raise
+            if stop.wait(wait):raise InterruptedError('已取消启动')
+
 @contextmanager
 def local_model(*,warm=False,stop=None,progress=lambda phase:None,config=None,strict=False):
     stop=stop or threading.Event()
     owned=PrivateServer()
     previous=qwen.BASE,qwen.local_session,qwen.profile
     pair=validate_config(defaults() if config is None else config,files=True)
-    from compat33 import preflight
-    preflight(pair)
+    _check_resources(pair,stop)
     if STANDALONE:
         from discovery29 import duplicate
         duplicate(pair)

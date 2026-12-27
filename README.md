@@ -1,16 +1,16 @@
 # Fold / 折页
 
-**v1.0.0-alpha.1** · Windows · Source preview · [简体中文](README.zh-CN.md)
+**v1.0.0-alpha.2** · Windows · Local test candidate · [简体中文](README.zh-CN.md)
 
-Fold pairs a local planner with a vision model for desktop tasks. Try a small task in an empty workspace, inspect each proposed action, then check the result before using it. Keep private files out of test folders.
+Fold pairs local planning and vision models for desktop tasks. Test with synthetic documents in an isolated workspace. Check every proposed file and review the result.
 
-[Build from source](docs/BUILD.md) · [Try the offline demo](docs/ALPHA.md) · [Safety and reporting](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Build from source](docs/BUILD.md) · [Try the offline demo](docs/ALPHA.md) · [Safety](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-This Alpha packages the frozen v0.99 application. Version labels in the app and build outputs still read v0.99. Windows x64 validation on a second device is pending. Use synthetic inputs. The release includes source only. Obtain weights separately and build installers locally. The [CI example](docs/checks.example.yml) is inactive.
+This candidate handles more explicit filename lists, checks numeric ordering before writing workbooks and preserves source order in structured extracts. The [CI example](docs/checks.example.yml) is inactive. Testing on a second Windows x64 device is pending.
 
 ## What's included
 
-Windows v0.99 release candidate adds [project collaboration](docs/PROJECT99.md), Python import analysis, cross-file tests and Git patch export.
+Windows v1.0.0-alpha.2 release candidate adds [project collaboration](docs/PROJECT99.md), Python import analysis, cross-file tests and Git patch export.
 
 - **Records and evidence**  [refresh the file picker](docs/PICKER83.md) · [supply a missing filename](docs/MISSING82.md) · [compare two records](docs/COMPARE81.md) · [find differences between pasted records](docs/DIFF80.md) · [compare two pasted records](docs/COMPARE79.md) · [asks for a missing report name](docs/NAMING78.md) · [save a comparison as a Markdown table](docs/TABLE77.md) · [save the latest comparison after reusing sources](docs/REUSE76.md) · [supply a different filename](docs/RENAME75.md) · [confirm a single record](docs/RECORD74.md) · [recheck a saved comparison report](docs/REPORTCHECK73.md) · [recheck a delivered text file](docs/RECHECK72.md) · [choose a new filename](docs/FILENAME71.md) · [save exact text before model setup](docs/LOCAL70.md) · [ask for the exact text](docs/SUPPLY69.md) · [create a file from exact text](docs/TEXT68.md) · [save the last comparison](docs/SAVE67.md) · [save a comparison report](docs/REPORT66.md) · [compare records field by field](docs/MULTI65.md) · [exact comparisons across records](docs/COMPARE64.md) · [named source lookups](docs/NAMED63.md) · [field checks after choosing files](docs/FIELDS62.md) · [single-record clarification](docs/RECORD60.md) · [read-only record lookups](docs/LOOKUP58.md) · [multi-file extraction with line references](docs/PROJECT56.md)
 - **Selection and follow-ups**  [source selection in Smart mode](docs/ROUTING61.md) · [read-only follow-ups](docs/FOLLOWUP59.md) · [workspace attachments](docs/ATTACHMENTS57.md)
@@ -21,7 +21,7 @@ Windows v0.99 release candidate adds [project collaboration](docs/PROJECT99.md),
 
 [Mac compatibility preview](docs/MACOS.md) · [Building the Mac app](docs/MAC_BUILD.md)
 
-v0.37 adds low-memory serial inference, optional loopback APIs and installation diagnostics on macOS. Windows and Mac share model selection, download checks, server settings and API validation. The Mac preview covers new text notes, Finder and TextEdit. Build 36 reached the main window on Intel Catalina. Build 37 still needs native testing and Apple validation. This source targets Windows v0.99.
+v0.37 adds low-memory serial inference, optional loopback APIs and installation diagnostics on macOS. Windows and Mac share model selection, download checks, server settings and API validation. The Mac preview covers new text notes, Finder and TextEdit. Build 36 reached the main window on Intel Catalina. Build 37 still needs native testing and Apple validation. This source targets Windows v1.0.0-alpha.2.
 
 [Run the 22 local beta checks](docs/CONFORMANCE.md)
 
@@ -29,11 +29,11 @@ v0.37 adds low-memory serial inference, optional loopback APIs and installation 
 
 Fold is a Windows desktop assistant with separate planning and vision roles. The planner proposes tools and steps. The vision model locates controls for supported tasks. Fold uses application APIs and Windows controls where available, asks before scoped actions, and checks the result after each step.
 
-**v0.99 · Local testing · Windows x64 and ARM64.** The source archive contains no model weights, user data, executable installers or Python runtime. It is intended for testing on disposable inputs. Read the limitations below before using real documents.
+**v1.0.0-alpha.2 · Local testing · Windows x64 and ARM64.** The source archive contains no model weights, user data, executable installers or Python runtime. It is intended for testing on disposable inputs. Read the limitations below before using real documents.
 
 ## Try it
 
-**[Installer choice and hardware checks](docs/HARDWARE.md)** · For split builds, choose Fold-Setup-v0.99-x64.exe or Fold-Setup-v0.99-ARM64.exe for your system. Windows 11 ARM64 requires x64 app support. On first launch select **Download & enable both** to fetch a matched pair. Fold validates both models before saving. The offline demo and manual setup remain available.
+**[Installer choice and hardware checks](docs/HARDWARE.md)** · For split builds, choose Fold-Setup-v1.0.0-alpha.2-x64.exe or Fold-Setup-v1.0.0-alpha.2-ARM64.exe for your system. Windows 11 ARM64 requires x64 app support. On first launch select **Download & enable both** to fetch a matched pair. Fold validates both models before saving. The offline demo and manual setup remain available.
 
 **[First run and feedback](docs/ALPHA.md)** · Select **Try without models** to preview and verify a sample Excel file offline before configuring either model.
 

@@ -1,5 +1,11 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.2 · Windows test candidate
+
+- Parse explicit Chinese source lists and a named destination together. Keep approval, input hashes and final file readback in the existing workflow.
+- Check numeric ordering, preserve explicitly requested source order and retry a malformed local point response once. Recheck the memory budget before a rapid restart.
+- 中文来源和输出文件名统一解析。保留原审批、原件指纹和成品回读。检查真实数值排序和指定的摘录顺序。视觉模型只返回单个坐标时限本机复查一次。快速重启仍需通过资源检查。
+
 ## v1.0.0-alpha.1 · Windows source preview
 
 - First public source preview of the frozen v0.99 desktop application. No feature changes. The CI file is provided as an inactive example.

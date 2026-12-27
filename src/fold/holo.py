@@ -108,6 +108,19 @@ class Vision(PrivateServer):
         self.props={}
     def ask(self,im,prompt,limit=100):
         self.start()
+        result=self._ask_once(im,prompt,limit)
+        # A single coordinate has no safe interpretation. Only retry a local
+        # point request on the same image. A missing target [] stays missing.
+        if (self.profile.get('mode') in ('builtin','gguf') and self.rotation is None
+                and '[x,y]' in prompt and result.isascii() and result.isdecimal()):
+            extra=(' Return one JSON array with exactly two integers: horizontal coordinate first, '
+                   'vertical coordinate second. No label or explanation. Return [] if not visible.')
+            result=self._ask_once(im,prompt+extra,limit)
+            from grounding import parse
+            parse(result)
+        return result
+
+    def _ask_once(self,im,prompt,limit):
         self.calls+=1
         data=[dict(type='image_url',image_url=dict(url=image_url(im))),dict(type='text',text=prompt)]
         response=self.request('/v1/chat/completions',dict(model=self.model,messages=[dict(role='user',content=data)],

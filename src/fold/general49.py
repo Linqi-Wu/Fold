@@ -14,6 +14,10 @@ READ=re.compile(r'读取|查阅|参考|材料|文件|清单|工作区|核对|比
 OPPOSE=re.compile(r'(?:不要|不许|不得|别|勿|不用|不必|禁止|无需|不能|不想|先不|不需要|未获准|暂不)[^，。！？；,;\n]{0,25}$')
 DIRECT=re.compile(r'^(?:请)?(?:新建|创建)')
 def named(goal):
+    # Resolve a complete bare name before a shorter cue inside its stem.
+    return scope53.explicit_roles(goal) or _traditional(goal)
+
+def _traditional(goal):
     """Resolve quoted source lists and one literal target; leave ambiguous cases on the original route."""
     from attachments57 import roles
     attached=roles(goal)
@@ -76,7 +80,7 @@ def focus(goal):
         rules.append('按对象逐条保留原始状态、计划值和实测值、尚未做的检验与原文规定的后续动作。分清已确认、待复测与猜测，不要省略下一步。')
     if re.search('仅|除了|不计|排除|作废|撤销|退|重复|状态|有效|只算|例外|不含|按.*计',goal):
         rules.append('先逐条判定纳入资格与版本，再去重计算。不要把异名、同名或多次更新当成独立对象。')
-    if re.search('时|分钟|日期|天|周|截止|之前|之后|最早|最晚',goal):
+    if re.search('时段|时间段|时差|时长|时刻|截止|分钟|小时|起止|休息|间隔|重叠|跨日|等待|空闲|持续',goal):
         rules.append('将每段起止时间放到同一时间轴，区分时间点和用时、含端点和不含端点，检查跨日、等待和停用区间。')
     if re.search('排序|顺序|从高|从低|从大|从小|从早|依次|逐一|并列',goal):
         rules.append('过滤后按要求排列，显式处理平局和次级条件，逐一对照结果与原对象。')

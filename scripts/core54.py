@@ -96,16 +96,18 @@ def _inventory(root):
         raise ValueError('Invalid or duplicate package names')
     initial = _read(root, 'first_run32.py')
     version = _setting(ast.parse(initial), 'VERSION')
-    if not isinstance(version, str) or not re.fullmatch(r'v[0-9]+\.[0-9]+(?:\.[0-9]+)?', version):
+    pattern = r'v[0-9]+\.[0-9]+(?:\.[0-9]+(?:-alpha\.[1-9][0-9]{0,3})?)?'
+    if not isinstance(version, str) or not re.fullmatch(pattern, version):
         raise ValueError('Invalid first_run32.VERSION')
+    numeric = version[1:].replace('-alpha.', '.')
     for filename in ('CenterHost.cs', 'Deployment/FoldSetup.cs'):
         content = _read(root, filename).decode('utf-8-sig')
         versions = re.findall(r'(?m)^\s*\[assembly:\s*AssemblyFileVersion\("([^"]+)"\)\]', content)
-        if versions != [version[1:] + '.0' * (3 - version.count('.'))]:
+        if versions != [numeric + '.0' * (3 - numeric.count('.'))]:
             raise ValueError('AssemblyFileVersion mismatch in ' + filename)
-        if any(v != version for v in re.findall(r'(?:Fold[- ]|折页 )(v\d+\.\d+(?:\.\d+)?)\b(?!\.\d)', content)):
+        if any(v != version for v in re.findall(r'(?:Fold[- ]|折页 )('+pattern+r')\b(?!\.\d)', content)):
             raise ValueError('Product version mismatch in ' + filename)
-    labels = re.findall(r'Fold(?: Standalone |\-Setup\-)(v\d+\.\d+(?:\.\d+)?)\b(?!\.\d)', package)
+    labels = re.findall(r'Fold(?: Standalone |\-Setup\-)('+pattern+r')\b(?!\.\d)', package)
     if any(v != version for v in labels):
         raise ValueError('Product version mismatch in package28.py')
     return version, sorted(names), initial

@@ -94,6 +94,43 @@ def _check_keys(plan, columns, numeric):
             _need(len(set(values)) == len(set(map(Decimal, values))))
 
 
+def _natural(part, columns):
+    """Accept a complete bare clause only when its labels have one interpretation."""
+    if "「" in part:return part
+    file_clause = re.fullmatch(r'(读取|使用|根据|依据|从|新建|生成|保存为|另存为|创建)\s+('+_FILE+r')',part,re.I)
+    if file_clause:return ''.join(file_clause.groups())
+    if any(not re.fullmatch(_NAME,k) for k in columns):return part
+    projection = re.fullmatch(
+        r'(?:只保留|仅保留|保留列|输出列|输出字段|表头|列名|列顺序)(?:依次)?(?:为|是|：|:)?\s*'
+        r'([\w（）() -]+(?:、[\w（）() -]+){0,23})',part)
+    if projection:
+        options=set()
+        for suffix in ('','列','两列','三列','四列','五列','六列'):
+            if suffix and not projection[1].endswith(suffix):continue
+            keys=tuple(k.strip() for k in projection[1].removesuffix(suffix).split('、'))
+            if len(suffix)==2 and len(keys)!='零一两三四五六'.index(suffix[0]):continue
+            if keys and set(keys)<=columns.keys():options.add(keys)
+        if len(options)==1:
+            return '输出列为'+''.join('「'+k+'」' for k in options.pop())
+    choices=set()
+    for key,values in columns.items():
+        label=re.escape(key)
+        identifier=re.search(r'编号|代码|编码|证件|序列号|账号|号码|邮编|ID$',key,re.I)
+        order=re.fullmatch(r'(再)?按(?:照)?\s*'+label+r'(?:列)?\s*(?:进行)?('+
+                           '|'.join(_DIR)+r')(?:排列|排序)?',part)
+        if order and not identifier:
+            choices.add((order[1] or '')+'按「'+key+'」'+order[2])
+        cond=re.fullmatch(r'(?:只保留|仅保留|筛选出?|只取|仅取)'+label+
+                          r'\s*('+'|'.join(_CMP)+r')\s*([\w.()-]{1,48}?)(?:的(?:记录|行|数据))?',part)
+        if cond:
+            op,value=cond.groups()
+            if re.fullmatch(_NUMBER,value):
+                if not identifier:choices.add('筛选「'+key+'」'+op+value)
+            elif value in values and _CMP[op] in ('eq','ne') and not re.search(r'且|或者|以及|并且',value):
+                choices.add('筛选「'+key+'」'+op+'「'+value+'」')
+    return choices.pop() if len(choices)==1 else part
+
+
 def _compile(goal, table):
     names = table[0]
     _need(all(type(k) is str for k in names) and len(set(names)) == len(names))
@@ -122,6 +159,7 @@ def _compile(goal, table):
     rank = 0
     first = False
     for part in _clauses(goal):
+        part = _natural(part, columns)
         if m := _SOURCE.fullmatch(part):
             _need(source is None and rank == 0)
             source = m[1].strip("「」").casefold()

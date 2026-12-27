@@ -841,7 +841,7 @@ def _mark(req,part):
     return 'gate+action'+('+target' if link and action['title'] else '')
 
 
-def _scan_frame(text,*,diagnostic):
+def _scan_frame(text,*,diagnostic,missing_body=False):
     """Resolve independent roles across lines without changing their order.
 
     An adjacent condition and consequence can span a comma or a line break.
@@ -889,7 +889,9 @@ def _scan_frame(text,*,diagnostic):
             if not missing and len(gaps)==1:return gaps[0],()
             if missing and not gaps:return None,tuple(missing)
             return
-        if gaps or len(missing)>1:return
+        if missing_body:
+            if missing or gaps!=['body']:return
+        elif gaps or len(missing)>1:return
         return Frame(req,tuple(seen),tuple(missing))
     except a.Unclear:
         return
@@ -897,6 +899,20 @@ def _scan_frame(text,*,diagnostic):
 
 def frame(text):
     return _scan_frame(text,diagnostic=False)
+
+
+def creation_view(text):
+    """Check one wrapped condition as a single line, only for body defaults."""
+    separator=re.compile(r'[，,][ \t]*(\r?\n)[ \t]*')
+    if not separator.search(text):return text
+    evidence=_scan_frame(text,diagnostic=False,missing_body=True)
+    if not evidence:return text
+    for role,start,end in evidence.spans:
+        # Only this exact pair was already validated as a complete predicate
+        # and its adjacent action. Keep the comma and all other punctuation.
+        if role=='gate+action+target' and (match:=separator.search(text,start,end)):
+            return text[:match.start(1)]+text[match.end(1):]
+    return text
 
 
 def diagnostic(text):

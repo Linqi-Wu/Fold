@@ -31,7 +31,7 @@ _GROUP=rf'(?:{_TEAM}|{_QUOTED})'
 # next to an explicit 给/为, never inside an unlabelled heading.
 _CLUB=r'[\u4e00-\u9fff]{1,12}?会(?:的?(?:会员|成员|朋友|伙伴)们?)?'
 _RECIPIENT=rf'(?:{_GROUP}|{_CLUB})'
-_OPENING=re.compile(_PLEASE+rf'(?:(?:给|为)(?P<before>{_RECIPIENT}) *)?'+_WRITE+
+_OPENING=re.compile(_PLEASE+rf'(?:(?P<role>给|为)(?P<before>{_RECIPIENT}) *)?'+_WRITE+
                     rf'(?:给(?P<after>{_RECIPIENT})的? *)?')
 _EVENT=(rf'(?P<event>(?:{_QUOTED} *)?(?:线上|线下|季度|月度|年度|部门|项目|公司|团队|全体)?'
         r'(?:会议|开会|例会|周会|晨会|年会|组会|评审会|交流会|研讨会|活动|讲座|培训|课程|面试|读书会|分享会|展览|比赛|演出|聚会|排练|彩排|训练|集训|集合))')
@@ -73,6 +73,10 @@ _QUALIFIER=re.compile(r'活动|主题|时间|地点|安排|日期|当天|本周|
                       r'简短|简洁|简要|正式|轻松|活泼|幽默|温馨|语气|语言|双语|中文|文案|标题|内容|'
                       r'字数|标点|要点|详细|精简|群发|群里|通知|公告|撰写|起草|草拟|每|的|^[把将为用按以让向若如]')
 _LABEL=re.compile(r'[\w·-]{1,24}(?: +[A-Za-z0-9-]{1,10})?')
+_STYLE=re.compile(r'语气|口吻|双语|简短|简洁|简要|详细|精简|字数|字以内|标点|排版|中英|'
+                  r'(?:用|要|更|需|偏|风格)(?:中文|日文|法文|正式|轻松|温馨|活泼|幽默)')
+_OTHER_INSTRUCTION=re.compile(r'抄送|密送|转达|代发|代为|转给|副本|转寄|发给|副送|寄给|带上|记得|携带|'
+                              r'提醒|带好|附上|附带|还要|记住|顺带|叫上|通知到|注明|写明|包括|包含|列出')
 _DRAFT=re.compile(rf'起草|草拟|撰写|拟写|[写拟](?:一|(?:{_NUM} *)?[份条封则个句段篇])|'
                   r'^(?:(?:please|can you|could you) )*(?:compose|draft|write)\b',re.I)
 _STRICT=re.compile(r'仅正文|[只仅](?:给|要|写|输出|返回)|不要(?:解释|说明)|不加|逐字|原样|格式|'
@@ -117,6 +121,38 @@ def _named_activity(heading):
                 audience=None,change=None,invite=None)
 
 
+def _direct_recipient(opening,group):
+    """Keep an event's owner, a writer and multiple parties out of the greeting."""
+    if opening['before']:
+        if opening['role']!='给':return False
+    elif not opening['after'] or not opening[0].endswith(('的',' ')):
+        return False
+    # Quote boundaries can separate a name from a suffix, such as “山海”队.
+    # Neither a conjunction nor a second group can hide in a free stem.
+    label=re.sub(_QUOTED,'·',group)
+    if _OTHER_INSTRUCTION.search(label) or _STYLE.search(label):return False
+    if re.search(r'和|与|及|跟|还有|给|替|代表|代写|转告|转交|^[为向按把将]|^我?(?:代|帮)|'
+                 r'(?:各|每|两|多)个?(?:组|队|社|班|团|部门|会)',label):
+        return False
+    stem=re.sub(r'的?(?:会员|成员|同学|同事|伙伴|队员|团员|朋友)们?$','',label)
+    return not re.search(r'(?:组|队|社|班|团|部门|会).+(?:组|队|社|班|团|部门|会)$',stem)
+
+
+def _plural_recipient(group):
+    # Explicit names are not necessarily teams. Avoid assuming plural
+    # solely because a person was named in quotation marks.
+    return (not re.fullmatch(_QUOTED,group) or
+            group[1:-1].endswith(('组','队','社','班','团','会','部门','们','全体成员')))
+
+
+def _group_salutation(group):
+    if not _plural_recipient(group):
+        return group+'，您好！'
+    if group.endswith(('组','队','社','班','团','会','部门')):
+        return group+'的各位，大家好！'
+    return group+'，大家好！'
+
+
 def _event_request(goal):
     """Bind literal fields only if the entire request describes a single event."""
     if len(goal)>220 or _STRICT.search(goal):return
@@ -142,8 +178,9 @@ def _event_request(goal):
         stem=re.sub(r'的(?:会员|成员|同学|同事|伙伴|队员|团员|朋友)们?$','',group)
         if _CLAUSE.search(group) or '的' in re.sub(_QUOTED,'',stem):return
         if scope['when'] and _TIME_TAIL.match(group):return
-    if group and (_MODIFIER.search(group) or _CHANGE_WORDS.search(group)
-                  or scope['change'] or scope['invite'] is not None):return
+    if group and (_MODIFIER.search(group) or _CHANGE_WORDS.search(group)):return
+    if group and (scope['change'] or scope['invite'] is not None):
+        if scope['change']=='报名' or not _direct_recipient(opening,group):return
     if scope['genre'] not in ('通知','公告',None) and scope['change']:return
     scope['group']=group
     if scope['change'] not in (None,'报名'):
@@ -166,7 +203,8 @@ def _event_request(goal):
             if not re.fullmatch(_TIME,value):return
         elif not re.fullmatch(_QUOTED,value):
             if (not _LABEL.fullmatch(value) or _MODIFIER.search(value) or
-                    _CHANGE_WORDS.search(value) or _CLAUSE.search(value)):return
+                    _CHANGE_WORDS.search(value) or _CLAUSE.search(value) or _STYLE.search(value)
+                    or _OTHER_INSTRUCTION.search(value)):return
         facts[key]=value
     scope['facts']=facts
     return scope
@@ -182,17 +220,23 @@ def _notice_reply(scope,reply):
                          r'(?:现已|现|将|已|决定)?'+change+('' if change=='取消' else r'(?:举行|进行|召开)?'))
     facts=[p for p in parts if not _COURTESY.fullmatch(p) and p!=title]
     single_title=title not in parts or (parts.count(title)==1 and reply.startswith(title+'\n'))
-    if scope['when'] or scope.get('new') or not (single_title and len(parts)<=8 and len(facts)==1 and statement.fullmatch(facts[0])):
+    if scope['group'] or scope['when'] or scope.get('new') or not (single_title and len(parts)<=8 and len(facts)==1 and statement.fullmatch(facts[0])):
         # No scheduled date, location, commitment, sender or reason can be
         # inferred. Avoid partial deletion that could reverse a negation.
         prefix=f'原定于{scope["when"]}的' if scope['when'] else '本次'
-        body=f'各位好，{prefix}{topic}。'
+        greeting=_group_salutation(scope['group']) if scope['group'] else '各位好，'
+        body=f'{greeting}{prefix}{topic}。'
         if scope.get('new'):body+=f'新时间为{scope["new"]}。'
+        elif scope['group'] and change!='取消':body+='新时间：[新时间]。'
         elif change!='取消':body+='新的时间安排请以确认后的通知为准。'
         reply=title+'\n\n'+body+'感谢理解。'
     elif scope['genre']=='公告' and not reply.startswith(title+'\n'):
         reply=title+'\n\n'+reply
     note=f'根据你提供的{topic}信息起草，省略了未说明的原因。'
+    if scope['group']:
+        used=['收件人','变更事项']+(['原定时间'] if scope['when'] else [])+(['新时间'] if scope.get('new') else [])
+        note='根据你提供的'+'、'.join(used)+'起草，未添加变更原因。'
+        if not scope.get('new') and change!='取消':note+='新时间留待填写。'
     return reply+'\n\n撰写依据\n'+note
 
 
@@ -231,12 +275,21 @@ def _event_reply(scope,reply):
         sentence=re.compile(r'(?:我们)?(?:诚挚邀请|诚邀|邀请|欢迎)(?:您|你|大家|各位)(?:参加|出席)(?:本次|这次)?'+re.escape(event))
         parts=re.split(r'[，。！!：:\n]+',reply)
         phrase=next((s.strip() for s in parts if sentence.fullmatch(s.strip())),f'诚邀您参加{event}')
+        recipient=scope['group']
+        plural=recipient and _plural_recipient(recipient)
+        if recipient:phrase=('诚邀大家参加' if plural else '诚邀您参加')+event
+        closing='期待大家的到来！' if plural else '期待您的到来！'
         if invite:
             heading='主题：'+facts.get('主题','[主题]')+'｜'+event+'邀请' if invite=='邮件' else title
-            body=f'{heading}\n\n[收件人]，您好！\n\n{phrase}。\n'+'\n'.join(lines)+'\n\n期待您的到来！\n[署名]'
+            greeting=_group_salutation(recipient) if recipient else '[收件人]，您好！'
+            body=f'{heading}\n\n{greeting}\n\n{phrase}。\n'+'\n'.join(lines)+'\n\n'+closing+'\n[署名]'
         else:
-            body=phrase+'。'+'。'.join(lines)+'。期待您的到来！'
+            greeting=_group_salutation(recipient) if recipient else ''
+            body=greeting+phrase+'。'+'。'.join(lines)+'。'+closing
     note=f'按你的要求起草{title}。'
+    if invite is not None and scope['group']:
+        used=['收件人','邀请事项']+[key for key in ('主题','时间','地点') if key in facts]
+        note='根据你提供的'+'、'.join(used)+'起草。'
     if scope.get('named'):
         used=['活动名称']+(['收件人'] if scope['group'] else [])+[key for key in keys if key in facts]
         note='根据你提供的'+'、'.join(used)+'起草。'

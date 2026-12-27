@@ -236,8 +236,14 @@ def smart_plan(text, request):
     if (qwen.profile.get('mode') not in ('gguf','builtin') or SECRET.search(text) or FORBIDDEN.search(text)
             or re.search(r'正文|内容|格式|换行|标题|空格|引号|字段名|写|审批|许可|等我|先别|只读|示例|例如|假设',text)):
         return text
+    from agreement_parts import creation_view
+    # Check the ordinary one-line grammar too. Only the original message
+    # plus the disclosed body choice can become a plan below.
+    view=creation_view(text)
+    if view!=text and (request.get('git47') is not None or 'queued97' in request or 'after97' in request):
+        return text
     try:
-        parsed=agreement._collect(text)
+        parsed=agreement._collect(view)
         # A bare noun can include a second requirement ("编号加上日期").
         # Default the format only for independently delimited operands.
         quoted=[span.value for span in agreement.literals(text)]
@@ -246,7 +252,7 @@ def smart_plan(text, request):
                 or parsed.seen.intersection(('wait','pending','defer','body-instruction'))
                 or 'linked-create' not in parsed.seen and not any((m:=agreement._DEST.fullmatch(part)) and m['verb']=='新建'
                            and agreement._THEN.search(m['before'].strip())
-                           for part in agreement._clauses(text))):
+                           for part in agreement._clauses(view))):
             return text
     except agreement.Unclear:
         return text

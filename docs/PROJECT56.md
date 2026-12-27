@@ -1,5 +1,18 @@
 # 多文件逐列摘录 · Multi-file extraction
 
+## 条件可以在逗号后换行 / Wrapping a rule after a comma
+
+在智能模式的一条新请求中试试以下写法。请把三个虚构的原件放在独立工作区里，每份都用单独一行写出 `库位号：0032`。
+
+```text
+原件：「竹简.md」、「碑帖.txt」、「拓印.md」。核对这组文件里的「库位号」是否一致？只有三份原值完全一致，
+才新建「入库卡.txt」。
+```
+
+这两行和写成一行采用相同的正文默认值。确认计划中显示了「默认只写一次原值」再审批。若一份写的是 `032`，应停写并报告冲突。这个默认值限本地模型的智能模式、明确加引号的文件名和字段、相邻的完整条件与新建动作。预览、临时请求、使用附件或中间插入额外要求时，请把正文要求写明。
+
+In a single local Smart request, the comma and line break above connect the condition to a named creation action. Fold can propose the original value once as the entire file. Check that the plan discloses this choice before approval. Different raw values must stop delivery. For previews, temporary requests, attachments or additional instructions, state the content explicitly.
+
 ## 把核对问题和新建条件写在一起
 
 > 原件：「面板.md」、「底座.txt」和「背板.txt」。

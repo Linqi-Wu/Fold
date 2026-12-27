@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.29 · Windows test candidate
+
+- 在新对话里，部分中文邀请和时间变更通知会使用明确写出的收件人。改期正文区分原时间和新时间，未给新时间时留空待填。草稿后列出已使用的信息。
+- 当全部原件、字段和新建条件都明确时，条件和「才新建」之间的逗号后可以换行。省略正文要求时，受支持的智能模式计划会说明默认只写一次原值，仍需审批。
+
+Fold can address simple Chinese invitations and schedule changes to an explicitly named recipient. A line break after a comma in a supported comparison rule now preserves the same default as a single line. Approval is still required to create a file.
+
 ## v1.0.0-alpha.28 · Windows test candidate
 
 - 修复了部分核对请求缺少明确新建条件时仍可能读取工作区、生成普通新建计划的问题。询问是否一致只用于确定要核对的内容。

@@ -170,7 +170,9 @@ class Workflows:
     def pause(self,n):
         job=self.job(n)
         require(job['status'] not in ('done','cancelled'),'任务已经结束')
-        if job['status']=='paused' and (job['error'] or '').startswith('待澄清。'):
+        # Repeated pause requests must not clear the recorded reason or
+        # turn a failed delivery into a normal resumable pause.
+        if job['status'] in ('paused','failed'):
             return self.status(n)
         if job['status']=='running':
             with self.db:self.db.execute('update workflows set pause=1 where id=?',(n,))
@@ -349,7 +351,7 @@ class Workflows:
                         and not self.milestones(n) and approvals.ticket(job)==literal_ticket,inline68.CHANGED)
                 inline68.validate(self,job,{})
             require(job['status']!='cancelled','任务已取消，不能自动恢复')
-            if job['status']=='paused' and (job['error'] or '').startswith('待澄清。'):
+            if job['status']=='paused' and (job['error'] or '').startswith(('待澄清。','未交付。')):
                 return self.status(n)
             if job['status']=='done':return self.status(n)
             approvals.check(self.db,job)

@@ -253,7 +253,63 @@ def _extract_request(goal, sources, output):
     return dict(sources=names,fields=fields,separator=sep,raw_fields=True)
 
 
+_STEM = r'[\w（）() \-]{1,64}\.(?:txt|md)'
+_REF = r'(?:「'+_STEM+r'」|“'+_STEM+r'”|"'+_STEM+r'"|《'+_STEM+r'》|[\w（）()\-]{1,64}\.(?:txt|md))'
+_AGREEMENT = re.compile(
+    r'(?:请)?(?:读取|根据|依据|对照)\s*(?P<inputs>'+_REF+
+    r'(?:\s*(?:、|和|与|以及|及)\s*'+_REF+r'){1,5})\s*[，,。；;]\s*'
+    r'(?:核对|比较|比对)\s*(?P<label>[\w -]{1,40})\s*[，,。；;]\s*'
+    r'(?:仅当|只有|若|如果)(?:原值|字段值)?(?:都|均|全部)?(?:完全)?(?:相同|一致)(?:时)?'
+    r'(?:\s*[，,]\s*|[ \t]*)(?:才|则|才可)?(?:新建|创建|另存为|保存为|写入|写到)(?:新文件(?=\s|[「“"《]))?\s*'
+    r'(?P<target>'+_REF+r')\s*[，,。；;]\s*(?:正文)?(?:只|仅)(?:写|输出|保留)(?:字段)?原值[。.]?',re.I)
+_NOT_LITERAL = re.compile(
+    r'不要|严禁|禁止|不许|不准|不可|不应|不必|不得|暂不|先不|别|勿|未授权|跳过|不读|不看|不用|不写|'
+    r'只读|只允许|仅限|忽略|排除|等我|确认后|审批|同意|授权|如果|除非|否则|'
+    r'删除|覆盖|另存|发送|上传|移动|执行|创建|新建|写入|生成|保存|输出|修改|读取|打开|访问|查看|比较|核对')
+
+
+def agreement(goal):
+    """Bind a single, strictly conditional copy without inferring any file names."""
+    if (type(goal) is not str or len(goal)>1600 or not goal.isprintable()
+            or not (m:=_AGREEMENT.fullmatch(goal.strip()))):
+        return None
+    from attachments57 import _safe
+    def name(token):
+        return token[1:-1] if token[0] in '「“"《' else token
+    inputs=[name(token) for token in re.findall(
+        r'(?:^|\s*(?:、|和|与|以及|及)\s*)('+_REF+r')',m['inputs'],re.I)]
+    target=name(m['target'])
+    label=m['label'].strip()
+    if (m['target'].startswith('新文件') or not _field(label)
+            or re.search(r'和|与|及|或者|还是|然后|按|并|去重|转换|只取|合计',label)
+            or _NOT_LITERAL.search(label) or not _files(inputs)
+            or not _path(target) or _fold(target) in {_fold(n) for n in inputs}
+            or any(not _safe(n) or _NOT_LITERAL.search(n) for n in inputs+[target])):
+        return None
+    return dict(sources=inputs,fields=[label],separator='|',agreement=True,target=target)
+
+
+def conditional_copy(goal):
+    """Unsupported variations must not fall through to an unconditional write."""
+    create=r'(?:创建|新建|建立|写入|保存|另存|写到|写进|生成|输出到|输出为|导出)'
+    if type(goal) is not str or not re.search(create,goal):
+        return False
+    from planning import FILE_EXT
+    if len(re.findall(FILE_EXT,goal,re.I))<3:
+        return False
+    test=r'(?:相同|一致|一样|相符|相等|匹配|等同|吻合|无差异|无误|无冲突|没差别)'
+    # Recognize a broader set of conditions than we can safely execute.
+    # A comma, reordered clauses or an unsupported synonym must not remove a gate.
+    return bool(re.search(test+r'[\s，,。；;]*(?:时|则|才|再|方可|后|就|的话|的情况下|的前提下|'+create+r')|'
+                          r'(?:仅当|仅在|只在|只有|如果|若|前提是|条件是)[^。；;\n]{0,55}'+test,goal))
+
+
 def compile_request(goal, sources, output, *, followup=False):
+    spec=agreement(goal)
+    if spec:
+        if followup or not _files(sources) or sorted(sources)!=sorted(spec['sources']) or output!=spec.pop('target'):
+            raise Missing('一致性核对需要全部指定原件和唯一的新文件。')
+        return spec
     from attachments57 import roles
     if output and type(goal) is str and len(goal)<=1600:
         bound=roles(goal)
@@ -457,6 +513,12 @@ def render(spec, docs, unsafe, choices=None, *, confirmed=None):
     compare=lookup and not single and not selected and spec.get('compare64') in ('zh','en')
     multi=lookup and not single and not selected and not compare and spec.get('compare65') in ('zh','en')
     keys={'sources','fields','separator'}
+    match=type(spec) is dict and not lookup and spec.get('agreement') is True
+    if match:
+        if (set(spec)!=keys|{'agreement'} or spec['separator']!='|' or choices not in (None,{})
+                or confirmed is not None):
+            raise Missing("一致性核对不能替换候选行或更改规则。")
+        keys.add('agreement')
     raw=type(spec) is dict and not lookup and spec.get('raw_fields') is True
     if raw:keys.add('raw_fields')
     if lookup:keys.add('lookup58')
@@ -469,7 +531,7 @@ def render(spec, docs, unsafe, choices=None, *, confirmed=None):
     if (type(spec) is not dict or set(spec) != keys or (lookup and spec['separator']!='｜')
             or not _files(spec["sources"],minimum=1 if selected or raw else 2) or not (
                 type(spec['fields']) is list and len(spec['fields'])==1 and _field(spec['fields'][0])
-                if single or compare else _format(spec["fields"], spec["separator"],minimum=1 if selected or raw else 2))
+                if single or compare or match else _format(spec["fields"], spec["separator"],minimum=1 if selected or raw else 2))
             or ((selected or multi) and len(spec['fields'])>6)):
         raise Missing("提取计划无效，请重新确认文件、列和分隔符。")
     names, fields, sep = spec["sources"], spec["fields"], spec["separator"]
@@ -485,6 +547,20 @@ def render(spec, docs, unsafe, choices=None, *, confirmed=None):
     parsed = [_records(name, docs[name], fields, sep, unsafe, lookup=lookup,
                        table='table77' in keys) for name in names]
     records = [record for record, _ in parsed]
+    if match:
+        # Compare exact source strings, never normalized identifiers or model output.
+        values,proof=[],[]
+        for name,record in zip(names,records):
+            candidates=record[fields[0]]
+            if len(candidates)!=1:
+                raise Missing(f"「{name}」的「{fields[0]}」重复，不能选择其中一项作为一致依据。")
+            line,value=next(iter(candidates.items()))
+            proof.append(dict(source=name,lines=[line]))
+            values.append(value)
+        if len(set(values))!=1:
+            positions='、'.join(f"第{i}份第{p['lines'][0]}行" for i,p in enumerate(proof,1))
+            raise Missing(f"「{fields[0]}」不一致。{positions}（{'、'.join(names)}）。")
+        return values[0],proof
     conflicts = [(i, conflict) for i, (_, conflict) in enumerate(parsed, 1) if conflict]
     choices = {} if choices is None else choices
     if type(choices) is not dict:

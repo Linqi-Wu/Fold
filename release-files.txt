@@ -329,6 +329,7 @@ tests/test_allow70.py
 tests/test_alpha2.py
 tests/test_alpha3.py
 tests/test_alpha4.py
+tests/test_alpha5.py
 tests/test_attachments57.py
 tests/test_background_mode.py
 tests/test_binding61.py
@@ -372,6 +373,7 @@ tests/test_followup59.py
 tests/test_format87.py
 tests/test_general49.py
 tests/test_grid54.py
+tests/test_guidance.py
 tests/test_guides89.py
 tests/test_intent55.py
 tests/test_language31.py

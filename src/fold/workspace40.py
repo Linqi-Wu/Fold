@@ -31,6 +31,10 @@ def select(root, goal, *, natural=False):
         from binding61 import NeedSources
         raise NeedSources()
     from general49 import named
+    from project56 import agreement, conditional_copy
+    agreement_spec=agreement(goal)
+    if not agreement_spec and conditional_copy(goal):
+        raise ValueError('请明确原件、一个字段和新文件名，说明原值完全一致时才新建。')
     roles=named(goal)
     explicit_scope=False
     if natural and not roles:
@@ -69,7 +73,10 @@ def select(root, goal, *, natural=False):
     if target:
         p = safe(root,target,True)
         require(p.suffix.lower() in TEXT+FORMATS and not p.exists(),'同名文件已存在或目标格式不支持，请确认新的文件名。')
-        if withheld(goal,target):
+        if agreement_spec:
+            require(sources==agreement_spec['sources'] and targets==[agreement_spec['target']],
+                    '一致性核对的来源或输出范围不符。')
+        elif withheld(goal,target):
             target = None
     from request61 import PAGE_REFERENCE
     if not (targets or sources or explicit_scope or CONTEXT.search(goal) or PAGE_REFERENCE.search(goal)):

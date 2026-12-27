@@ -1,5 +1,15 @@
 # 多文件逐列摘录 · Multi-file extraction
 
+## 当多份原件一致时才写入
+
+在本地智能模式中列出 2 至 6 份 TXT 或简单 Markdown 文件，指定一个字段和一个新文件名。每份原件应只有一条记录，每行仅含一对字段名和值。可以这样提出中文请求。
+
+> 读取东库.txt、西库.md，核对箱号，仅当完全相同时，写入新文件 复核结果.txt，只写原值。
+
+批准的是核对与有条件新建的计划。折页会在审批后检查每份原件。“箱号： 008”与“箱号：008”视为相同，字段值两端的排版空白会被忽略。大小写、内部空格和前导零必须相同。三份中即使两份相同，也不能代替全部一致。
+
+核对通过后，新文件只包含一次原值。可在“来源”检查对应行号。若原值不同，任务详情会提示各份材料的行号。缺项、重复项或不可信指令会暂停交付。核对原件后重新发起任务，不能通过挑选部分候选值来满足一致条件。请使用新的文件名，折页不会覆盖原件。
+
 ## 按字段摘录
 
 在本地智能模式中，一份文件也可以只取一个字段。例如“读取甲.txt，提取值班员，只回答原值。”如果希望存成文件，请指定新文件名，例如“读取甲.txt，提取值班员，写入名单.txt，只写原值。”只支持每行一项、用冒号分隔字段名与值的纯文本或简单 Markdown 记录。
@@ -32,6 +42,8 @@
 清楚指定的原文摘录由本机直接完成，无需启动模型推理。复杂改写、跨行字段、多条记录、公式和任意表格转换不属于这个提取工具。未能识别的任务可能进入原有的规划流程，或要求重述。来源行号不能证明原文件里的事实本身正确。
 
 ## English
+
+**Save only on agreement.** The Chinese example above compares one field in two to six named records after approval. A new file contains the value once, only if all sources agree. Fold trims surrounding whitespace and preserves case, internal spaces and leading zeros. The Sources panel links the value to its physical lines. A mismatch, missing or repeated field, or untrusted instruction stops delivery. Check the sources and start a new task. This rule does not accept a majority vote or a manual choice between duplicate values.
 
 Chinese field extraction requests can also name a single TXT or Markdown record. For example, “读取甲.txt，提取值班员，只回答原值。” returns just the value of 值班员 in chat. When requesting a saved copy, name a new file and approve the preview. With several inputs, specify their order, one row per file and a separator between fields. Select just the files you authorize Fold to read.
 

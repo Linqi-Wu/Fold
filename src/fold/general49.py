@@ -14,6 +14,10 @@ READ=re.compile(r'读取|查阅|参考|材料|文件|清单|工作区|核对|比
 OPPOSE=re.compile(r'(?:不要|不许|不得|别|勿|不用|不必|禁止|无需|不能|不想|先不|不需要|未获准|暂不)[^，。！？；,;\n]{0,25}$')
 DIRECT=re.compile(r'^(?:请)?(?:新建|创建)')
 def named(goal):
+    from project56 import agreement
+    exact=agreement(goal)
+    if exact:
+        return exact['sources'],[exact['target']],goal
     # Resolve a complete bare name before a shorter cue inside its stem.
     return scope53.explicit_roles(goal) or _traditional(goal)
 

@@ -201,6 +201,34 @@ let stats={status:'starting',visual:false},series=[],template='',dialogKey='';
 const status=j=>j.review==='pending'||j.review==='rejected'?j.review:j.state;
 const pending=()=>store.jobs.filter(j=>j.review==='pending').concat(store.samples||[]);
 const tag=j=>badge(labels[status(j)],tone[status(j)]||'');
+// Lists and chat links only use fixed labels. Keep the reason and any
+// clarification ticket in the selected task, never in the conversation.
+function taskGuidance(j,full=false){
+ if(!j||status(j)!==j.state)return '';
+ const t=ui31;
+ if(j.state==='paused'){
+  switch(j.guidance){
+   case 'clarify':return full?t('请在当前任务中补充条件。','Clarify within this task.'):
+    t('需要补充条件 · 查看详情','Clarification needed · View details');
+   case 'recheck':return full?t('请核对材料和要求，重新发起任务。','Check the sources and instructions, then start a new task.'):
+    t('需要重新发起 · 查看原因','New task needed · View reason');
+   case 'paused':return full?t('核对已完成的步骤后，可继续执行或单步执行。','Check the completed steps, then resume or run one step.'):
+    t('可继续执行 · 查看进度','Ready to resume · View progress')
+  }
+ }
+ if(j.state==='failed'){
+  if(j.guidance==='verify'&&j.review==='approved')return full?
+   t('批准后执行失败，交付尚未核实。请先检查目标文件，再决定是否重试。','Execution failed after approval. Check the destination file before retrying.'):
+   t('交付未核实 · 查看原因','Delivery unconfirmed · View reason');
+  if(j.guidance==='failed')return full?t('请核对失败原因，再决定是否重试。','Review the cause before retrying.'):
+   t('执行失败 · 查看原因','Task failed · View reason')
+ }
+ return ''
+}
+function jobStamp(j){
+ const hint=taskGuidance(j);
+ return '<small>#'+j.id+'　'+esc(j.modified.replace('T',' '))+(hint?' · '+esc(hint):'')+'</small>'
+}
 const ready=()=>stats.status==='ready';
 const clip=s=>'<div class="clip" title="'+esc(s)+'">'+esc(s)+'</div>';
 function notify(text,error=false){
@@ -332,7 +360,7 @@ function records(review=false){
  '<div class="pillrow">'+Object.entries(choices).map(([v,t])=>'<button data-a="filter" data-key="'+v+'" class="'+(filter===v?'chosen':'')+'">'+t+'</button>').join('')+'</div>'+
  (filter==='samples'?(store.samples?.length?'<section class="col">'+store.samples.map(s=>'<button class="job" data-a="sample" data-id="'+s.id+'">'+tile('book','purple')+ui31('<b>示教样本 #','<b>Demonstration #')+s.id+'</b><span class="right small">'+esc(s.stamp)+'</span>'+ic('arrow')+'</button>').join('')+'</section>':empty(ui31('暂无待审核样本','No samples to review'),ui31('只有明确示教并通过自动质检的样本才会进入审核。','Only explicitly taught samples that pass automatic checks appear here.'),'book')):
  selectedItems.length?'<section class="col">'+selectedItems.map(j=>'<button class="job" data-a="open" data-id="'+j.id+'">'+tile(review?'inbox':'file',j.state==='done'?'':'blue')+
- '<div class="grow">'+clip(j.goal)+'<small>#'+j.id+'　'+esc(j.modified.replace('T',' '))+'</small></div>'+(review?badge(labels[j.review],tone[j.review]):tag(j))+ic('arrow')+'</button>').join('')+'</section>':empty(review?ui31('没有符合条件的审批','No matching approvals'):ui31('暂无相关任务','No matching tasks'),review?ui31('涉及新建文件的计划会出现在这里。','Plans that create files will appear here.'):ui31('从任务对话发起一个本地文件任务。','Start a local file task in Chat.'),review?'inbox':'history'))
+ '<div class="grow">'+clip(j.goal)+jobStamp(j)+'</div>'+(review?badge(labels[j.review],tone[j.review]):tag(j))+ic('arrow')+'</button>').join('')+'</section>':empty(review?ui31('没有符合条件的审批','No matching approvals'):ui31('暂无相关任务','No matching tasks'),review?ui31('涉及新建文件的计划会出现在这里。','Plans that create files will appear here.'):ui31('从任务对话发起一个本地文件任务。','Start a local file task in Chat.'),review?'inbox':'history'))
 }
 function verification55(v,info=delivery66(v)){
  if(!v||info.blocked77||info.blocked78)return '';
@@ -753,11 +781,13 @@ function task(j){
  let buttons='';
  if(j.record60&&!record)buttons=j.state==='paused'?btn('cancel',ui31('取消任务','Cancel task'),'warn','',id):'';
  else if(inReview)buttons=btn('review',delivery.report&&j.count>0?ui31('重新审批','Review again'):ui31('查看并审批','Review'),'primary','inbox',id)+btn('reject',ui31('拒绝','Decline'),'warn','',id);
+ else if(j.state==='paused'&&j.guidance==='recheck')buttons=btn('cancel',ui31('取消任务','Cancel task'),'warn','',id);
  else if(j.clarify)buttons=btn('clarify',record?ui31('核对单条记录','Review single record'):ui31('补充条件','Clarify'),'primary','',id)+btn('cancel',ui31('取消任务','Cancel task'),'warn','',id);
  else if(live)buttons=btn('pause',ui31('请求暂停','Request pause'),'','pause',id);
  else if(['planned','paused','failed','running'].includes(j.state))buttons=btn('resume',j.state==='planned'?ui31('执行计划','Run plan'):ui31('继续执行','Resume'),'primary','play',id)+btn('step',ui31('单步','One step'),'','',id)+btn('cancel',ui31('取消任务','Cancel task'),'warn','',id);
  else if(j.learn)buttons=btn('learn',ui31('保存为技能','Save as skill'),'','skill',id);
  const literal=literalPreview68(j);
+ const nextStep=j.record60?'':taskGuidance(j,true);
  return '<div class="bubble mine">'+esc(j.goal)+ui31('</div><div class="taskcard"><div class="row spread"><h3>任务计划 <span class="small">#','</div><div class="taskcard"><div class="row spread"><h3>Task plan <span class="small">#')+j.id+'</span></h3>'+tag(j)+'</div>'+
  (Object.keys(j.prefs).length?ui31('<p class="small">本次偏好　','<p class="small">Preferences for this run　')+esc(Object.values(j.prefs).join(' · '))+'</p>':'')+
  meter(delivery.report||literal?ui31('步骤进度','Step progress'):ui31('已核验','Verified'),j.count+' / '+j.steps.length,j.count/j.steps.length*100,'#898989')+
@@ -766,7 +796,8 @@ function task(j){
  (j.sources?.some(s=>s.project56)?'<div class="actionline"><button type="button" data-pane="sources" aria-controls="dock47">'+ic('book')+ui31('核对逐行来源','View sources by row')+'</button></div>':'')+
  (inReview&&literal&&j.local70===false?ui31('<p class="alert">预览已失效。请重新提交新文件名和原文。</p>','<p class="alert">Preview expired. Submit the new filename and exact text again.</p>'):
   inReview&&!delivery.report?ui31('<p class="alert">等待你批准新建计划。尚未写入目标文件。</p>','<p class="alert">Waiting for approval. No output files have been written.</p>'):'')+
- (record?'<p class="alert pre">'+esc(recordSummary60(record))+'</p>':j.error?'<p class="alert">'+esc(j.error)+'</p>':'')+
+ (record?'<p class="alert pre">'+esc(recordSummary60(record))+'</p>':j.error||nextStep?
+  '<p class="alert">'+(nextStep?'<strong>'+esc(nextStep)+'</strong>':'')+(j.error&&nextStep?'<br>':'')+esc(j.error||'')+'</p>':'')+
  (j.answer&&j.answer!==j.error&&(!delivery.report||delivery.saved)?'<div class="result">'+
   ((literal||delivery.saved)&&j.state==='done'&&j.review==='approved'?'<b class="small">'+ui31('交付时的记录','Original delivery')+'</b>\n':'')+esc(j.answer)+'</div>':'')+
  delivery72(j)+
@@ -2072,7 +2103,7 @@ function chatBody47(){
  return (h.data?.older?'<div class="earlier47">'+hButton47('older',t('加载更早消息','Load earlier messages'),'history')+'</div>':'')+messages.map(m=>{
   if(m.job){
    const job=store.jobs.find(j=>j.id===m.job);
-   return '<button class="job47" data-h47="task" data-chat="'+m.job+'">'+ic('flow')+'<span>'+t('任务 #','Task #')+m.job+'</span>'+(job?tag(job):'')+'<span>'+t('查看任务与结果','View task and result')+'</span>'+ic('arrow')+'</button>'
+   return '<button class="job47" data-h47="task" data-chat="'+m.job+'">'+ic('flow')+'<span>'+t('任务 #','Task #')+m.job+'</span>'+(job?tag(job):'')+'<span>'+esc(taskGuidance(job)||t('查看任务与结果','View task and result'))+'</span>'+ic('arrow')+'</button>'
   }
   return m.user?'<div class="bubble mine">'+esc(m.text)+'</div>':'<div class="msg">'+logo+'<div class="bubble theirs">'+esc(m.text)+'</div></div>'+controls48(m)
  }).join('')

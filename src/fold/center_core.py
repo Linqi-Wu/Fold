@@ -26,9 +26,29 @@ def row_state(w,n):
     return dict(id=n,state=j['status'],goal=j['goal'],modified=j['time'],review=marker[0] if marker else '',
                 ticket=marker[1] if marker else '',error=j['error'],auto=bool(j['steps'][0].get('auto')))
 
+def task_guidance(w,n,state,review,error,job=None):
+    """Return only an action code. Keep errors, file names and tickets in details."""
+    if review in ('pending','rejected'):
+        return ''
+    if state=='paused':
+        if (error or '').startswith('待澄清。'):
+            from semantic43 import challenge
+            return 'clarify' if challenge(job or w.job(n)) else 'recheck'
+        if (error or '').startswith('未交付。'):
+            return 'recheck'
+        return 'paused'
+    if state=='failed':
+        if review=='approved' and any(s['op']=='create' for s in (job or w.job(n))['steps']):
+            return 'verify'
+        return 'failed'
+    return ''
+
+
 def details(w,n):
     j=w.job(n)
     item=row_state(w,n)
+    hint=task_guidance(w,n,j['status'],item['review'],j['error'],j)
+    if hint:item['guidance']=hint
     marks=w.milestones(n)
     from panels47 import sources
     item['sources']=sources(j['steps'],marks,j,w)
@@ -120,9 +140,14 @@ class Controller:
         # Only the status monitor can supply already enumerated names. Reads,
         # plans and approvals continue to resolve actual workspace paths.
         w=self.w;db=w.db
-        jobs=db.execute("""select w.id,w.goal,w.status,w.modified,coalesce(c.decision,'') from workflows w
+        jobs=db.execute("""select w.id,w.goal,w.status,w.modified,coalesce(c.decision,''),w.last_error from workflows w
             left join center_reviews c on w.id=c.job where w.root=? order by w.id desc""",(str(w.root),)).fetchall()
-        items=[dict(id=i,goal=g,state=s,modified=t,review=d) for i,g,s,t,d in jobs]
+        items=[]
+        for i,g,s,t,d,error in jobs:
+            item=dict(id=i,goal=g,state=s,modified=t,review=d)
+            hint=task_guidance(w,i,s,d,error)
+            if hint:item['guidance']=hint
+            items.append(item)
         facts=[dict(key=k,value=v) for k,v in db.execute('select k,v from facts order by stamp desc') if not SECRET.search(k+v)]
         prefs,patterns=self.lib.candidates()
         hints=[dict(value=k,count=n,total=total) for k,n,total in prefs]

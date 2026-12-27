@@ -77,6 +77,10 @@ def binding(job):
 
 def check_plan(job):
     plan=job['steps']
+    from project56 import agreement,conditional_copy
+    if conditional_copy(job.get('goal','')) and any(s['op']=='create' for s in plan):
+        require(agreement(job['goal']) and len(plan)>=5 and plan[-3].get('project56',{}).get('agreement') is True,
+                '一致性核对条件缺失，请重新核准。')
     stages=[s for s in plan if s['op']=='reason']
     if not stages:
         require(not any(s.get('verified41') for s in plan),'缺少结果复核步骤。')

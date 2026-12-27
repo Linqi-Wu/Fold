@@ -1,5 +1,10 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.5 · Windows test candidate
+
+- 支持对 2 至 6 份指定的文本记录核对一个字段。审批后逐份查原文，全部原值相同才新建指定文件。任务暂停时，区分可以继续、需要补充和应当重新发起的情况。
+- For explicit Chinese requests, compare one field across two to six named text records. A new file requires approval and exact agreement across all records. The task view distinguishes a resumable pause from a clarification or a required restart.
+
 ## v1.0.0-alpha.4 · Windows test candidate
 
 - 对明确指定来源、字段和输出格式的中文摘录任务，按要求排列原值并保留原文行号。原件缺项或存在歧义时暂停交付。提到先前发送的材料时提示选择来源，普通命名问题留在对话中。

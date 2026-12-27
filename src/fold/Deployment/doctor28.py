@@ -48,5 +48,5 @@ def verify():
         for key in ['lines','numbers']:
             meta=invoke((home/'MCPPlugins'/key/'server.py').read_bytes())
             require(bool(meta['tools']),'缺少示例工具')
-    return dict(version='v1.0.0-alpha.4',native=hex(machine),engine=layout.ENGINE.name,python=sys.version.split()[0],isolated=True,spreadsheet=True,packages=len((home/'runtime.lock').read_text().splitlines()),full='--build' in sys.argv or '--full' in sys.argv)
+    return dict(version='v1.0.0-alpha.5',native=hex(machine),engine=layout.ENGINE.name,python=sys.version.split()[0],isolated=True,spreadsheet=True,packages=len((home/'runtime.lock').read_text().splitlines()),full='--build' in sys.argv or '--full' in sys.argv)
 if __name__=='__main__':print(json.dumps(verify(),ensure_ascii=False))

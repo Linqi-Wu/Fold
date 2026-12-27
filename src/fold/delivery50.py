@@ -67,6 +67,16 @@ def contract(goal,steps):
             from semantic43 import MARK
             import output68
             require(output68.records(goal.split(MARK,1)[0],paths[0]),output68.HELP)
+    from project56 import agreement,conditional_copy,compile_request
+    spec=agreement(goal)
+    if spec:
+        names=[s['path'] for s in steps if s['op']=='read']
+        require(workspace and paths==[spec['target']] and 'scope53' in steps[-1]
+                and [s['op'] for s in steps]==['read']*len(names)+['reason','create','answer']
+                and steps[-3].get('project56')==compile_request(goal,names,paths[0])
+                and steps[-2].get('verified41') is True,'缺少一致性核对或审批范围不符。')
+        return
+    require(not paths or not conditional_copy(goal),'未能确认一致性条件，无法新建文件。')
     asked=[]
     references=set()
     view=scope53.literals(goal) if workspace else goal

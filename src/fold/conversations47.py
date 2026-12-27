@@ -383,7 +383,7 @@ class Archive:
         elif m.get('mode','smart')!='chat':
             import save67,binding61
             plan_text=binding61.smart_plan(question,m)
-            target=save67.parse(plan_text)
+            target=save67.parse(plan_text,clarify=m.get('mode','smart')=='smart' and 'attachments' not in m)
             if target:
                 import replay67
                 with self.lock:

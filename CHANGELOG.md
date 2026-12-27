@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.21 · Windows test candidate
+
+- 简短的中文会议邀请可直接给出带主题等待填项的草稿。能完整识别的活动提醒保留组名和时间，遇到另有格式要求的请求交给模型处理。
+- 一条请求中列全文件和字段后，部分口语化表达可直接获得待审批计划。仍有没理解的句子时，折页会尽量选中原句，减少重复选择文件。
+- Short Chinese invitations can start with an editable subject. Supported reminders preserve the supplied group and time. Extra formatting instructions stay with the model.
+- Additional ways of naming files and a field can reach plan review. A locally identified unresolved clause can be highlighted even when a count refers to the named files.
+
 ## v1.0.0-alpha.20 · Windows test candidate
 
 - 短公告保留文种，部分未指定细节的邀请函、邀请邮件使用可填写草稿。要求保留空格时，折页保留模型返回的首尾空格。历史被裁剪后，不再将追问当作新对话套用短通知模板。

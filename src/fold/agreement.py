@@ -761,7 +761,7 @@ def _collect(goal):
             continue
         request.consume(part)
         prior=part
-    if (request.seen.intersection(('source-question','personal-use'))
+    if (request.seen.intersection(('source-question','personal-use','focus-set'))
             and 'conditional-action' not in request.seen):
         raise Unclear(_EQUAL)
     return request

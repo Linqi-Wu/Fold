@@ -152,6 +152,14 @@ def _counted_edit(text):
     except Unclear:return
     hint,gap=correction(text)
     if gap or hint==_COUNT_MISMATCH:raise EditAgreement(hint,gap)
+    # A fully quoted set plus a count can have an unrelated unresolved
+    # clause. Point to that clause instead of asking for the same files.
+    # inspection() supplies evidence only. This branch cannot return a plan.
+    from assist import inspection
+    evidence=inspection(text)
+    if evidence and all(int(m[1].translate(str.maketrans('两二三四五六','223456')))
+                        ==len(evidence['sources']) for m in markers):
+        _locate_unclear(text)
 
 
 DEFAULT_BODY = '\n正文只写一次原值。'

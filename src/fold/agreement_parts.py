@@ -16,6 +16,13 @@ _FIELD = r'\s*(?P<label>'+a._LABEL+r')\s*'
 _LOCATION = a._PLACE+r'?的'
 _LOOK = r'(?:对照|核对|核查|比|比对|核实|对比|比较|检查|校对)(?:一下)?|比一比|对一对|对一下'
 _ACTION = r'(?:(?:先|再)?(?:逐份|逐一|分别)?(?:'+_LOOK+r'))'
+# Conversational introductions identify operands, never a comparison rule
+# or permission to write. Require quoted boundaries and an independent gate.
+_FOCUS_SET = re.compile(
+    r'(?:(?:劳驾|有劳|麻烦)(?:你|您)?(?:帮我|帮忙)?|帮忙|帮我)?'
+    r'(?:(?:先)?(?:瞧瞧|看一看|看下|看一下|查一查|查一下|对一对|核对一下)|'
+    r'(?:我|我们)(?:关心|关注|在意|想核对|想比较|要查)(?:的)?是[：:]?)'
+    +_LIST+_LOCATION+_FIELD+r'(?:这(?:一)?[项栏列]|字段|的原值)?', re.I)
 _SELECTIONS = tuple(re.compile(p,re.I) for p in (
     r'(?:先)?(?:把|将)'+_LIST+_LOCATION+_FIELD+_ACTION+r'吧?',
     r'(?:先)?(?:从|在)'+_LIST+a._PLACE+r'(?:各自|分别|逐份|各)?(?:读取|取出|取|提取|找出|查看)'+_FIELD,
@@ -351,6 +358,11 @@ def selection(request, text):
         request.once('single-field')
         return True
     if operand(request,text):return True
+    if focus:=_FOCUS_SET.fullmatch(text):
+        request.once('focus-set')
+        request.sources(focus['names'])
+        request.field_name(focus['label'])
+        return True
     if basis:=_BASIS.fullmatch(text):
         group=a._LIST.fullmatch(basis[1])
         if not group or group['tail']:raise a.Unclear(a._SOURCES)

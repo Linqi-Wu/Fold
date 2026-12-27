@@ -793,7 +793,7 @@ def main(test):
                         route61='pending69'
                     elif inline68.request(m):
                         route61='literal68'
-                    elif save67.parse(instruction):
+                    elif save67.parse(instruction,clarify=True):
                         route61='save67'
                     else:
                         route61,_=binding61.initial(instruction,dispatch=True)

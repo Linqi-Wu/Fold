@@ -20,6 +20,21 @@
 
 In an ordinary Smart chat, **Edit original request** can restore an incomplete conditional request to an empty composer. Review and send it yourself. A new plan still requires approval. This action is local to the current chat and workspace and excludes attached, queued and temporary requests.
 
+### 只补充缺少的一项
+
+例如，输入“核对东库.txt和西库.md的箱号，若全部相同才新建复核结果.txt。”这里没有说明正文写什么。如果只想保存原值，点「补充“仅写原值”」，检查输入框里的完整请求，再手动发送。你也可以直接编辑原请求。
+
+| 缺少的信息 | 点击后的草稿变化 |
+| --- | --- |
+| 字段 | 加入字段名占位，替换成原件中的准确名称 |
+| 新文件名 | 加入文件名占位，替换成未使用的 TXT 或 MD 文件名 |
+| 一致条件 | 加入所有原件的原值完全一致时才新建的要求 |
+| 正文要求 | 加入正文只写原值的要求 |
+
+只有在来源已经列明、其他要求可以完整识别时才提供单项补充。出现冲突或额外操作时，请检查整条请求。未替换的占位文字不能作为真实字段或文件名。发送修订稿后，折页重新检查请求，仍须审批才能交付。
+
+If one detail is missing, the second button adds a short Chinese clause to the draft. Replace any highlighted field or filename placeholder, then review the complete request. Fold checks it again when you submit. The button does not send text, approve a plan or create a file.
+
 支持部分中文表达，尚不能理解任意改写。若提示补充信息，请逐项写明来源文件、一个字段、全部一致的条件、新文件名和仅写原值的要求。审批前请检查文件范围和核对条件。不同意计划时请拒绝。
 
 In local smart mode, name two to six single-record TXT or Markdown files and one field. You can put the destination first in the Chinese request. Review the proposed sources and condition. After approval, Fold creates a new file only if all extracted values match exactly, ignoring surrounding layout spaces. It preserves case, internal spaces and leading zeros. Unrecognized wording may need clarification.

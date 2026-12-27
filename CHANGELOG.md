@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.8 · Windows test candidate
+
+- 条件核对请求只缺一项信息时，可直接补充字段、新文件名、一致条件或正文要求。补充按钮只改草稿。提交后会重新检查原件和审批范围。
+- 改进跨句字段引用、连续列出的带引号文件名与同值条件识别。修复部分文件名、字段名被截短，以及部分近似或变换条件被误列为普通写入计划的问题。
+- When one detail is missing from a conditional copy, Fold can offer a focused draft edit. Resubmission checks sources and approval scope again.
+- Chinese requests can refer to a field across sentences and list quoted filenames together. More ambiguous filenames, transformed values and approximate conditions are blocked before approval.
+
 ## v1.0.0-alpha.7 · Windows test candidate
 
 - 中文请求支持把核对条件和原值写入合在一句话里，也可以在多行中分别指定输出文件名、字段和原件。数量与列出的文件不一致、要求截取字段或近似比较时，会要求复核。

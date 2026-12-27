@@ -140,7 +140,8 @@ class CorrectionFlow(TestCase):
         with self.assertRaises(EditAgreement) as err:
             ctrl.perform(msg,ids.append)
         self.assertEqual(ids,[])
-        self.assertEqual(picker_event(err.exception,msg),dict(editAgreement=True,request61=17,thread47=''))
+        self.assertEqual(picker_event(err.exception,msg),dict(editAgreement=True,agreementGap='body',
+                                                              request61=17,thread47=''))
         self.assertEqual(ctrl.w.db.execute('SELECT count(*) FROM workflows').fetchone()[0],0)
         msg.update(text=msg['text']+'正文只写原值。',request61=18)
         ctrl.perform(msg,ids.append)

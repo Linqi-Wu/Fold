@@ -1079,6 +1079,28 @@ const source61={serial:0,pending:null,question:''};
 // Only the live, rejected request can offer its text for editing. A saved
 // transcript, matching error text or identical new message cannot recreate it.
 let agreementEdit=null;
+// The bridge can identify a missing part. Only these local Chinese clauses
+// enter the draft, including when the controls are shown in English.
+const agreementGaps=new Map([
+ ['field',{label:['补充字段名','Add field name'],clause:'核对「〔填写字段名〕」。',slot:'〔填写字段名〕',
+  hint:['请将〔填写字段名〕替换为原件中的字段名，再检查并发送。','Replace 〔填写字段名〕 with the field name in the sources. Review before sending.']}],
+ ['target',{label:['补充新文件名','Add new filename'],clause:'输出文件名：「〔填写新文件名〕」。',slot:'〔填写新文件名〕',
+  hint:['请将〔填写新文件名〕替换为新的 .txt 或 .md 文件名，再检查并发送。','Replace 〔填写新文件名〕 with a new .txt or .md filename. Review before sending.']}],
+ ['body',{label:['补充“仅写原值”','Add “original value only”'],clause:'正文只写原值。'}],
+ ['equality',{label:['要求全部一致','Require all values to match'],clause:'只有所有原件的原值完全一致时才新建。'}]
+]);
+function agreementDraft(r){
+ const text=r.text.trimEnd();
+ return text+(text.endsWith('。')?'':'。')+r.gap.clause
+}
+function agreementActions(message){
+ const r=agreementEdit;
+ if(busy||!r?.error||r.bubble!==message)return '';
+ const attrs='type="button" data-id="'+r.request+'" ';
+ return '<div class="actionline">'+
+  btn('editAgreement',ui31('编辑原请求','Edit original request'),'','',attrs+'id="editAgreement"')+
+  (r.gap?btn('editAgreement',ui31(...r.gap.label),'','',attrs+'id="fillAgreement"'):'')+'</div>'
+}
 function syncAgreementEdit(){
  const r=agreementEdit,h=chat47,q=queue97,button=$('#editAgreement');
  if(!r)return;
@@ -1095,24 +1117,30 @@ function syncAgreementEdit(){
   return
  }
  if(!button||pending)return;
- const p=$('#prompt');
+ const p=$('#prompt'),fill=$('#fillAgreement');
  button.disabled=!!p.value||p.readOnly;
+ if(fill)fill.disabled=button.disabled;
  button.textContent=button.disabled?ui31('清空草稿后可编辑原请求','Clear the draft to edit the original request'):
   ui31('编辑原请求','Edit original request')
 }
 function editOriginalRequest(ev,button){
  syncAgreementEdit();
- const r=agreementEdit,p=$('#prompt');
- if(!ev.isTrusted||!r?.error||busy||!button.isConnected||button!==$('#editAgreement')||
+ const r=agreementEdit,p=$('#prompt'),fill=button===$('#fillAgreement');
+ if(!ev.isTrusted||!r?.error||busy||!button.isConnected||(fill?!r.gap:button!==$('#editAgreement'))||
     button.dataset.id!==String(r.request)||composing86||$('#popup').open||p.readOnly||p.value)return;
- p.value=r.text;
+ p.value=fill?agreementDraft(r):r.text;
  agreementEdit=null;
  button.parentElement.remove();
- renderSources57()
+ renderSources57();
+ if(fill&&r.gap.slot){
+  const start=p.value.lastIndexOf(r.gap.slot);
+  p.setSelectionRange(start,start+r.gap.slot.length);
+  notify(ui31(...r.gap.hint))
+ }
 }
 // A pointer click can restore the text without taking focus from the editor.
 document.addEventListener('mousedown',ev=>{
- if(ev.button===0&&ev.target.closest('#editAgreement'))ev.preventDefault()
+ if(ev.button===0&&ev.target.closest('#editAgreement,#fillAgreement'))ev.preventDefault()
 });
 // A transient hint, never a grant. Keep the original text on the host and
 // never infer a retry by inspecting an error string or a historical reply.
@@ -1924,7 +1952,12 @@ function receive(m){
    if(page==='chat'&&!selected&&messages.length){
     const error={user:false,text:m.text},r=agreementEdit;
     if(m.editAgreement===true&&busy&&r&&source61.pending===r&&r.request===m.request61&&
-       r.id===m.thread47&&messages.at(-1)===r.bubble)r.error=error;
+       r.id===m.thread47&&messages.at(-1)===r.bubble){
+     r.error=error;
+     r.gap=agreementGaps.get(m.agreementGap);
+     const limit=$('#prompt').maxLength;
+     if(r.gap&&limit>=0&&agreementDraft(r).length>limit)r.gap=null
+    }
     messages.push(error);draw(true)
    }
    notify(m.text,true);break;
@@ -2155,12 +2188,7 @@ function chatBody47(){
    const job=store.jobs.find(j=>j.id===m.job);
    return '<button class="job47" data-h47="task" data-chat="'+m.job+'">'+ic('flow')+'<span>'+t('任务 #','Task #')+m.job+'</span>'+(job?tag(job):'')+'<span>'+esc(taskGuidance(job)||t('查看任务与结果','View task and result'))+'</span>'+ic('arrow')+'</button>'
   }
-  if(m.user){
-   const edit=!busy&&agreementEdit?.error&&agreementEdit.bubble===m?
-    '<div class="actionline">'+btn('editAgreement',t('编辑原请求','Edit original request'),'','',
-     'type="button" id="editAgreement" data-id="'+agreementEdit.request+'"')+'</div>':'';
-   return '<div class="bubble mine">'+esc(m.text)+edit+'</div>'
-  }
+  if(m.user)return '<div class="bubble mine">'+esc(m.text)+agreementActions(m)+'</div>';
   return '<div class="msg">'+logo+'<div class="bubble theirs">'+esc(m.text)+'</div></div>'+controls48(m)
  }).join('')
 }

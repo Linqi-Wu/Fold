@@ -16,6 +16,9 @@ class NeedSources(ValueError):
 
 class EditAgreement(ValueError):
     """A fixable conditional-copy request. No files or permissions are retained."""
+    def __init__(self,message,gap=None):
+        self.gap=gap
+        super().__init__(message)
 
 
 def picker_event(exc, request):
@@ -31,7 +34,10 @@ def picker_event(exc, request):
         return {}
     if isinstance(exc,EditAgreement):
         if request.get('reuse59') is not None or request.get('origin47'):return {}
-        return dict(editAgreement=True,request61=serial,thread47=thread)
+        event=dict(editAgreement=True,request61=serial,thread47=thread)
+        if exc.gap in ('target','field','body','equality'):
+            event['agreementGap']=exc.gap
+        return event
     return dict(pick61=True,request61=serial,thread47=thread)
 
 
@@ -74,6 +80,8 @@ _GROUND=re.compile(
 
 def initial(text, *, dispatch=False):
     """Return the route and any original picker payload, before device dispatch."""
+    if isinstance(text,str) and re.search(r'〔填写(?:字段名|新文件名)〕',text):
+        raise EditAgreement('请先替换草稿里的占位文字。 / Replace the draft placeholders first.')
     route=classify(text)
     if route=='chat':
         return route,None

@@ -281,16 +281,34 @@ class SharingTests(TestCase):
 
     def test_masked_preview_and_read(self):
         self.a.append(self.x,'call back','ok')
-        self.n=self.note(self.x,value='call +1 202 555 0111')
+        phone='+1 202 555 0111'
+        self.n=self.note(self.x,value='call '+phone)
+        masked=f"Layout {self.n['seq']} = call […]"
         self.grant()
         p=self.preview()
         self.assertTrue(p['preview']['masked'])
-        self.assertNotIn('555',str(p))
+        self.assertEqual(p['preview']['text'],masked)
+        self.assertRegex(p['ticket'],r'^[0-9a-f]{32}$')
+        self.assertEqual(p['preview']['rev'],self.n['rev'])
+        for key,value in p['preview'].items():
+            if key!='rev' and isinstance(value,str):
+                self.assertNotIn('555',value)
+        self.assertNotIn(phone,str(p))
         self.commit(p)
-        self.assertNotIn('555',str(self.read()))
-        self.assertIn('[…]',str(self.read()))
-        self.assertNotIn('555',str(self.admin()['audit']))
-        self.assertNotIn('555',clean('Call 202-555-0188'))
+        item,=self.read()
+        self.assertRegex(item['id'],r'^[0-9a-f]{32}$')
+        self.assertEqual(item,dict(id=item['id'],kind='project',text=masked,source='owner'))
+        self.assertNotIn(phone,str(item))
+        # Random IDs and timestamps can contain three consecutive fives.
+        audit=self.admin()['audit']
+        self.assertTrue(audit)
+        for entry in audit:
+            self.assertEqual(set(entry),{'stamp','event','agent','ref'})
+            self.assertIs(type(entry['stamp']),int)
+            self.assertRegex(entry['ref'],r'^(?:[0-9a-f]{32})?$')
+            self.assertNotIn('555',entry['event'])
+            self.assertNotIn('555',entry['agent'])
+        self.assertEqual(clean('Call 202-555-0188'),'Call […]')
         self.assertNotIn('mail.test',clean('Agent a@mail.test'))
         self.assertNotIn('Private',clean('Folder C:\\Private\\draft.txt'))
 

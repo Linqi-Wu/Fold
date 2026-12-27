@@ -34,9 +34,9 @@ def select(root, goal, *, natural=False):
     from project56 import agreement, conditional_copy
     agreement_spec=agreement(goal)
     if not agreement_spec and conditional_copy(goal):
-        from agreement import explain
+        from agreement import correction
         from binding61 import EditAgreement
-        raise EditAgreement(explain(goal))
+        raise EditAgreement(*correction(goal))
     roles=named(goal)
     explicit_scope=False
     if natural and not roles:

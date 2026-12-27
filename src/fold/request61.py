@@ -100,6 +100,38 @@ _SMALL = re.compile(
     r'(?:你好|您好|早上好|晚上好|早安|晚安|早|嗨|谢谢(?:你)?|多谢|再见|在吗|你是谁|你能做什么|你会做什么|聊聊天|讲个笑话|'
     r'hi|hello|hey|how are you|what can you do|who are you|thanks|thank you|good (?:morning|evening|night)|bye)[啊呀吗呢，,。.!！?？ ]*')
 
+# Match the entire question. A qualifier, historical reference or second
+# request must stay on its normal route, even after a familiar greeting.
+_CAP_ZH = re.compile(
+    r'(?:(?:你好|您好|嗨|早上好|晚上好)[，,。.!！ ]*)?(?:(?:折页|fold)[，,。.!！ ]*)?'
+    r'(?:(?:请问|请告诉我|告诉我)[，, ]*)?(?:你|您)?(?:现在|目前)?'
+    r'(?:(?:能|可以|会)(?:帮我)?做些?什么|(?:能|可以)帮我什么|有(?:什么|哪些)(?:功能|能力))'
+    r'[呢呀啊]?[。.!！?？ ]*')
+_CAP_EN = re.compile(
+    r'(?:(?:hi|hello|hey)[,!.，！ ]+)?(?:fold[,!.，！ ]+)?'
+    r'(?:what can (?:you|fold) do(?: for me)?|what can you help me with|how can you help me|'
+    r'what are your (?:capabilities|features))(?: (?:right )?now)?[.!?！？ ]*')
+
+
+def capability_language(text):
+    if not isinstance(text,str) or len(text)>1600:
+        return None
+    question=' '.join(text.casefold().split())
+    if _CAP_ZH.fullmatch(question.replace(' ','')):
+        return 'zh'
+    if _CAP_EN.fullmatch(question):
+        return 'en'
+    return None
+
+
+def capability_request(m):
+    """Never discard explicit context or answer on behalf of a task mode."""
+    if (m.get('action')=='ask' and m.get('mode','smart') in ('smart','chat')
+            and 'attachments' not in m and 'reuse59' not in m and m.get('once48') is None
+            and not m.get('origin47') and m.get('git47') is None):
+        return capability_language(m.get('text'))
+    return None
+
 
 def _inline(text):
     """Keep quoted or pasted prose in the conversation; never mask a trailing action."""
@@ -185,7 +217,7 @@ def classify(text: str) -> str:
     if not isinstance(text, str) or not text.strip() or len(text) > 1600:
         return 'auto'
     s = ' '.join(text.casefold().split())
-    if _SMALL.fullmatch(s) or _inline(s):
+    if _SMALL.fullmatch(s) or capability_language(s) or _inline(s):
         return 'chat'
     # Strip only a complete generic no-read prefix for clear questions and drafts.
     # Never pass this view to a planner or use it to grant workspace access.

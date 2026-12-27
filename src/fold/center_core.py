@@ -11,6 +11,20 @@ from holo import vision
 from quality import show as quality
 from desktop_flow import DesktopFlow
 import approvals,qwen
+from request61 import capability_request
+
+
+def capability_reply(language,smart):
+    if language=='en':
+        mode=('You’re in Smart mode. This reply uses no tools or files.' if smart else
+              'You’re in Local chat, which uses no tools or files. Switch to Smart for file tasks.')
+        return ('Hi, I’m Fold. I can answer questions, draft messages and revise text you paste here. '
+                +mode+' In Smart, select two workspace files and ask me to compare a field such as the order number. '
+                'Saving the result to a new file requires your approval and leaves the originals unchanged.')
+    mode=('当前是「智能选择」，这次回答没有调用工具或读取文件。' if smart else
+          '当前是「本地问答」，只聊文字，不调用工具或读取文件。要处理文件，请切换到「智能选择」。')
+    return ('你好，我是折页。我可以回答问题、起草邮件，或润色你粘贴的文字。'
+            +mode+'你可以在工作区选两份文件，让我核对订单号是否一致。如需新建文件保存结果，我会先请你审批，保留原件不变。')
 
 def text(v,limit=1600,empty=False):
     require(type(v)==str and (empty or v.strip()) and len(v)<=limit and not any(ord(c)<32 and c not in '\n\t\r' for c in v),'输入为空、过长或包含控制字符')
@@ -163,8 +177,12 @@ class Controller:
                     prefs=self.lib.prefs(),options=OPTIONS,facts=facts,skills=recipes,hints=hints,
                     samples=[dict(id=n,stamp=t) for n,t in db.execute('select id,stamp from examples where approved=0 order by id desc')],
                     suggestions=[dict(id=ids[0],count=len(ids),desc=describe(r)) for r,ids in patterns][:8])
-    def chat(self,goal,*,smart=False):
+    def chat(self,goal,*,smart=False,intro=None):
         messages=self.dialog[-12:]+[dict(role='user',content=goal)]
+        if intro:
+            reply=capability_reply(intro,smart)
+            self.dialog=messages+[dict(role='assistant',content=reply)]
+            return reply
         mode='智能选择' if smart else '本地问答'
         system=(f'你是本机桌面助手「折页」。用户当前选择「{mode}」。本次回复是纯文字对话，没有工具或文件权限，'
                 '不能声称已读取文件或执行操作。简洁回答，使用用户的语言。'
@@ -233,7 +251,7 @@ class Controller:
                     w.resume(n)
                 return ''
             if route61=='chat':
-                return self.chat(goal,smart=True)
+                return self.chat(goal,smart=True,intro=capability_request(m))
             if mode=='smart' and self.recall48:
                 from memory48 import RECALL
                 if RECALL.search(goal) and not FORBIDDEN.search(goal) and not re.search(FILE_EXT+'|新建|创建|导出|另存|提交|发送|打开文件|生成文件',goal,re.I):
@@ -277,7 +295,7 @@ class Controller:
             if selection:
                 mode='plan'
             if mode=='chat' or (mode=='smart' and not re.search(FILE_EXT+'|文件夹|目录|自主|新建|创建|导出|另存|提交|发送|打开文件|生成文件',goal,re.I)):
-                return self.chat(goal,smart=m.get('mode','smart')=='smart')
+                return self.chat(goal,smart=m.get('mode','smart')=='smart',intro=capability_request(m))
             goal=re.sub('^(?:请)?自主(?:规划)?[：， ]*','',goal)
             if selection:
                 from routing52 import check

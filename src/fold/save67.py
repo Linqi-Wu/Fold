@@ -104,6 +104,13 @@ def parse(body: str) -> str | None:
     view = _QUOTED_FILE.sub('[]', ''.join(c for c in view if c.isprintable()))
     write = _WRITE.search(view)
     if (write or _CREATE.search(view)) and _REFERENCE.search(view):
+        # A fully self-contained comparison can begin with a current-turn
+        # field declaration. It must not inherit a previous result or scope.
+        current = re.match(r'^(?:本次|这次)(?:只|仅)?核对', text)
+        if current and not _REFERENCE.search(view[current.end():]) and not _WEAK.search(view):
+            from project56 import agreement
+            if agreement(text):
+                return None
         raise ValueError(_AMBIGUOUS)
     if write and not _CURRENT.search(view) and _WEAK.search(view):
         raise ValueError(_AMBIGUOUS)

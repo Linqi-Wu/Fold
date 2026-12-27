@@ -175,7 +175,9 @@ def partitions(names, workers, reserve):
 
 
 def job_spec(version, archive, core, nonce, names, workers, reserve):
-    require(type(version) is str and re.fullmatch(r'v\d+\.\d+(?:\.\d+)?', version), 'Invalid version')
+    # Match core54._inventory on isolated workers, which do not receive core54.
+    pattern = r'v[0-9]+\.[0-9]+(?:\.[0-9]+(?:-alpha\.[1-9][0-9]{0,3})?)?'
+    require(type(version) is str and re.fullmatch(pattern, version), 'Invalid version')
     require(is_digest(archive) and is_digest(core), 'Missing build reference')
     require(type(nonce) is str and re.fullmatch('[a-zA-Z0-9_-]{8,64}', nonce), 'Invalid run id')
     require(names == sorted(set(names)) and all(type(i) is str for i in names), 'Invalid test IDs')

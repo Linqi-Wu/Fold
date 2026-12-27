@@ -2,20 +2,22 @@
 
 ## 评测流程
 
-协调端先冻结源码，再从同一份清单生成任务。工作节点只接收计算模块、两份公开合成测试、运行脚本、任务清单及许可证。无需用户资料、模型、浏览器或在线服务。这里的分片只测表格计算。模型、桌面、安装与独立盲测要另行记录。
+协调端先冻结源码，再从同一份清单生成任务。工作节点只接收公开清单中的模块、合成测试、运行脚本、任务清单及许可证。这些分片覆盖意图识别、文件选择、结果核验和表格计算等功能。无需用户资料、模型、浏览器或在线服务。模型、桌面、安装与独立盲测要另行记录。
+
+协调端和工作节点都接受 `v0.54`、`v1.0.0` 等发布版。Alpha 版须在三段版本号后加 `-alpha.N`，其中 N 为 1 至 9999 的整数，不加前导零。版本号只使用半角数字。节点独立校验完整版本号，无需复制协调端的 `core54.py`。
 
 以下示例在 Python 3.12 下运行。协调端从源码根目录生成一个全新任务，压缩包及评测目录应选用未占用的名称。
 
 ```text
-python -I -S -B -X utf8 scripts/grid54.py prepare ../Fold-v0.54-source.zip ../public.zip sample-run-54 --workers 3 --reserve
+python -I -S -B -X utf8 scripts/grid54.py prepare ../Fold-v1.0.0-alpha.11-source.zip ../public.zip sample-run-11 --workers 2 --reserve
 ```
 
-通过可信渠道记录输出的 zip、job、source 和 core 摘要。先核对 ZIP，再在隔离、无凭据、断网的新目录解压。命令中的 JOB 替换为 job 摘要。下例将三组分给云端，留一项在另一个系统核对。也可让不同主机分别执行 worker 0、1、2。不要在跑过 pool 的节点上重复跑同一分片。
+通过可信渠道记录输出的 zip、job、source 和 core 摘要。先核对 ZIP，再在隔离、无凭据、断网的新目录解压。命令中的 JOB 替换为 job 摘要。下例在一台主机上用 pool 并行执行分片 0 和 1，预留分片 2 含最后一项，可在另一台主机执行。也可让不同主机分别执行 worker 0、1、2。同一批次内每个分片只执行一次。
 
 ```text
-python -I -S -B -X utf8 scripts/grid54.py pool JOB cloud
-python -I -S -B -X utf8 scripts/grid54.py worker JOB 3 local
-python -I -S -B -X utf8 scripts/grid54.py merge JOB summary.json cloud/shard-00.json cloud/shard-01.json cloud/shard-02.json local/shard-03.json
+python -I -S -B -X utf8 scripts/grid54.py pool JOB pool-results
+python -I -S -B -X utf8 scripts/grid54.py worker JOB 2 reserve
+python -I -S -B -X utf8 scripts/grid54.py merge JOB summary.json pool-results/shard-00.json pool-results/shard-01.json reserve/shard-02.json
 ```
 
 协调端在干净的同一份解压目录中合并。也可以直接把 pool 输出的完整 JSON 数组作为一份回执文件。仅传回结果文件，不能把远端程序复制回本地执行。每个分片在执行前独占创建首次记录文件。保留原始记录，不覆盖重试。重试要另建批次。缺项留在分母内，失败、异常、跳过均不通过。重复分片、混版、校验不符会拒绝合并。摘要仅检测内容一致性，无法认证远程主机身份，需独立可信的传递渠道。若有多个节点重跑同一分片，应保留每次原始回执并分别审查。
@@ -38,6 +40,6 @@ python -I -S -B scripts/sync54.py ../old/src/fold ../Daily ../recovery --previou
 
 ## English
 
-Prepare a frozen public job from the reviewed archive with the first command. Share its digest separately. Verify the archive before opening it in an offline disposable host with Python 3.12 and no credentials. The pool uses three processes on one host. Per-index workers also run on separate hosts. With the reserve option the last case is assigned to an additional worker. Replace JOB with the commitment and merge the original JSON receipts using a trusted local copy. Only a complete, nonduplicated set of passing results succeeds. Checksums detect drift, not the identity of a worker. Keep first attempts and assign retries fresh run IDs.
+Prepare a frozen public job from the reviewed archive with the first command. Both the coordinator and standalone workers accept two- or three-part releases and three-part versions with an `-alpha.N` suffix. Use ASCII digits and an alpha number from 1 to 9999 without leading zeros. Share the digest separately. Verify the archive before opening it in an offline disposable host with Python 3.12 and no credentials. The example uses two pool processes on one host. Individual workers can also run on separate hosts. With the reserve option the last case is assigned to an additional worker. Replace JOB with the commitment and merge the original JSON receipts using a trusted local copy. Only a complete, nonduplicated set of passing results succeeds. Checksums detect drift. Worker identity requires independent verification. Keep first attempts and assign retries fresh run IDs.
 
 Use core54 to compare the daily program and standalone source payload without examining private state. Close Fold before applying or restoring a development core. Check both release digests, preview sync54, then use --apply or --rollback with the same arguments. Keep the source trees and recovery folder. The transaction protects each file and checks for changes before restoring it. Host executables, models and account data remain separate. Use the normal installer for standalone packages.

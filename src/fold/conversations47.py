@@ -355,6 +355,7 @@ class Archive:
         """Bind a task immediately on submission, even if execution later pauses or fails."""
         from agent import listing
         from center_core import text
+        from request61 import capability_request
         import pending69
         queued='queued97' in m
         if queued:queued_chat(m)
@@ -431,7 +432,8 @@ class Archive:
         # Smart-mode examples are not file links. Derive links from the resulting
         # plan instead of enumerating a directory just to archive a question.
         smart=m.get('mode','smart')=='smart'
-        names=[] if queued or smart or 'attachments' in m else [f for f in listing(c.w.root) if not f.endswith('/') and
+        intro=capability_request(m)
+        names=[] if queued or smart or intro or 'attachments' in m else [f for f in listing(c.w.root) if not f.endswith('/') and
                re.search(r'(?<![\w./\\-])'+re.escape(f)+r'(?![\w./\\-])',question,re.I)]
         saved=False
         def linked_focus(job):
@@ -457,8 +459,11 @@ class Archive:
             return result
         c.recall48=resolve
         try:
+            # A local introduction bypasses memory.plan. Expire any unused
+            # one-turn grant just as an ordinary chat turn would.
+            if intro:self.memory.once=None
             if queued:
-                reply=c.chat(question)
+                reply=c.chat(question,intro=intro)
             elif 'reuse59' in m:
                 with self.lock:
                     reuse=self._validate59(c.w,sid,m)

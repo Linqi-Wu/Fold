@@ -19,19 +19,21 @@ EXPECTED = dict(sources=['南园.md','北园.txt'],fields=['温室号'],target='
 
 
 class ChatScope(TestCase):
-    def test_capability_guidance_is_scoped_to_the_current_mode(self):
+    def setUp(self):
         root=Path(self.enterContext(TemporaryDirectory())).resolve()
         folder=root/'Workspace'
         folder.mkdir()
         (folder/'私有.txt').write_text('未选中的信息',encoding='utf8')
         self.enterContext(patch.object(qwen,'profile',dict(mode='gguf',context=4096)))
-        api=self.enterContext(patch.object(qwen,'api',return_value={
+        self.api=self.enterContext(patch.object(qwen,'api',return_value={
             'choices':[dict(message=dict(content='答复'),finish_reason='stop')]}))
-        c=Controller(folder,root/'State',test=True)
-        self.addCleanup(c.close)
+        self.c=Controller(folder,root/'State',test=True)
+        self.addCleanup(self.c.close)
+
+    def test_capability_guidance_is_scoped_to_the_current_mode(self):
         for mode,title in (('smart','智能选择'),('chat','本地问答')):
-            self.assertEqual(c.perform(dict(action='ask',mode=mode,text='你能做什么？'),self.fail),'答复')
-            _,request=api.call_args.args
+            self.assertEqual(self.c.perform(dict(action='ask',mode=mode,text='你能做什么？请用三句话回答。'),self.fail),'答复')
+            _,request=self.api.call_args.args
             self.assertNotIn('tools',request)
             self.assertNotIn('私有.txt',str(request))
             self.assertNotIn('未选中的信息',str(request))
@@ -39,6 +41,81 @@ class ChatScope(TestCase):
             self.assertIn('当前选择「'+title+'」',system)
             self.assertIn('审批',system)
             self.assertIn('没有工具或文件权限',system)
+
+    def test_plain_capabilities_are_local_and_kept_in_history(self):
+        from conversations47 import Archive, LinkedPanels
+        folder=self.c.w.root
+        archive=Archive(folder,folder.parent/'State')
+        self.addCleanup(archive.close)
+        views=[]
+        panels=LinkedPanels(folder,None)
+        for mode,title,english in (('smart','智能选择','Smart mode'),('chat','本地问答','Local chat')):
+            for goal,words in (
+                ('你能做什么？',('折页','当前是「'+title+'」','审批','原件')),
+                ('你好折页 你现在能做什么',('折页','当前是「'+title+'」','审批','原件')),
+                ('Hi, Fold! What can you do for me?',('Fold','in '+english,'approval','originals'))):
+                with self.subTest(mode=mode,goal=goal):
+                    request=dict(action='ask',mode=mode,text=goal,thread47='')
+                    self.assertEqual(request61.classify(goal),'chat')
+                    with patch('agent.listing',side_effect=AssertionError), \
+                         patch('workspace40.select',side_effect=AssertionError), \
+                         patch.object(self.c.w,'submit',side_effect=AssertionError):
+                        archive.ask(self.c,request,self.fail,panels,views.append)
+                    self.api.assert_not_called()
+                    sid=views[-1]['id']
+                    view=archive.view(self.c.w,sid)
+                    turn,=view['turns']
+                    self.assertFalse(view['files'] or turn['job'] or view['memory48']['refs'])
+                    self.assertEqual(turn['ask'],goal)
+                    for word in words:self.assertIn(word,turn['reply'])
+                    self.assertNotIn('私有.txt',turn['reply'])
+                    self.assertNotIn('未选中的信息',turn['reply'])
+                    followup=dict(request,text='请解释你刚才的例子',thread47=sid)
+                    archive.ask(self.c,followup,self.fail,panels,views.append)
+                    self.api.assert_called_once()
+                    self.assertIn(dict(role='assistant',content=turn['reply']),self.api.call_args.args[1]['messages'])
+                    self.api.reset_mock()
+
+    def test_only_a_standalone_question_uses_local_capabilities(self):
+        for goal in ('你能做什么？再帮我起草一封邀请函。','对上次的方案，你能做什么？',
+                     '请翻译“你能做什么？”','不要读取文件，你能做什么？',
+                     'What can you do with the previous answer?', 'What can you do? Reply in French.'):
+            with self.subTest(goal=goal):
+                self.assertEqual(self.c.perform(dict(action='ask',mode='chat',text=goal),self.fail),'答复')
+        self.assertEqual(self.api.call_count,6)
+        with self.assertRaises(ValueError):
+            self.c.perform(dict(action='ask',mode='chat',text='你能做什么？',attachments=['私有.txt']),self.fail)
+        self.assertNotEqual(request61.classify('你能做什么？请读取「私有.txt」。'),'chat')
+        for context in (dict(mode='auto'),dict(mode='office'),dict(mode='plan'),dict(attachments=['私有.txt']),
+                        dict(once48='borrowed'),dict(reuse59='previous'),dict(git47=1),dict(origin47=1)):
+            self.assertIsNone(request61.capability_request(dict(action='ask',text='你能做什么？',**context)))
+
+    def test_temporary_dialog_and_explicit_recall(self):
+        from conversations47 import Archive, LinkedPanels
+        folder=self.c.w.root
+        archive=Archive(folder,folder.parent/'State')
+        self.addCleanup(archive.close)
+        panels=LinkedPanels(folder,None)
+        request=dict(action='ask',mode='chat',text='What can you do?',thread47='')
+        answer=archive.ask(self.c,dict(request,temporary47=True),self.fail,panels,self.fail)
+        self.api.assert_not_called()
+        self.assertIn('Local chat',answer)
+        self.assertEqual(archive.private[-1],dict(role='assistant',content=answer))
+        self.assertFalse(archive.index()['items'])
+        sid=archive.append('','本轮主题','讨论提纲')
+        other=archive.append('','其他讨论的主题是红树林','收到')
+        seq=archive.view(self.c.w,other)['turns'][0]['seq']
+        request['thread47']=sid
+        borrow=dict(cmd='borrow48',id=sid,seq=seq)
+        token=archive.command(self.c.w,panels,borrow)['token']
+        archive.ask(self.c,request,self.fail,panels,lambda view:None)
+        self.api.assert_not_called()
+        with self.assertRaises(ValueError):
+            archive.ask(self.c,dict(request,once48=token),self.fail,panels,self.fail)
+        token=archive.command(self.c.w,panels,borrow)['token']
+        archive.ask(self.c,dict(request,once48=token),self.fail,panels,lambda view:None)
+        self.api.assert_called_once()
+        self.assertIn('红树林',str(self.api.call_args.args[1]['messages']))
 
 
 class QuotedRoles(TestCase):

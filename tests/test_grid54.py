@@ -1,10 +1,12 @@
 """The public evaluation can be rerun offline on either supported runner OS."""
+import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
@@ -25,6 +27,51 @@ class TestReceipts(unittest.TestCase):
         self.assertTrue(result['ok'])
         self.assertEqual(set(result['outcomes']),set(self.names))
         grid.verify(self.job,self.pin,self.names)
+
+    def test_release_and_alpha_versions(self):
+        for version in ('v0.54', 'v2.3.4', 'v2.3.4-alpha.1', 'v2.3.4-alpha.9999'):
+            with self.subTest(version=version):
+                job = grid.job_spec(version, 'a'*64, 'b'*64, 'test-run', self.names, 3, True)
+                self.assertEqual(job['version'], version)
+                grid.verify(job, grid.digest(grid.encode(job)), self.names)
+
+    def test_invalid_versions_even_with_recomputed_commitment(self):
+        for version in (None, 1, 'v2', 'v2.3-alpha.1', 'v2.3.4.5', 'v2.3.4-alpha',
+                        'v2.3.4-alpha.0', 'v2.3.4-alpha.01', 'v2.3.4-alpha.10000',
+                        'v2.3.4-Alpha.1', 'v2.3.4-beta.1', 'v2.3.4-alpha.1+dev',
+                        'v２.3.4', 'v2.3.4-alpha.１', 'v2.3.4-alpha.1\n'):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'Invalid version'):
+                job = dict(self.job, version=version)
+                grid.verify(job, grid.digest(grid.encode(job)), self.names)
+
+    def test_prepare_and_run_reserved_case_without_coordinator_files(self):
+        import core54
+        manifest = core54.make_manifest()
+        source = set(grid.PUBLIC) | {'src/fold/' + name for name in manifest['files']}
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            with zipfile.ZipFile(folder/'source.zip', 'x') as archive:
+                for name in sorted(source):
+                    archive.write(ROOT/name, 'Fold-OSS/' + name)
+
+            def run(script, *args):
+                result = subprocess.run([sys.executable, '-I', '-S', '-B', '-X', 'utf8',
+                                         str(script), *args], cwd=folder, capture_output=True,
+                                        timeout=60, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return json.loads(result.stdout)
+
+            prepared = run(ROOT/'scripts/grid54.py', 'prepare', 'source.zip', 'public.zip',
+                           'test-run', '--workers', '2', '--reserve')
+            self.assertEqual(prepared['core'], manifest['sha256'])
+            self.assertEqual(grid.digest((folder/'public.zip').read_bytes()), prepared['zip'])
+            with zipfile.ZipFile(folder/'public.zip') as archive:
+                self.assertCountEqual(archive.namelist(), (*grid.PUBLIC, 'job.json'))
+                archive.extractall(folder)
+            self.assertEqual(grid.read(folder/'job.json')['version'], manifest['version'])
+            row = run(folder/'scripts/grid54.py', 'worker', prepared['job'], '2', 'reserve')
+            self.assertEqual(row, grid.read(folder/'reserve/shard-02.json'))
+            self.assertEqual(row['results'], 'P')
 
     def test_absent_stays_in_denominator(self):
         summary=grid.aggregate(self.job,self.rows[1:])

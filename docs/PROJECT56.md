@@ -6,6 +6,18 @@
 
 > 读取东库.txt、西库.md，核对箱号，仅当完全相同时，写入新文件 复核结果.txt，只写原值。
 
+也可以分行列出要求。文件名或字段名容易与指令混淆时，用引号标明完整名称。
+
+> 核对项：箱号
+>
+> 来源：「东库.txt」和「西库.md」
+>
+> 处理：两份原值完全相同才新建「复核结果.txt」并只写原值。
+
+仅问「是否相同」或说「不同就别写」还缺少允许新建的条件。即使条件完整，也要先核对计划并审批。个别含动作词的名称仍会触发澄清。
+
+In Chinese you can put each requirement on its own line. Quote ambiguous names and state when creation is permitted. Fold still needs approval, and may ask about names that contain action words.
+
 字段和文件名都加引号时，也可以先说要查的字段，或把核对动作放在最后。
 
 > 核对「箱号」在「东库.txt」和「西库.md」中的值。只有两者都完全相同才新建「复核结果.txt」，正文只写原值。

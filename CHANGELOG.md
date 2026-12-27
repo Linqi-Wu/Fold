@@ -1,5 +1,14 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.11 · Windows test candidate
+
+- 折页就绪后，常见的中英文功能询问直接显示当前模式的用法。普通问答仍由本机模型处理。
+- 多文件核对支持分行说明字段、来源和处理条件。仅询问是否一致、只说明不一致时停写，或新文件名有歧义时，不会据此新建文件。
+- 修复离线分片评测工具拒绝 Alpha 版本号的问题。
+- Once Fold is ready, common questions about its capabilities receive a local guide to the selected mode. Ordinary chat still uses the local model.
+- Chinese comparisons can specify the field, sources and condition separately. Questions, vetoes and ambiguous names alone cannot authorize a new file.
+- The offline evaluation tool now accepts Alpha version numbers.
+
 ## v1.0.0-alpha.10 · Windows test candidate
 
 - 核对同一字段时，支持先说字段、先列原件或把核对动作放在句末。检查「二者」「三者」等数量与文件清单是否一致，避免把代词误当成字段名。仍需审批新建计划。

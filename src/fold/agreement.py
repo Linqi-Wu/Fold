@@ -32,7 +32,8 @@ _LABEL_FIRST = re.compile(_INSPECT+r'\s*(?P<label>'+_LABEL+r')\s*在\s*'+_GROUP+
                           r'\s*'+_PLACE+r'(?:的(?:原值|原始值|值|取值))?',re.I)
 _VERB_LAST = re.compile(r'(?:先)?(?:将|把)\s*'+_GROUP+r'\s*'+_PLACE+r'?的\s*(?P<label>'+
                         _LABEL+r')\s*'+_INSPECT,re.I)
-_READ_GROUP = re.compile(r'(?:先)?(?:读|读取|查看|查阅)\s*'+_GROUP,re.I)
+_READ = _SEQUENCE+r'(?:读取|读|查看|查阅|看)'
+_READ_GROUP = re.compile(_READ+r'\s*'+_GROUP,re.I)
 _CHECK_GROUP = re.compile(_INSPECT+r'\s*'+_GROUP+r'\s*'+_PLACE+r'?的\s*(?P<label>'+_LABEL+r')',re.I)
 _CHECK_LABEL = re.compile(_INSPECT+r'\s*(?P<label>'+_LABEL+r')')
 _SOURCE = re.compile(r'(?:(?:请|帮我)?(?:先|分别)?(?:只|仅)?(?:读取|根据|依据|对照|查看|使用|从|在|参考|查阅|看一下|核查|取自|查一下|比照|查对|'
@@ -42,11 +43,15 @@ _NAMING = r'(?:一份|一个)?(?:名为|叫做?|名称为|命名为|取名为)(?
 _DEST = re.compile(r'(?P<before>.*?)(?P<verb>'+_CREATE+r')\s*(?:'+_NAMING+r'|'
                    r'(?:新建的|新的|个|一个|一份)?新文件(?=\s|[「“"《‘\x60])|新建的|新的(?=[「“"《‘\x60]))?'
                    r'\s*(?P<name>'+_REF+r')(?:的(?:新)?文件)?$',re.I)
-_NAMED = re.compile(r'(?:新文件(?:名)?|输出文件(?:名)?|目标文件(?:名)?)(?:[：:]|是|为|叫做?|名为)\s*('+_REF+')',re.I)
+# "叫做法.md" could name either 做法.md or 法.md. Require a boundary
+# after 叫做 and prevent regex backtracking to the shorter 叫.
+_CALL = r'(?:叫(?!做)|叫做(?=\s|[「“"《‘\x60]))'
+_NAMED = re.compile(r'(?:新文件(?:名)?|输出文件(?:名)?|目标文件(?:名)?)(?:[：:]|是|为|'+_CALL+r'|名为)\s*('+_REF+')',re.I)
 _IMPLIED = re.compile(r'(?P<before>.*?)(?:新建|创建|生成|建)(?:这个文件|该文件|文件|新文件)?$')
 _THEN = re.compile(r'(?:才(?:允许|可以|可|能)?|则|就|方可|方能|再|便)\s*(?:请)?$')
 _TRANSFER = re.compile(r'(?P<condition>.*?)(?P<only>仅|只)?(?:将|把)\s*(?P<value>.+?)(?P<alone>单独|(?:照|按)?原样|原封不动地?|一字不改地?)?$')
-_REQUEST_FILE = re.compile(r'(?:我)?(?:需要|想要|要)(?:一份|一个|个)?(?:叫做?|名为|命名为)\s*('+_REF+r')\s*的新文件',re.I)
+_REQUEST_FILE = re.compile(r'(?:我)?(?:需要|想要|要)(?:一份|一个|个)?(?:'+_CALL+r'|名为|命名为)\s*('+_REF+r')\s*的新文件',re.I)
+_CREATE_NAME = re.compile(r'(?:要|需要)?(?:新建|创建)的文件(?:'+_CALL+r'|名为|命名为)\s*('+_REF+')',re.I)
 _VALUE = r'(?:原值|原始值|原始字段值|字段原值)'
 _ONCE = r'(?:一次|一遍|一回|一份)'
 _RAW = re.compile(r'(?:(?:正文|文件内容|内容|文件中|文件里|里面|其中|在其中|在文件中|在里面)(?:中|里|为|是|[：:])?)?'
@@ -70,6 +75,13 @@ _COLLECTIVE = re.compile(r'(?:[一二两三四五六七八九十百\d]+(?:者|�
 _EACH = re.compile(r'^(?:每份|每个|所有|各份|各个|各|全部)(?:文件|记录|原件|材料|文档|来源)(?:里|中)?的?|^(?:每份|各份)(?:写的|的)')
 _NAME_REFERENCE = r'(?:该|这个|那个|此|同一|一致的|相同的|共同的)?(?:字段的?)?(?:原值|原始值|值|字段值)'
 _COUNT_REFERENCE = re.compile(r'([二两三四五六2-6])者(?:的?'+_NAME_REFERENCE+r')?')
+_COLLECTIVE_SCOPE = re.compile(r'^(?:每份|各份|每一份)(?:文件|记录|原件|材料|文档|来源)?(?:里|中)?的?')
+_VALUE_DESCRIPTION = re.compile(r'(?:写|填|记录|填写|标注)(?:得|的(?:值|原值|内容)?)')
+_VALUE_LABEL = re.compile(r'(?P<label>'+_LABEL+r')\s*的?(?:取值|原值|原始值|值)')
+# A conflict clause only adds a veto. It never supplies the positive gate.
+_MISMATCH = (r'(?:(?:只要|若|如果|哪怕)?(?:有(?:任何|一处|一个)?(?:不同|差异|出入|冲突|不一致)|'
+             r'(?:只有|有)?(?:一份|一处|一个字)(?:不一样|不同|不一致)|不同|不相同|不一致|对不上))')
+_NO_WRITE = re.compile(r'(?:就|也|则)?(?:什么都)?(?:到此为止|停止|(?:别|不用|不|不要)(?:动|写|建|新建|创建)(?:文件)?了?)')
 _BLOCK = re.compile(
     r'禁|忽略|未授权|无权|限制|不|勿|别|无须|无需|排除|跳过|拒绝|仅用|只用|'
     r'只读|只允许|仅限|先问|等我|确认后|审批|同意|授权|如果|除非|否则|'
@@ -105,6 +117,10 @@ def possible(goal):
     create=_CREATE+r'|保存|另存|整理成|输出|导出|文件名|新文件|存到|写成|做成|交付|存入|写至|记到|放[到进]'
     if not re.search(create,goal):
         return False
+    # An incomplete comparison in a sectioned request is not a plain export.
+    if (re.search(r'(?:核对|比对|检查)(?:字段|项目|项)\s*[：:]',goal)
+            and re.search(r'(?:处理|条件|前提)\s*[：:]',goal) and re.search(_VALUE,goal)):
+        return True
     if (_STOP.search(goal)
             or re.search(r'(?:仅当|只有|仅在|只在|要是|前提是|条件是)[^。；;\n]{0,300}(?:才|则|方可|就)',goal)):
         return True
@@ -132,11 +148,47 @@ def _literal(token):
     return token
 
 
+def _components(part):
+    """Separate only fully bounded questions, section headers and output clauses."""
+    if heading:=re.fullmatch(r'#{1,3}\s+('+_INSPECT+r'.+)',part):
+        part=heading[1]
+    if part.endswith(('吗？','吗?')):
+        question=part[:-2]
+        test=_TEST.search(question)
+        if not test or not question[:test.start()].endswith(('是不是','是否')):
+            raise Unclear(_HINT)
+        yield re.sub(r'^能(?:帮忙|帮我)?(?='+_COMPARE+r')','',question)
+        return
+    heading=re.fullmatch(r'(?:条件|处理|前提)\s*[：:]\s*(.+)',part)
+    if heading:
+        part=heading[1]
+    body=None
+    # Never split a quoted title on a conjunction. The left side must end
+    # at a complete destination and the right side must be a raw copy.
+    for sep in re.finditer(r'\s*并(?:且)?\s*',part):
+        left,right=part[:sep.start()],part[sep.end():]
+        if _RAW.fullmatch(right) and _DEST.fullmatch(left):
+            part,body=left,right
+            break
+    if heading:
+        # Validate the predicate before a joined destination, keeping the
+        # original clause intact for full scope and action checks below.
+        predicate=part
+        if out:=_DEST.fullmatch(part):
+            before=out['before'].strip()
+            then=_THEN.search(before)
+            if not then:raise Unclear(_EQUAL)
+            predicate=before[:then.start()].strip()
+        if not _TEST.search(predicate):raise Unclear(_EQUAL)
+    yield part
+    if body:yield body
+
+
 def _clauses(goal):
     # Adjacent names in a labelled list can be comma separated. Do not turn
     # an instruction that happens to end with a filename into a new input.
     parts=[]
-    for chunk in re.split(r'[。；;\r\n]+',goal.strip()):
+    for chunk in re.split(r'[。；;\r\n]+|(?<=吗？)|(?<=吗\?)',goal.strip()):
         chunk=chunk.rstrip().removesuffix('.')
         line=[]
         for raw in re.split('[，,]',chunk):
@@ -144,7 +196,7 @@ def _clauses(goal):
             if not part:
                 if chunk.strip():raise Unclear(_HINT)
                 continue
-            if (line and re.match(r'^(?:来源|输入文件|原件|材料|文件)(?:是|为|[：:])',line[-1])
+            if (line and re.match(r'^(?:来源|输入文件|原件|材料|文件|(?:核对)?范围)(?:是|为|[：:])',line[-1])
                     and re.search(r'\.(?:txt|md)[」”"》\x60]?$',line[-1],re.I)
                     and _FILE.fullmatch(part) and not _BLOCK.search(part)):
                 line[-1]+='、'+part
@@ -155,7 +207,8 @@ def _clauses(goal):
         # Split a postcondition only at the end of an explicit destination.
         pair=re.split(r'(?<=\.txt)(?:的)?(?=前提是|条件是)|(?<=\.md)(?:的)?(?=前提是|条件是)|'
                       r'(?<=[」”"》\x60])(?:的)?(?=前提是|条件是)',part,maxsplit=1,flags=re.I)
-        yield from pair
+        for item in pair:
+            yield from _components(item)
 
 
 _COLUMN = re.compile(r'(?:这|那)?(?:一)?(?:栏|列|项)$')
@@ -164,8 +217,8 @@ _PRECHECK = re.compile(r'(?:先别|先不要)(?:创建|新建|建)(?:新)?文件
 _POSTCHECK = re.compile(r'^确认.{0,120}(?:相同|一致|一样)后$')
 _REQUIRE_ONE = re.compile(r'(?:每份|每个)(?:原件|文件|记录)?都?(?:得|要|必须)(?:有且只有|只有|恰好有)(?:一个值|一项|一条记录)')
 _OTHERWISE = re.compile(r'(.+?)(?:只要|如果|若)?有(?:任何|一处|一个)(?:不同|差异|出入|不一致)$')
-_DECLARATION = re.compile(r'(?:要|需|需要)?(?:核对|检查|比对|比较|比|查)(?:的)?(?:字段|项目|一项)?(?:是(?!否|不是)|为|[:：])\s*(.+)')
-_DECLARED_LIST = re.compile(r'(?:请)?(?:查看|看|读取|查阅|核对|检查|来源|材料|原件)(?:如下)?\s*'
+_DECLARATION = re.compile(r'(?:要|需|需要)?(?:核对|检查|比对|比较|比|查)(?:的)?(?:字段|项目|一项|项)?(?:是(?!否|不是)|为|[:：])\s*(.+)')
+_DECLARED_LIST = re.compile(r'(?:请)?(?:查看|看|读取|查阅|核对|检查|核对范围|来源|材料|原件)(?:如下)?\s*'
                             r'((?:这)?[二两三四五六2-6](?:个|份)(?:文件|记录|材料|原件|文档)?)?[：:]\s*(.+)')
 
 
@@ -184,6 +237,9 @@ class _Request:
     def field_name(self,text):
         token=text.strip()
         if not token:raise Unclear(_FIELD)
+        # Bind a quoted label separately from an explicit extraction verb.
+        if selected:=re.fullmatch(r'('+_LABEL+r')\s*(?:这?一?[栏列项])?(?:提取|取出|取)'+_VALUE,token):
+            token=selected[1]
         if self.label and _REFERENCE.fullmatch(token):return
         if re.search(r'[」”’"》\x60]\s*(?:这|那)?一?[栏列项]$',token):
             token=_COLUMN.sub('',token).strip()
@@ -191,7 +247,7 @@ class _Request:
         token=re.sub(r'^(?:字段名?|栏位|列名)\s*(?=[「“《"‘\x60])','',token)
         if token[:1] in _QUOTES:
             token=re.sub(r'\s*字段$','',token)
-        elif _COLLECTIVE.search(token):
+        elif _COLLECTIVE.search(token) or re.search(_COMPARE+r'吧?$',token):
             raise Unclear(_FIELD)
         name=_literal(token)
         if (not re.fullmatch(r'[A-Za-z\u3400-\u9fff][\w -]{0,39}',name) or name!=name.strip()
@@ -223,10 +279,35 @@ class _Request:
         self.sources(m['names'])
         return self.quantity(m['tail'].strip())
 
+    def value_subject(self,text):
+        """Bind a quantity and its value independently of the order of clauses.
+
+        A reference never provides a missing field. A repeated literal is a
+        constraint on that field, even if the comparison appears first.
+        """
+        if group:=_COUNT_REFERENCE.fullmatch(text):
+            self.expect_count(group[1])
+            return True
+        count=_COUNT.match(text)
+        scope=count or _COLLECTIVE_SCOPE.match(text) or _EACH.match(text)
+        if scope:
+            if count:self.expect_count(count[1])
+            text=text[scope.end():].strip()
+        if repeated:=_VALUE_LABEL.fullmatch(text):
+            self.field_name(repeated['label'])
+            return True
+        if re.fullmatch(_NAME_REFERENCE,text):return True
+        if scope and (not text or _VALUE_DESCRIPTION.fullmatch(text)):return True
+        return False
+
     def subject(self,text,testing,*,question=False):
         # Bind either "files + property" or "property + in + files".
         # A repeated mention must agree with the earlier literal label.
         if not testing:
+            if scope:=re.fullmatch(r'(?:核对)?范围(?:是|为|[:：])\s*(.+)',text):
+                group=_LIST.fullmatch(scope[1])
+                if not group or self.input_list(group):raise Unclear(_SOURCES)
+                return
             for pattern in (_LABEL_FIRST,_VERB_LAST,_CHECK_GROUP,_READ_GROUP,_CHECK_LABEL):
                 match=pattern.fullmatch(text)
                 if not match:continue
@@ -242,7 +323,8 @@ class _Request:
         if decl:=_DECLARATION.fullmatch(text):
             self.field_name(decl[1])
             return
-        prefix=_SOURCE.match(text)
+        # A delimiter protects the first character of a bare filename.
+        prefix=re.match(_READ+r'(?=\s|[「“《"\x60‘])\s*',text) or _SOURCE.match(text)
         body=text[prefix.end():] if prefix else text
         if (prefix and body[:1] not in _QUOTES and (group:=_LIST.fullmatch(body))
                 and not prefix[0].endswith((' ','：',':'))):
@@ -254,8 +336,9 @@ class _Request:
                 raise Unclear(_SOURCES)
             # These verbs also begin unquoted document titles. Do not infer
             # a shorter path, even when it happens to exist in the workspace.
-            if prefix[0].endswith(('确认','参考')):
+            if prefix[0].endswith(('确认','参考','使用','核实')):
                 raise Unclear(_SOURCES)
+            self.seen.add('bare-intro')
             if (prefix[0] in ('检查','对照','比较') and
                     re.match(r'(?:单|资料|表|报告|件|材料|书|人|文件)(?:\d+)?\.',body)):
                 raise Unclear(_SOURCES)
@@ -290,11 +373,6 @@ class _Request:
         elif not testing:
             raise Unclear(_HINT)
         if testing:
-            # A stand-alone collective pronoun implies a cardinality. Do not
-            # consume a matching prefix of an unquoted field name.
-            if group:=_COUNT_REFERENCE.fullmatch(text):
-                self.expect_count(group[1])
-                return
             text=self.quantity(text)
             text=_EACH.sub('',text,count=1)
             if self.label and text in ('填的','所填的','写的','写法','内容','取值','读数','所列的值'):
@@ -321,7 +399,7 @@ class _Request:
         if only:self.seen.add('raw')
 
     def destination(self,part):
-        if m:=_REQUEST_FILE.fullmatch(part):
+        if m:=_REQUEST_FILE.fullmatch(part) or _CREATE_NAME.fullmatch(part):
             self.once('target')
             self.once('output')
             self.target=_literal(m[1])
@@ -330,6 +408,11 @@ class _Request:
             self.once('target')
             self.target=_literal(m[1])
             return ''
+        if 'equality' in self.seen:
+            part=re.sub(r'^满足(?:这个|该|上述)条件(?:后|时)?(?=(?:就|才|再)'+_CREATE+')','',part)
+        if part.endswith(('里','中','内')) and (located:=_DEST.fullmatch(part[:-1])):
+            if not _TRANSFER.fullmatch(located['before']):raise Unclear(_OUTPUT)
+            part=part[:-1]
         if out:=_DEST.fullmatch(part):
             self.once('target')
             if out['name'].startswith('新文件'):raise Unclear(_OUTPUT)
@@ -383,16 +466,17 @@ class _Request:
             self.once('verified')
         if prefix.endswith(('必须','需要')):
             stem=prefix[:-2].strip()
+            if self.value_subject(stem):return
             if stem and stem!=self.label and stem[-1] not in _QUOTES.values():
                 raise Unclear(_FIELD)
             prefix=stem
         # Retain the last character of labels such as "摘要". A standalone
         # modal is unambiguous only when the field is already specified.
         if self.label and prefix==self.label+'要':prefix=self.label
+        if self.value_subject(prefix):return
         reference=_EACH.sub('',_COUNT.sub('',prefix,count=1),count=1)
         if (test['quantifier'] in ('都','均','全') and reference
                 and not re.fullmatch(_NAME_REFERENCE,reference)
-                and not _COUNT_REFERENCE.fullmatch(prefix)
                 and prefix[-1] not in _QUOTES.values()):
             raise Unclear(_FIELD)
         self.subject(prefix,True,question=question)
@@ -401,10 +485,27 @@ class _Request:
         stripped=re.sub(r'^(?:请帮我|请|帮我|麻烦你|麻烦|我想|想要|想)\s*','',part)
         if stripped!=part and _LIST.fullmatch(stripped) and not _SOURCE.match(stripped):
             raise Unclear(_SOURCES)
+        # A polite prefix may itself begin the sole bare field (请款单).
+        ambiguous_prefix=(stripped!=part and not self.label and not _SOURCE.match(stripped)
+                          and not re.match(_INSPECT,stripped) and stripped[:1] not in _QUOTES
+                          and not part[:-len(stripped)].endswith(' '))
         part=stripped
+        if focus:=re.fullmatch(r'(?:本次|这次)(?:只|仅)?核对(.+)',part):
+            if re.search(r'上次|上轮|上回|之前|刚才|这次|本次|前次|上一个|前一|结果|结论|报告',focus[1]):
+                raise Unclear(_FIELD)
+            self.once('current')
+            self.field_name(focus[1])
+            return
         if 'conflict' in self.seen and 'veto' not in self.seen:
-            if not _STOP.fullmatch('有不同'+part):raise Unclear(_HINT)
+            if not _STOP.fullmatch('有不同'+part) and not _NO_WRITE.fullmatch(part):raise Unclear(_HINT)
             self.once('veto')
+            return
+        if conflict:=re.fullmatch(_MISMATCH+r'(.*)',part):
+            if 'veto' in self.seen:raise Unclear(_HINT)
+            self.once('conflict')
+            if conflict[1]:
+                if not (_NO_WRITE.fullmatch(conflict[1]) or _STOP.fullmatch(part)):raise Unclear(_HINT)
+                self.once('veto')
             return
         if _PRECHECK.fullmatch(part):
             if self.names or self.label or self.seen:raise Unclear(_HINT)
@@ -425,6 +526,9 @@ class _Request:
             return
         if re.fullmatch(r'(?:文件)?内容(?:就是|为|是)'+_NAME_REFERENCE,part):
             self.seen.add('raw')
+            return
+        if body:=re.fullmatch(r'(?:正文|内容|文件内容)(?:只|仅)(?:需|要)'+_ONCE+r'('+_VALUE+r')',part):
+            self.value(body[1],True)
             return
         if 'output' in self.seen:
             prior=re.sub(r'才(?:能|可以)?(?:这么|这样)做$','',part)
@@ -462,6 +566,7 @@ class _Request:
         part=self.destination(part)
         if not part:return
         if test:=_TEST.search(part):
+            if ambiguous_prefix:raise Unclear(_FIELD)
             self.compare(part,test)
         else:
             self.subject(part,False)
@@ -469,6 +574,8 @@ class _Request:
     def gaps(self):
         """Validate every supplied role before offering a missing one."""
         from attachments57 import _safe, _key
+        if {'current','bare-intro'}.issubset(self.seen):
+            raise Unclear(_SOURCES)
         if 'conflict' in self.seen and 'veto' not in self.seen:raise Unclear(_HINT)
         if 'defer' in self.seen and not {'verified','after','output'}.issubset(self.seen):
             raise Unclear(_HINT)

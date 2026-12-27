@@ -67,6 +67,7 @@ class TestReceipts(unittest.TestCase):
 
     def test_fixed_public_inventory(self):
         self.assertEqual(set(grid.fingerprint()),{'LICENSE','scripts/grid54.py','src/fold/sheet53.py',
+                                                 'src/fold/agreement.py',
                                                  'src/fold/project56.py','tests/test_project56.py',
                                                  'src/fold/attachments57.py','tests/test_attachments57.py',
                                                  'src/fold/lookup58.py','tests/test_lookup58.py',

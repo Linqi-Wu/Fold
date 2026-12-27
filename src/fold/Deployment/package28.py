@@ -9,7 +9,7 @@ here=Path(__file__).resolve().parent
 SDK_SHA='1b0146d842344b8462520fb38ad8eff46e52031c19b955376c227bec619faefd'
 modules="""agents90 agents91 permissions92 layers93 sharing94 collab95 project96 bundle98 context99 git99 checks96 acceptance34 action_engine adapt22 agent amount34 approvals autopair35 autonomy background_mode blueprint19 center_core center
 checkpoint25 compat33 deployment desktop_flow desktop dialogue26 discovery29 modelhub30 language31 first_run32 experience exploration grid16 grounding headers23 holo
-journal learning launch mcp_hub mcp_link memory48 general49 delivery50 tables50 bounds50 transfer51 routing52 ledger52 scope53 sheet53 program53 intent55 tools55 loop55 project56 attachments57 lookup58 followup59 record60 request61 binding61 field62 named63 comparison64 comparison65 report66 save67 replay67 literal68 output68 inline68 supply69 pending69 allow70 local70 filename71 receipt72 verify72 report_receipt73 report74 report_retry75 reuse76 table77 naming78 named_report78 compare79 diff80 missing82 listing83 files84 local84 mission_plan24 mission24 model_api model_config pair_core office_flow office_tools
+journal learning launch mcp_hub mcp_link memory48 general49 delivery50 tables50 bounds50 transfer51 routing52 ledger52 scope53 sheet53 program53 intent55 tools55 loop55 agreement project56 attachments57 lookup58 followup59 record60 request61 binding61 field62 named63 comparison64 comparison65 report66 save67 replay67 literal68 output68 inline68 supply69 pending69 allow70 local70 filename71 receipt72 verify72 report_receipt73 report74 report_retry75 reuse76 table77 naming78 named_report78 compare79 diff80 missing82 listing83 files84 local84 mission_plan24 mission24 model_api model_config pair_core office_flow office_tools
 shell_bench focuscheck evaluate report
 office_worker orchestration params21 pipeline_docs pipeline planning precise39 task39 workspace40 calculations40 evidence40 scope41 operations41 reason41 quality42 semantic43 proof43 constraints44 preflight44 watch45 capture45 scene46 readframe46 panels47 conversations47 practice_cases23 practice23 quality quiet_save
 qwen real_bench real_cases real_worker recovery_memory recovery relay_native requirements26 resume25 route_skills
@@ -158,7 +158,7 @@ def application(app):
     for f in ('LICENSE','THIRD_PARTY_NOTICES.md','docs/USER_GUIDE.md','docs/AGENTS90.md','docs/AGENTS91.md','docs/PERMISSIONS92.md','docs/LAYERS93.md','docs/SHARING94.md','docs/COLLAB95.md','docs/PROJECT96.md','docs/REASONING41.md','docs/RELIABILITY42.md','docs/SEMANTICS43.md','docs/CONSTRAINTS44.md','docs/WATCH45.md','docs/SCENE46.md','docs/PANELS47.md','docs/HISTORY47.md','docs/MEMORY48.md','docs/GENERAL49.md','docs/DELIVERY50.md','docs/TRANSFER51.md','docs/ROUTING52.md','docs/WORKBOOK53.md','docs/GRID54.md','docs/EXECUTION55.md','docs/PROJECT56.md','docs/ATTACHMENTS57.md','docs/LOOKUP58.md','docs/FOLLOWUP59.md','docs/RECORD60.md','docs/ROUTING61.md','docs/FIELDS62.md','docs/NAMED63.md','docs/COMPARE64.md','docs/MULTI65.md','docs/REPORT66.md','docs/SAVE67.md','docs/TEXT68.md','docs/SUPPLY69.md','docs/LOCAL70.md','docs/FILENAME71.md','docs/RECHECK72.md','docs/REPORTCHECK73.md','docs/RECORD74.md','docs/RENAME75.md','docs/REUSE76.md','docs/TABLE77.md','docs/NAMING78.md','docs/COMPARE79.md','docs/DIFF80.md','docs/COMPARE81.md','docs/MISSING82.md','docs/PICKER83.md','docs/FILES84.md','docs/HARDWARE.md','docs/CONFORMANCE.md','docs/DEPENDENCIES.json'):
         install_guide(src.parents[1]/f,app/Path(f).name)
     install_guide(src.parents[1]/'docs/PROJECT99.md',app/'PROJECT99.md')
-    save(app/'fold.install','Fold Standalone v1.0.0-alpha.5\n')
+    save(app/'fold.install','Fold Standalone v1.0.0-alpha.6\n')
     refs=['System.Drawing.dll','System.Windows.Forms.dll','System.Web.Extensions.dll']+[app/'WebView2'/('Microsoft.Web.WebView2.'+n+'.dll') for n in ('Core','WinForms')]
     compile_exe(app/'Fold.exe',refs,src/'CenterHost.cs',['/define:FOLD_STANDALONE'])
     print('Built Fold.exe')
@@ -298,7 +298,7 @@ def setup(build,arch=''):
                     raise ValueError('Setup and engine architectures differ')
     save(stub,'internal static class Payload { internal const string Sha="'+sha+'"; internal const long Size='+str(size)+'L; internal const bool CpuOnly='+str(cpu).lower()+'; internal const string Arch="'+arch+'"; }')
     suffix='-'+arch if arch else ('-CPU' if cpu else '')
-    out=build/('Fold-Setup-v1.0.0-alpha.5'+suffix+'.exe')
+    out=build/('Fold-Setup-v1.0.0-alpha.6'+suffix+'.exe')
     refs=['System.Drawing.dll','System.Windows.Forms.dll','System.IO.Compression.dll','System.IO.Compression.FileSystem.dll','Microsoft.CSharp.dll']
     compile_exe(out,refs,here/'FoldSetup.cs',['/win32manifest:'+str(here/'setup.manifest'),'/resource:'+str(payload)+',Fold.zip',str(stub)])
     save(out.with_suffix('.sha256'),digest(out)+'  '+out.name+'\n')

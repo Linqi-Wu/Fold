@@ -1,5 +1,10 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.6 · Windows test candidate
+
+- 核对多份原件时，可先说输出文件、分行列出条件或明确要求不一致就停止。修复了部分把有条件新建误当作普通写入计划的问题。在识别出条件但无法确定来源、字段或目标时，折页会要求澄清。
+- Conditional copies now accept a destination first, separate clauses and explicit stop instructions. The planner blocks more incomplete or ambiguous requests that previously produced ordinary write proposals. The supported scope remains one unchanged field in two to six named text records.
+
 ## v1.0.0-alpha.5 · Windows test candidate
 
 - 支持对 2 至 6 份指定的文本记录核对一个字段。审批后逐份查原文，全部原值相同才新建指定文件。任务暂停时，区分可以继续、需要补充和应当重新发起的情况。

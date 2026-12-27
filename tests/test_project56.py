@@ -18,6 +18,15 @@ def unsafe(line):
 
 
 class Compile56(unittest.TestCase):
+    def test_portable_conditional_guard(self):
+        from project56 import conditional_copy
+        import sys
+        from unittest.mock import patch
+        with patch.dict(sys.modules, {'planning': None}):
+            self.assertTrue(conditional_copy('若甲.txt和乙.md编号一致，整理成丙.txt。'))
+            self.assertTrue(conditional_copy('来源是甲.pdf和乙.docx，相同时才导出丙.xlsx。'))
+            self.assertFalse(conditional_copy(GOAL))
+
     def test_exact_request(self):
         for names in (NAMES, NAMES[::-1]):
             self.assertEqual(compile_request(GOAL, names, OUTPUT), SPEC)

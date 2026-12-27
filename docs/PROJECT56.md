@@ -6,6 +6,14 @@
 
 > 读取东库.txt、西库.md，核对箱号，仅当完全相同时，写入新文件 复核结果.txt，只写原值。
 
+也可以先说明目标文件，再给出条件。若字段名容易与“都”“均”等字混淆，请把字段名单独放在引号中，或分句说明。
+
+> 新建「复核结果.txt」的前提是东库.txt和西库.md的箱号完全一致。只写原值，否则不要保存。
+
+支持部分中文表达，尚不能理解任意改写。若提示补充信息，请逐项写明来源文件、一个字段、全部一致的条件、新文件名和仅写原值的要求。审批前请检查文件范围和核对条件。不同意计划时请拒绝。
+
+In local smart mode, name two to six single-record TXT or Markdown files and one field. You can put the destination first in the Chinese request. Review the proposed sources and condition. After approval, Fold creates a new file only if all extracted values match exactly, ignoring surrounding layout spaces. It preserves case, internal spaces and leading zeros. Unrecognized wording may need clarification.
+
 批准的是核对与有条件新建的计划。折页会在审批后检查每份原件。“箱号： 008”与“箱号：008”视为相同，字段值两端的排版空白会被忽略。大小写、内部空格和前导零必须相同。三份中即使两份相同，也不能代替全部一致。
 
 核对通过后，新文件只包含一次原值。可在“来源”检查对应行号。若原值不同，任务详情会提示各份材料的行号。缺项、重复项或不可信指令会暂停交付。核对原件后重新发起任务，不能通过挑选部分候选值来满足一致条件。请使用新的文件名，折页不会覆盖原件。

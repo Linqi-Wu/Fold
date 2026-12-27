@@ -34,7 +34,8 @@ def select(root, goal, *, natural=False):
     from project56 import agreement, conditional_copy
     agreement_spec=agreement(goal)
     if not agreement_spec and conditional_copy(goal):
-        raise ValueError('请明确原件、一个字段和新文件名，说明原值完全一致时才新建。')
+        from agreement import explain
+        raise ValueError(explain(goal))
     roles=named(goal)
     explicit_scope=False
     if natural and not roles:

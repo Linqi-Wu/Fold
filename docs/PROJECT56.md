@@ -10,6 +10,10 @@
 
 > 我关心的是「东库.txt」和「西库.md」的「箱号」。这两份原值完全一致才新建「复核结果.txt」。正文只写一次原值。
 
+每个文件也可以分别注明字段。请写出相同的完整字段名，不能一处写「原箱号」另一处写「箱号」。
+
+> 核对「东库.txt」的「箱号」与「西库.md」的「箱号」。这两份原值完全一致才新建「复核结果.txt」。正文只写一次原值。
+
 如果计划可用，请核对后单独审批。遇到未能解释的条件时，折页可能会选中相关语句。修改后会重新核对整条请求。请保留原有的读取限制。
 
 也可以先问要核对的字段，再说明原件和新建条件。问句只提供核对对象。新建文件仍需明确的一致条件和单独审批。
@@ -96,13 +100,17 @@ In a Chinese comparison you can give the conflict rule in its own sentence. Incl
 
 ### 定位未理解的原句 / Find an unclear passage
 
+在空白新对话中使用智能模式时，如果文件、字段、相等条件和写入要求均可核实，只剩一句未理解的背景说明，折页可以自动请本机规划模型复核一次。模型只看到本条原文及核对提示，不能调用工具。折页再次核验模型指出的文件、字段和两处原话后才显示结果。这个步骤不会省略背景说明、读取文件或替你确认。启用「仅预览计划」或在已有对话中发送可避免这次自动复核。
+
+In a new Smart chat, Fold can check a single unresolved passage with a locally managed planner when it can verify the rest of a comparison independently. The model sees only this message and review instructions. Fold checks the file roles and two original passages before showing a result. No tools, file access or approval are involved. Use plan preview or an existing chat to skip the automatic check.
+
 当请求里有无法完整解析的子句时，折页会尝试标出第一处能准确定位的原文。例如，在核对要求中另写一句用途说明，可能会触发提示。输入框为空时，选择「编辑原请求」会恢复整条原话并选中该句。请同时检查其他限制。重复片段、无法定位的片段、需要先选原件的情况可能没有标记。
 
 若出现「本机核对理解」，可以手动请本机模型核对当前这条请求。结果只展示来源、字段、目标文件及原文中关于相等条件和写入动作的依据。这个操作不读取原件、不生成替换草稿，不会重新发送或批准任务。模型可放弃回答。即使核对成功，仍需你保留所有限制、修改原话并重新发送。折页会重新检查完整请求。
 
 When Fold can locate an unparsed clause unambiguously, it highlights the first such passage. **Edit original request** restores the entire message into an empty composer and selects that passage. Review other constraints too. A repeated phrase or a request requiring source selection may have no highlight.
 
-**Check interpretation locally** is optional. It verifies the file roles and two exact passages about equality and writing, using only the current request. The planner may decline. This read-only check does not open files, suggest a replacement, send or approve a task. Edit the original text, preserving every constraint, and submit it for a fresh check.
+When offered, **Check interpretation locally** lets you start the same review manually. The planner may decline. This read-only check does not open files, suggest a replacement, send or approve a task. Edit the original text, preserving every constraint, and submit it for a fresh check.
 
 ### 本机模型整理
 

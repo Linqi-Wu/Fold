@@ -1274,6 +1274,25 @@ function finishAgreement(r){
  r.reviewing=false;r.token='';
  r.suggestion=!r.clarify&&r.received||'';
  r.failed=!r.received
+ if(r.clarify&&r.received&&r.error)r.error.agreementNotice=[
+  '已核对文件和字段。请确认标出的原话对任务有什么影响。尚未读取文件。',
+  'Files and field identified. Check how the highlighted passage affects the request. No files have been read.']
+}
+// A locally verified role check is read-only. It can never fill, resubmit
+// or approve a draft. Spend the offer only after the original ask settles.
+function checkPendingInterpretation(){
+ const r=agreementEdit;
+ if(!r?.checkNow)return;
+ r.checkNow=false;
+ syncAgreementEdit();
+ if(agreementEdit!==r||busy||r.reviewing||r.expired||!r.token||!r.clarify||!r.span||r.gap||
+    r.id||r.edited||!r.error||composing86||$('#popup').open||$('#preview').checked||
+    $('#prompt').value||$('#prompt').readOnly||!agreementRoles(r.text.trim()))return;
+ r.reviewing=true;
+ r.timer=setTimeout(expireAgreement,60000,r.request);
+ busy=true;phase=ui31('正在本机核对原话','Checking the original request locally');
+ try{post('reviewAgreement',{request61:r.request,thread47:r.id,reviewToken:r.token})}
+ catch{busy=false;phase='';finishAgreement(r)}
 }
 function expireAgreement(request){
  const r=agreementEdit;
@@ -2157,6 +2176,7 @@ function receive(m){
    if(!busy){settle61();settle57(!source57.pending?.failed)}
    if(!busy&&selected&&chat47.id)hist47('sync');
    if(!busy&&queue97.active)advance97();
+   if(!busy)checkPendingInterpretation();
    draw();break;
  case 'sample':{
   const ok=m.quality['可进入人工审核'];
@@ -2196,6 +2216,7 @@ function receive(m){
      if(r.gap&&limit>=0&&agreementDraft(r).length>limit)r.gap=null;
      if(!r.gap&&(!r.clarify||r.span&&m.reviewOnly===true)&&
         typeof m.reviewToken==='string'&&/^[0-9a-f]{32}$/.test(m.reviewToken))r.token=m.reviewToken
+     r.checkNow=m.checkNow===true&&m.reviewOnly===true&&!!r.span&&!!r.token
     }
     messages.push(error);draw(true);
     // The live clarification is already visible. Leave unrelated alerts alone.

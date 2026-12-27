@@ -14,6 +14,47 @@ import agreement as a
 _LIST = r'\s*'+a._GROUP+r'\s*'
 _FIELD = r'\s*(?P<label>'+a._LABEL+r')\s*'
 _LOCATION = a._PLACE+r'?的'
+# In a file-by-file instruction, every field owns its own file. Do not
+# flatten the literals into two lists or infer a field from the first one.
+_ONE = r'\s*(?P<source>'+a._QUOTED_FILE+r')\s*'
+_CELL = re.compile(_ONE+_LOCATION+_FIELD, re.I)
+_TAKE = re.compile(a._SEQUENCE+r'(?:从|在)'+_ONE+a._PLACE+
+                   r'(?:取出|提取|读取|查看|取)'+_FIELD, re.I)
+_CELLS = re.compile(r'(?:'+a._INSPECT+r'|'+a._READ+r')\s*')
+_JOIN_CELL = re.compile(a._JOIN)
+
+
+def paired_fields(request, text):
+    """Consume an entire comparison list or one complete extraction clause."""
+    cells=[]
+    if single:=_TAKE.fullmatch(text):
+        cells.append(single)
+    elif intro:=_CELLS.match(text):
+        pos=intro.end()
+        while pos<len(text):
+            match=_CELL.match(text,pos)
+            if not match or len(cells)>=6:return False
+            cells.append(match)
+            if match.end()==len(text):break
+            join=_JOIN_CELL.match(text,match.end())
+            if not join or join.end()==len(text):return False
+            pos=join.end()
+        if not cells:return False
+    else:return False
+    # Repeated lookups form a single leading group. A later read may
+    # depend on the comparison or on approval of another operation.
+    if request.target or request.seen-{'inputs','paired-fields'}:
+        raise a.Unclear(a._SOURCES)
+    if 'paired-fields' not in request.seen:
+        request.once('inputs')
+        request.once('paired-fields')
+    if len(cells)>1:
+        if request.names:raise a.Unclear(a._SOURCES)
+        request.once('closed-set')
+    for cell in cells:
+        request.field_name(cell['label'])
+        request.names.append(a._literal(cell['source']))
+    return True
 _LOOK = r'(?:对照|核对|核查|比|比对|核实|对比|比较|检查|校对)(?:一下)?|比一比|对一对|对一下'
 _ACTION = r'(?:(?:先|再)?(?:逐份|逐一|分别)?(?:'+_LOOK+r'))'
 # Conversational introductions identify operands, never a comparison rule
@@ -23,6 +64,12 @@ _FOCUS_SET = re.compile(
     r'(?:(?:先)?(?:瞧瞧|看一看|看下|看一下|查一查|查一下|对一对|核对一下)|'
     r'(?:我|我们)(?:关心|关注|在意|想核对|想比较|要查)(?:的)?是[：:]?)'
     +_LIST+_LOCATION+_FIELD+r'(?:这(?:一)?[项栏列]|字段|的原值)?', re.I)
+# A complete, quoted comparison can place the verb before or after the
+# operands. Keep every modifier outside those boundaries unconsumed.
+_INTRO = r'(?:(?:我|我们)?(?:想|希望)?请(?:你|您)?(?:帮我|帮忙)?\s*)?'
+_PRE_CHECK = re.compile(_INTRO+_ACTION+_LIST+_LOCATION+_FIELD, re.I)
+_POST_CHECK = re.compile(_INTRO+r'(?:先)?(?:拿|把|将)'+_LIST+
+                          r'(?:'+_LOCATION+_FIELD+r')?'+_ACTION+r'吧?', re.I)
 _SELECTIONS = tuple(re.compile(p,re.I) for p in (
     r'(?:先)?(?:把|将)'+_LIST+_LOCATION+_FIELD+_ACTION+r'吧?',
     r'(?:先)?(?:从|在)'+_LIST+a._PLACE+r'(?:各自|分别|逐份|各)?(?:读取|取出|取|提取|找出|查看)'+_FIELD,
@@ -354,10 +401,16 @@ def declaration(request, text):
 
 def selection(request, text):
     """Read both operands of a comparison at their original boundaries."""
+    if paired_fields(request,text):return True
     if 'current' in request.seen and request.label and re.fullmatch(r'(?:不用管|无需核对)其他字段',text):
         request.once('single-field')
         return True
     if operand(request,text):return True
+    if scoped:=_PRE_CHECK.fullmatch(text) or _POST_CHECK.fullmatch(text):
+        request.once('focus-set')
+        request.sources(scoped['names'])
+        if scoped['label']:request.field_name(scoped['label'])
+        return True
     if focus:=_FOCUS_SET.fullmatch(text):
         request.once('focus-set')
         request.sources(focus['names'])

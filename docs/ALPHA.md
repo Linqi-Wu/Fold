@@ -1,4 +1,4 @@
-# Fold v1.0.0-alpha.21 · 首次试用 / First run
+# Fold v1.0.0-alpha.22 · 首次试用 / First run
 
 [选择安装版本与恢复方法 / Editions and recovery](HARDWARE.md)
 

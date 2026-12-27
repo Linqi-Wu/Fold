@@ -277,6 +277,39 @@ def check_agreement(page,lang):
     offer(unclear,reviewOnly=True)
     assert not review.count() and edit.is_enabled()
 
+    # A fresh ordinary turn may start one local interpretation. Never post
+    # the text again, overwrite a new draft, or render a suggested rewrite.
+    context='今天轮班'
+    auto='核对「北仓.txt」和「南仓.md」的「箱码」。'+context+'。两份原值完全一致才新建「结果.txt」。正文只写一次原值。'
+    auto_span=offsets(auto,context)
+    auto_flags=dict(reviewOnly=True,clarifySpan=auto_span,checkNow=True,reviewToken=token)
+    for guard in ('preview','draft','invalid','nonbool','missingSpan','gap'):
+        error={**begin(preview=guard=='preview',text=auto),**auto_flags}
+        if guard=='draft':prompt.fill('有内容')
+        if guard=='invalid':error['reviewToken']='broken'
+        if guard=='nonbool':error['checkNow']=1
+        if guard=='missingSpan':del error['clarifySpan']
+        if guard=='gap':error['agreementGap']='equality'
+        finish(error)
+        assert page.evaluate('sent.length===1&&!busy'),guard
+        if guard=='draft':
+            assert prompt.input_value()=='有内容'
+            prompt.fill('')
+    error=offer(auto,**auto_flags)
+    expected=dict(action='reviewAgreement',thread47='',request61=error['request61'],reviewToken=token)
+    assert page.evaluate("sent.slice(1)")==[expected] and page.evaluate('busy')
+    assert not fill.count() and not use.count() and not suggestion.count()
+    page.evaluate("receive({type:'busy',value:true,phase:'review'})")
+    answer=dict(type='reviewAgreement',draft='',reason='clarify',reviewToken=token,thread47='',
+                request61=error['request61'],evidence=['两份原值完全一致才新建','正文只写一次原值'])
+    finish_review(answer)
+    assert roles.locator('dd').all_text_contents()[-2:]==answer['evidence']
+    assert span.text_content()==context and not use.count() and not fill.count()
+    assert not prompt.input_value() and not review.count() and edit.is_enabled()
+    page.evaluate("receive({type:'busy',value:false,phase:''})")
+    assert page.evaluate("sent.slice(1)")==[expected]
+    check_selection(auto,context)
+
     def start_check(text=unclear):
         error=offer(text,clarifySpan=offsets(text),reviewOnly=True)
         assert span.text_content()==clause and not fill.count()

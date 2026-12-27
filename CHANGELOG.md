@@ -1,5 +1,14 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.22 · Windows test candidate
+
+- 多份文件可以各自带上同一字段名。折页按原话逐对核验。字段不一致、文件重复或数量不符都会阻止这类计划。
+- 新对话的智能模式可自动用本机规划模型核对一处未解的背景说明。只显示有原文依据的理解结果，保留完整请求，不打开原件，不提交任务。
+- 支持部分由多句组成的活动提醒。没有原稿时，简短邀请的起草依据不再声称保留了原有措辞。
+- A comparison can repeat the same quoted field beside each named file. The parser checks every pair.
+- In a fresh Smart conversation, Fold can check one unresolved passage with its local planner. The read-only check leaves the entire request intact.
+- Supported event reminders can span multiple sentences. Invitation notes no longer claim to preserve wording from an absent original.
+
 ## v1.0.0-alpha.21 · Windows test candidate
 
 - 简短的中文会议邀请可直接给出带主题等待填项的草稿。能完整识别的活动提醒保留组名和时间，遇到另有格式要求的请求交给模型处理。

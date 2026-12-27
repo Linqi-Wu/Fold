@@ -311,6 +311,48 @@ def correlation(command):
     return {k:command[k] for k in ('request61','thread47','reviewToken')}
 
 
+# Automatic review is deliberately narrower than manual review. Limit it
+# to positive context statements, never an arbitrary unparsed instruction.
+_WHEN = r'(?:(?:今天|明天|后天|周末|周[一二三四五六日])(?:早上|上午|中午|下午|晚上)?|今早|明早|今晚|明晚|早上|上午|下午|晚上|稍后)'
+_SITE = r'(?:仓库|门店|前台|店里|车间|办公室|库房|现场|公司|部门|团队|小组)'
+_OCCASION = r'(?:交接班?|交班|换班|值班|轮班|开会|晨会|例会|盘点|对账|交接工作|登记|交接手续|复盘|汇报|交接材料)'
+_CONTEXT = re.compile(
+    _WHEN+r'(?:(?:轮到)?(?:我|我们|大家|'+_SITE+r'))?(?:就)?(?:要|需要|会|准备|负责)?'+_OCCASION+
+    r'|(?:这|这些|这次|本次)(?:是|用于|是给)(?:'+_SITE+r')?'+_OCCASION+r'(?:用的|用)?')
+
+
+def _read_only_start(text, span, request):
+    """A fresh Smart ask can check one unresolved passage locally.
+
+    No edited text leaves this function. Only the full, original message
+    goes to the planner. The smaller text is used solely to cross-check
+    literal roles against the strict parser. Never submit or save it.
+    """
+    if (request.get('action')!='ask' or request.get('mode')!='smart'
+            or request.get('thread47')!='' or request.get('preview',False) is not False
+            or request.get('temporary47') or request.get('origin47')
+            or request.get('once48') is not None or request.get('git47') is not None
+            or any(k in request for k in ('attachments','reuse59','queued97','after97'))
+            or re.search(r'模型|推理|联网|隐私|许可|授权|保密|私密|不要|无需|禁止|不能|别用|先问|示例|例子|上次|之前|系统提示',text)):
+        return False
+    if (type(span) is not list or len(span)!=2 or any(type(x)!=int for x in span)
+            or not 0<=span[0]<span[1]<=len(text)):return False
+    # inspection accepts only BMP characters in the surrounding text.
+    # Enforce one code unit per position throughout before using UI offsets.
+    if any(ord(x)>65535 or not x.isprintable() and x not in '\r\n\t' for x in text):return False
+    match=next((m for m in re.finditer(r'[^，。！？,；;?!\r\n]+',text)
+                if m.start()+len(m[0])-len(m[0].lstrip())==span[0]
+                and m.start()+len(m[0].rstrip())==span[1]),None)
+    if not match:return False
+    phrase=match[0].strip()
+    if text.count(phrase)!=1 or not _CONTEXT.fullmatch(phrase):return False
+    from project56 import agreement as exact
+    part=text[:match.start()].rstrip(' ，,')+'。'+text[match.end():].lstrip(' ，,')
+    plan=exact(part)
+    return bool(plan and inspection(text)==dict(sources=plan['sources'],field=plan['fields'][0],
+                                               target=plan['target']))
+
+
 class Review:
     """One local host, one workspace, one short-lived request. No saved state."""
     def __init__(self):
@@ -341,7 +383,10 @@ class Review:
         self.pending=(dict(action=_ACTION,request61=event['request61'],thread47=thread,reviewToken=token),
                       text,time.monotonic()+120,session,partial)
         event['reviewToken']=token
-        if partial:event['reviewOnly']=True
+        if partial:
+            event['reviewOnly']=True
+            if _read_only_start(text,exc.clarify_span,request):
+                event['checkNow']=True
 
     def run(self,command,thread,enabled):
         return self.result(command,thread,enabled)['draft']

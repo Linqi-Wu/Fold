@@ -366,6 +366,7 @@ tests/test_counted17.py
 tests/test_delivery50.py
 tests/test_diff80.py
 tests/test_draft21.py
+tests/test_draft22.py
 tests/test_drafts19.py
 tests/test_execution55.py
 tests/test_execution56.py
@@ -443,6 +444,7 @@ tests/test_sharing94.py
 tests/test_sheet53.py
 tests/test_smart86.py
 tests/test_sources21.py
+tests/test_sources22.py
 tests/test_stage10.py
 tests/test_stage11.py
 tests/test_stage12.py

@@ -25,7 +25,7 @@ _PERIOD=r'(?:清晨|早上|上午|中午|下午|傍晚|晚上|早|晚)'
 _CLOCK=rf'(?:\d{{1,2}}[:：]\d{{2}}|{_NUM} *[点时](?:半|一刻|三刻|{_NUM}分?)?)'
 _TIME=rf'(?:{_DAY}(?: *{_PERIOD})?(?: *{_CLOCK})?|(?:{_PERIOD} *)?{_CLOCK})(?: *(?:至|到|[-—~]) *{_CLOCK})?'
 _QUOTED=r'(?:“[^“”\n]{1,48}”|「[^「」\n]{1,48}」|《[^《》\n]{1,48}》|"[^"\n]{1,48}")'
-_TEAM=rf'(?:{_QUOTED}|[\w·-]{{1,14}}?)(?:组|队|社|班|团|部门)(?:成员|同学|同事|伙伴|队员|团员)?'
+_TEAM=rf'(?:{_QUOTED}|[\w·-]{{1,14}}?)(?:组|队|社|班|团|部门)(?:的?(?:成员|同学|同事|伙伴|队员|团员)们?)?'
 _GROUP=rf'(?:{_TEAM}|{_QUOTED})'
 _OPENING=re.compile(_PLEASE+rf'(?:(?:给|为)(?P<before>{_GROUP}) *)?'+_WRITE+
                     rf'(?:给(?P<after>{_GROUP})的? *)?')
@@ -37,19 +37,23 @@ _HEADING=re.compile(_WHEN+rf'(?:(?P<audience>{_TEAM})的? *)??'+_EVENT+
     rf'(?:(?P<change>延期|延后|推迟|取消|改期|报名)?的?(?P<genre>通知|公告|{_REMINDER})|的?邀请(?P<invite>函|信|邮件|))(?:草稿)?')
 # An audience may come before the writing verb or beside the date, but
 # never bind two audiences. Only an explicit time licenses this word order.
-_DETAILS=re.compile(rf'(?:(?:给|请)?(?P<first>{_GROUP}) *[，,：:]? *)?(?:于)?(?P<when>{_TIME}) *的? *'
+_PAUSE=r' *[，,：:；;。]?(?:\r?\n)? *'
+_DETAILS=re.compile(rf'(?:(?:给|请)?(?P<first>{_GROUP}){_PAUSE})?(?:于)?(?P<when>{_TIME}) *的? *'
                     rf'(?:(?P<last>{_TEAM}) *)?(?:在 *(?P<place>[\w· -]{{1,24}}?) *)?'
                     r'(?P<verb>召开|举行|举办|进行|参加|开|来)?'+_EVENT)
-_LEAD=re.compile(rf'(?P<genre>{_REMINDER}|群消息|消息|短信|通知|公告) *[，,：:]? *(?:提醒|通知)? *')
-_MODIFIER=re.compile(r'请|提醒|通知|务必|不要|需要|必须|不得|仅|另|然后|要求|限定|输出|改成|正文|写成|英文|或|别|禁止|不|取消|改到|改为|只|避免|勿|以及|并且|还要|当作')
-_FIELD=re.compile(r'(主题|时间|地点) *(?:[:：]|为|是|在) *(.+)')
+_LEAD=re.compile(rf'(?P<genre>{_REMINDER}|群消息|消息|短信|通知|公告){_PAUSE}(?:提醒|通知)? *')
+_MODIFIER=re.compile(r'请|提醒|通知|务必|不要|需要|必须|不得|仅|另|然后|要求|限|提前|输出|改成|正文|写成|英文|英语|或|别|禁止|不|取消|改到|改为|只|避免|勿|以及|并且|还要|当作')
+_SEPARATOR=r' *(?:[，,；;。](?:\r?\n)?|\r?\n) *'
+_KEY=r'(?:主题|时间|地点)'
+_LINK=r' *(?:[:：]|为|是|在) *'
+_FIELD=re.compile(rf'({_KEY}){_LINK}(.+)')
 # A location immediately followed by an activity has no punctuation boundary.
 # Only accept an identifiable place ending. Otherwise a change of plans
 # such as 暂停训练 could become an invitation with 暂停 inside the venue.
 _VENUE=re.compile(r'[\w· -]{0,22}(?:馆|场|室|厅|楼|中心|操场|门口|礼堂|广场|公园|教室|球场|校区|剧院)')
-_CHANGE_WORDS=re.compile(r'停|缓|延|推|改|撤|终止|取消|放弃|谢绝|错开|调整|避免|禁止|换|无须|无需')
+_CHANGE_WORDS=re.compile(r'停|缓|延|推|改|撤|终止|中止|取消|放弃|谢绝|错开|调整|避免|禁止|换|无须|无需')
 _LABEL=re.compile(r'[\w·-]{1,24}(?: +[A-Za-z0-9-]{1,10})?')
-_DRAFT=re.compile(r'起草|草拟|撰写|拟写|[写拟](?:一|[份条封则个句段篇])|'
+_DRAFT=re.compile(rf'起草|草拟|撰写|拟写|[写拟](?:一|(?:{_NUM} *)?[份条封则个句段篇])|'
                   r'^(?:(?:please|can you|could you) )*(?:compose|draft|write)\b',re.I)
 _STRICT=re.compile(r'仅正文|[只仅](?:给|要|写|输出|返回)|不要(?:解释|说明)|不加|逐字|原样|格式|'
                  r'限字|[一二两三四五六七八九十百\d]+\s*(?:字|句|行|段)|'
@@ -86,13 +90,15 @@ def _event_request(goal):
     if not opening or (opening['before'] and opening['after']):return
     group=opening['before'] or opening['after']
     text=re.sub(r'[。！!]$','',goal[opening.end():])
-    heading,*fields=re.split(r' *[，,；;\n] *',text)
+    heading,*fields=re.split(_SEPARATOR,text)
     match=_HEADING.fullmatch(heading)
     if match:scope=match.groupdict()
     else:
-        scope=_timed_message(text)
+        # Keep punctuation between audience and time. Only labelled fields
+        # can follow this complete sentence, validated below like the heading.
+        message,*fields=re.split(_SEPARATOR+rf'(?={_KEY}{_LINK})',text)
+        scope=_timed_message(message)
         if not scope:return
-        fields=[]
     if group and scope['audience']:return
     group=group or scope['audience']
     if group and (_MODIFIER.search(group) or _CHANGE_WORDS.search(group)
@@ -183,8 +189,8 @@ def _event_reply(scope,reply):
             body=f'{heading}\n\n[收件人]，您好！\n\n{phrase}。\n'+'\n'.join(lines)+'\n\n期待您的到来！\n[署名]'
         else:
             body=phrase+'。'+'。'.join(lines)+'。期待您的到来！'
-    note=f'按你给出的{title}信息起草，保留原有措辞。'
-    if '[' in body:note+='方括号内的信息留待填写。'
+    note=f'按你的要求起草{title}。'
+    if invite or any(key not in facts for key in keys):note+='方括号内的信息留待填写。'
     return body+'\n\n撰写依据\n'+note
 
 
@@ -383,10 +389,10 @@ class Controller:
         event=_event_request(goal)
         window=self.window48 or qwen.profile.get('context',4096)
         if event or _DRAFT.search(goal):
-            rules=('如需起草，只用已给事实。专名、周次和时刻照抄，不替换或推算。缺项省略或用方括号占位。不要擅加资格、数量、流程、回执、承诺或不变的安排。')
+            rules=('如需起草，只用已给事实。未另作要求时，正文照抄组名等专名、周次和时刻，不改用简称或昵称，不推算。缺项省略或用方括号占位。不要擅加资格、数量、流程、回执、承诺或不变的安排。')
             if not _STRICT.search(goal):
                 rules+=('仅当确实要求起草且未限定格式、篇幅或正文范围、允许解释时，'
-                        '稿后空一行，单列“撰写依据”（英文 Draft basis），用一句话说明事实和假设。')
+                        '稿后空一行，单列“撰写依据”（英文 Draft basis），只说明实际采用的信息或缺项处理，未提供原稿时不声称沿用措辞。')
             # Optional guidance must not crowd an otherwise valid long request
             # out of a small local context. Allow for recall framing and output.
             if len((system+goal+rules).encode('utf8'))+640<=int(window or 4096):

@@ -55,7 +55,7 @@ _REQUEST_FILE = re.compile(r'(?:我)?(?:需要|想要|要)(?:一份|一个|个)?
 _CREATE_NAME = re.compile(r'(?:要|需要)?(?:新建|创建)的文件(?:'+_CALL+r'|名为|命名为)\s*('+_REF+')',re.I)
 _VALUE = r'(?:原值|原始值|原始字段值|字段原值)'
 _ONCE = r'(?:一次|一遍|一回|一份)'
-_RAW = re.compile(r'(?:(?:正文|文件内容|内容|文件中|文件里|里面|其中|在其中|在文件中|在里面)(?:中|里|为|是|[：:])?)?'
+_RAW = re.compile(r'(?:(?:正文|文件内容|内容|(?:新文件|文件)(?:内容|中|里)|里面|其中|在其中|在文件中|在里面)(?:中|里|为|是|[：:])?)?'
                   r'(?:只|仅)(?:需|能|要)?(?:写入|写|抄录|抄|填|保留|留|输出|包含|放入|放|保存|含|是|为)'
                   r'\s*(?:'+_ONCE+r')?\s*(?P<value>.+?)\s*(?:'+_ONCE+r')?(?:即可|就好)?')
 _ONCE_ONLY = re.compile(r'(?:把|将)(.+?)(?:(?:照|按)?原样|原封不动地?)?(?:抄|写)(?:入)?'+_ONCE+r'(?:就好|就行|即可)')
@@ -94,7 +94,15 @@ _AMBIGUOUS = re.compile(
     r'和|与|及|或|还是|然后|按|并|去重|转换|只取|合计|不|未|无论|无关|即使|无需|不同|'
     r'多数|大部分|其中|任意|任一|至少|至多|任两|前[一二两三四五六\d]|部分|大致|近似|差不多|'
     r'是否|能否|几乎|基本|近乎|大体|非|格式|小写|大写|前导|去掉|去除|忽略|再|才|就|仅|只|存在|为准|满足|通过|除外|之一|相同|一致')
-_PREFIX = re.compile(r'^(?:例如|举例|假设|比如|示例|例子|请|以及|或者|只|仅|若|并|再|也|另外|读|写|使用|对照|根据|核验|核查|比对|检查|参考|不要)')
+_PREFIX = re.compile(r'^(?:例如|举例|假设|比如|示例|例子|请|以及|或者|只|仅|若|并|再|也|另外|另有|改用|还有|读|写|使用|对照|根据|核验|核查|比对|检查|参考|不要|'
+                     r'(?:这|前|任意|至少|至多|其中)?[一二两三四五六七八九十百零\d]+(?:份|个))')
+# Bare declarations must denote one field. Never let a condition or a
+# transformation become a lookup key, even if a document contains that key.
+_QUALIFIED_LABEL = re.compile(
+    r'且|并|须|需|批准|许可|获准|签字|签名后|盖章|同意|经.+后|之后|之前|'
+    r'开头|结尾|脱敏|外加|以外|额外|还要|应当|应为|允许|开具|只要|包含|限定|'
+    r'改成|改为|转为|改写|变成|抄送|联系|删掉|清空|除去|去除|去掉|略去|'
+    r'^(?:先|把|将|待|等我|取得|要等|需要|必须|只有|当且仅当)')
 _HINT = '条件不完整或有其他要求。请分开说明来源、核对字段、一致条件和新文件名。 / Review sources, field, condition and destination.'
 _SOURCES = '请明确列出 2 至 6 份不同的 TXT 或 Markdown 原件。 / Name two to six distinct TXT or Markdown sources.'
 _FIELD = '请明确指定要核对的一个字段。 / Specify one field to compare.'
@@ -243,10 +251,11 @@ def _components(part):
 
 
 def _clauses(goal):
+    from agreement_parts import caption,source_blocks
     # Adjacent names in a labelled list can be comma separated. Do not turn
     # an instruction that happens to end with a filename into a new input.
     parts=[]
-    for chunk in re.split(r'[。；;\r\n]+|(?<=吗？)|(?<=吗\?)',_list_commas(goal.strip())):
+    for chunk in re.split(r'[。；;\r\n]+|(?<=吗？)|(?<=吗\?)',_list_commas(source_blocks(goal.strip()))):
         chunk=chunk.rstrip().removesuffix('.')
         line=[]
         for raw in re.split('[，,]',chunk):
@@ -254,7 +263,8 @@ def _clauses(goal):
             if not part:
                 if chunk.strip():raise Unclear(_HINT)
                 continue
-            if (line and re.match(r'^(?:来源|输入文件|原件|材料|文件|(?:核对)?范围)(?:是|为|[：:])',line[-1])
+            if (line and (re.match(r'^(?:来源|输入文件|原件|材料|文件|(?:核对)?范围)(?:是|为|[：:])',line[-1])
+                    or caption(line[-1]))
                     and re.search(r'\.(?:txt|md)[」”"》\x60]?$',line[-1],re.I)
                     and _FILE.fullmatch(part) and not _BLOCK.search(part)):
                 line[-1]+='、'+part
@@ -306,12 +316,15 @@ class _Request:
         token=re.sub(r'^(?:字段名?|栏位|列名)\s*(?=[「“《"‘\x60])','',token)
         if token[:1] in _QUOTES:
             token=re.sub(r'\s*字段$','',token)
-        elif (_COLLECTIVE.search(token) or re.search(_COMPARE+r'吧?$',token)
+        elif (_COLLECTIVE.search(token) or _QUALIFIED_LABEL.search(token) or re.search(_COMPARE+r'吧?$',token)
               or re.search(r'(?:后|以后|之后|获准|大概|大约|完全|严格|逐字|疑似|可能|看起来)$',token)):
             raise Unclear(_FIELD)
         name=_literal(token)
+        # A final 别 in a field such as 级别 is a noun suffix. Preserve it
+        # in the actual lookup and still check the rest for restrictions.
+        checked=re.sub(r'(?<=[\u3400-\u9fff])别$', '',name)
         if (not re.fullmatch(r'[A-Za-z\u3400-\u9fff][\w -]{0,39}',name) or name!=name.strip()
-                or _BLOCK.search(name) or _AMBIGUOUS.search(name) or self.label and self.label!=name
+                or _BLOCK.search(checked) or _AMBIGUOUS.search(name) or self.label and self.label!=name
                 or name in ('字段','该字段','这个字段','此字段','原值','字段值')):
             raise Unclear(_FIELD)
         self.label=name
@@ -549,7 +562,7 @@ class _Request:
         self.subject(prefix,True,question=question)
 
     def consume(self,part):
-        from agreement_parts import detail,selection
+        from agreement_parts import detail,selection,declaration
         stripped=re.sub(r'^(?:请帮我|请|帮我|麻烦你|麻烦|我想|想要|想)\s*','',part)
         if stripped!=part and _LIST.fullmatch(stripped) and not _SOURCE.match(stripped):
             raise Unclear(_SOURCES)
@@ -575,7 +588,7 @@ class _Request:
                 if not (_NO_WRITE.fullmatch(conflict[1]) or _STOP.fullmatch(part)):raise Unclear(_HINT)
                 self.once('veto')
             return
-        if selection(self,part) or detail(self,part):
+        if declaration(self,part) or selection(self,part) or detail(self,part):
             return
         # In "把甲.txt …" the 把 may instead begin the first title.
         # Do not bind a shorter file or a spurious field ending in a verb.
@@ -662,6 +675,7 @@ class _Request:
         def prohibited(name):
             if name==self.target and 'delimited' in self.seen:
                 name=re.sub(r'(?<=\w)核对(?=\.(?:txt|md)$)','',name,flags=re.I)
+                name=re.sub(r'^核对(?=(?:单|表|结果)\.(?:txt|md)$)','',name,flags=re.I)
             return _BLOCK.search(name)
         if any(not _safe(n) or prohibited(n) for n in paths):
             raise Unclear(_HINT)

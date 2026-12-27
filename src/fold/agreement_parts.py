@@ -48,6 +48,86 @@ _VETO_FIELD = re.compile(r'(?:若|如果|只要)(?P<label>'+a._LABEL+r'|[A-Za-z\
                          r'有(?:出入|差别|差异|冲突|不同)')
 _QUANTITY = re.compile(r'^(?:这)?([一二两三四五六七八九十\d]+)(?:份|个|处|边|者)')
 
+# Parse complete declarations. A caption can bind a count, a literal field
+# and a list at once. The same bindings must agree with later clauses.
+_FILE_KIND = r'(?:来源文件|源文件|输入文件|原件|来源|文件|文档|材料)'
+_NUMBER = r'(?P<number>[二两三四五六2-6])(?:份|个)'
+_SET = r'(?:这?'+_NUMBER+_FILE_KIND+r'?|'+_FILE_KIND+r')'
+_CAPTION = re.compile(
+    r'(?:(?:先|请|帮我)?(?:核对|检查|看|查看|读取|比较|比对))?(?:以下|下列)?'+_SET+
+    r'\s*(?:(?:分别)?(?:是|为)|如下)?\s*[:：]?\s*')
+_EXPLICIT = re.compile(r'(?:我?(?:想|要|需要)?(?:核对|比较|比对|看|关心|关注)的是|'
+                       r'(?:核对|比较|比对)?字段(?:名)?(?:是|为|[:：]))\s*(?P<label>.+)')
+_WITH_FIELD = re.compile(a._INSPECT+r'\s*'+_SET+r'\s*'+_LOCATION+
+                         r'\s*(?P<label>[^：:]+?)\s*[:：]\s*')
+_EXAMINE = re.compile(r'(?:先)?(?:帮我|帮忙)?(?:看一下|看看|查阅|查看|读一下|读|读取)'
+                      r'(?=\s|[「《“"‘\x60])\s*')
+_POST = re.compile(r'(?:按照?|根据)(?:以下|下列|如下)?条件\s*'
+                   r'(?P<action>(?:新建|创建|生成)\s*(?:一个|一份)?(?:名为|叫做?|新文件)?\s*'
+                   +a._QUOTED_FILE+r')\s*[:：]\s*(?P<rule>.+)',re.I)
+
+
+def caption(text):
+    match=_WITH_FIELD.match(text)
+    if match:return match
+    match=_CAPTION.match(text)
+    if match and match[0].rstrip().endswith(('是','为','如下',':','：')):
+        return match
+
+
+def source_blocks(goal):
+    """Join a list only under a complete, explicit source heading."""
+    if '\n' not in goal and '\r' not in goal:return goal
+    lines=goal.splitlines()
+    result=[]
+    index=0
+    while index<len(lines):
+        line=lines[index]
+        index+=1
+        head=caption(line.strip())
+        if not (head and head.end()==len(line.strip()) and line.rstrip().endswith(('：',':'))):
+            result.append(line)
+            continue
+        items=[]
+        marker=None
+        while index<len(lines):
+            token=lines[index].strip()
+            bullet=re.match(r'([-*•])\s+',token)
+            item=token[bullet.end():] if bullet else token
+            if not a._FILE.fullmatch(item):break
+            current=bullet[1] if bullet else ''
+            if marker is not None and marker!=current:raise a.Unclear(a._SOURCES)
+            marker=current
+            items.append(item)
+            index+=1
+        if items and not 2<=len(items)<=6:raise a.Unclear(a._SOURCES)
+        result.append(line+'、'.join(items))
+    return '\n'.join(result)
+
+
+def declaration(request, text):
+    if post:=_POST.fullmatch(text):
+        condition=post['rule']
+        test=a._TEST.search(condition)
+        if (not test or request.destination(post['action']) or
+                re.search(r'是否|是不是',condition)):
+            raise a.Unclear(a._EQUAL)
+        request.compare(condition,test)
+        return True
+    # Labels have a separate declaration syntax. Never interpret the tail
+    # of a filename or a second action as an independent field.
+    if '.' not in text and (field:=_EXPLICIT.fullmatch(text)):
+        request.field_name(field['label'])
+        return True
+    header=caption(text) or _EXAMINE.match(text)
+    if not header:return False
+    files=a._LIST.fullmatch(text[header.end():])
+    if not files or files['tail']:return False
+    if number:=header.groupdict().get('number'):request.expect_count(number)
+    if label:=header.groupdict().get('label'):request.field_name(label)
+    request.sources(files['names'])
+    return True
+
 
 def selection(request, text):
     """Read both operands of a comparison at their original boundaries."""

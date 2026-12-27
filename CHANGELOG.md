@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.14 · Windows test candidate
+
+- 核对任务可以分开说明来源、数量、字段和新建条件。支持文件名逐行列出，审批前请核对每个文件的角色。
+- 本机整理未生成可用草稿时，界面会根据会话、服务或核验状态提示下一步。可以编辑原请求，已有输入受到保护。
+- Chinese comparisons can now bind source lists, counts, fields and creation conditions across separate clauses. Use one filename per line under a source heading.
+- Local review distinguishes expired requests, service failures, incomplete responses and mismatches in roles or evidence. Restore the original into an empty composer and review it before sending.
+
 ## v1.0.0-alpha.13 · Windows test candidate
 
 - 中文核对请求可以混用多种成对引号。文件列表中相邻且带引号的来源可以用逗号分隔。引号不匹配时请先校正。

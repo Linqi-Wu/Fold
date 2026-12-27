@@ -374,8 +374,8 @@ def main(test):
                             if cmd is None:break
                             try:
                                 if cmd['action']=='reviewAgreement':
-                                    draft=review.run(cmd,state['thread72'],review_enabled)
-                                    send('reviewAgreement',draft=draft,**assist.correlation(cmd))
+                                    result=review.result(cmd,state['thread72'],review_enabled)
+                                    send('reviewAgreement',**result,**assist.correlation(cmd))
                                     continue
                                 if permissions.halted.is_set():raise ValueError('已紧急停止。')
                                 if cmd['action']=='probe32':
@@ -664,7 +664,7 @@ def main(test):
                         submit(m,'正在用本机模型整理原请求 / Reviewing your request locally')
                     except ValueError:
                         review.clear()
-                        send('reviewAgreement',draft='',**ref)
+                        send('reviewAgreement',draft='',reason='unavailable',**ref)
                         if not busy.is_set():send('busy',value=False,phase='')
                     continue
                 if action in ('project96','nativePick96','nativePick98','nativeFolder99'):

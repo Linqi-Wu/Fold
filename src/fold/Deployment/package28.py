@@ -158,7 +158,7 @@ def application(app):
     for f in ('LICENSE','THIRD_PARTY_NOTICES.md','docs/USER_GUIDE.md','docs/AGENTS90.md','docs/AGENTS91.md','docs/PERMISSIONS92.md','docs/LAYERS93.md','docs/SHARING94.md','docs/COLLAB95.md','docs/PROJECT96.md','docs/REASONING41.md','docs/RELIABILITY42.md','docs/SEMANTICS43.md','docs/CONSTRAINTS44.md','docs/WATCH45.md','docs/SCENE46.md','docs/PANELS47.md','docs/HISTORY47.md','docs/MEMORY48.md','docs/GENERAL49.md','docs/DELIVERY50.md','docs/TRANSFER51.md','docs/ROUTING52.md','docs/WORKBOOK53.md','docs/GRID54.md','docs/EXECUTION55.md','docs/PROJECT56.md','docs/ATTACHMENTS57.md','docs/LOOKUP58.md','docs/FOLLOWUP59.md','docs/RECORD60.md','docs/ROUTING61.md','docs/FIELDS62.md','docs/NAMED63.md','docs/COMPARE64.md','docs/MULTI65.md','docs/REPORT66.md','docs/SAVE67.md','docs/TEXT68.md','docs/SUPPLY69.md','docs/LOCAL70.md','docs/FILENAME71.md','docs/RECHECK72.md','docs/REPORTCHECK73.md','docs/RECORD74.md','docs/RENAME75.md','docs/REUSE76.md','docs/TABLE77.md','docs/NAMING78.md','docs/COMPARE79.md','docs/DIFF80.md','docs/COMPARE81.md','docs/MISSING82.md','docs/PICKER83.md','docs/FILES84.md','docs/HARDWARE.md','docs/CONFORMANCE.md','docs/DEPENDENCIES.json'):
         install_guide(src.parents[1]/f,app/Path(f).name)
     install_guide(src.parents[1]/'docs/PROJECT99.md',app/'PROJECT99.md')
-    save(app/'fold.install','Fold Standalone v1.0.0-alpha.13\n')
+    save(app/'fold.install','Fold Standalone v1.0.0-alpha.14\n')
     refs=['System.Drawing.dll','System.Windows.Forms.dll','System.Web.Extensions.dll']+[app/'WebView2'/('Microsoft.Web.WebView2.'+n+'.dll') for n in ('Core','WinForms')]
     compile_exe(app/'Fold.exe',refs,src/'CenterHost.cs',['/define:FOLD_STANDALONE'])
     print('Built Fold.exe')
@@ -298,7 +298,7 @@ def setup(build,arch=''):
                     raise ValueError('Setup and engine architectures differ')
     save(stub,'internal static class Payload { internal const string Sha="'+sha+'"; internal const long Size='+str(size)+'L; internal const bool CpuOnly='+str(cpu).lower()+'; internal const string Arch="'+arch+'"; }')
     suffix='-'+arch if arch else ('-CPU' if cpu else '')
-    out=build/('Fold-Setup-v1.0.0-alpha.13'+suffix+'.exe')
+    out=build/('Fold-Setup-v1.0.0-alpha.14'+suffix+'.exe')
     refs=['System.Drawing.dll','System.Windows.Forms.dll','System.IO.Compression.dll','System.IO.Compression.FileSystem.dll','Microsoft.CSharp.dll']
     compile_exe(out,refs,here/'FoldSetup.cs',['/win32manifest:'+str(here/'setup.manifest'),'/resource:'+str(payload)+',Fold.zip',str(stub)])
     save(out.with_suffix('.sha256'),digest(out)+'  '+out.name+'\n')

@@ -1180,6 +1180,24 @@ function agreementSummary({sources,field,target,draft}){
     'Check these details against your request. Fill the empty draft, then send it yourself and approve the new plan. Filling the draft creates no file.')+
   '</small></div>'
 }
+// Keep only local copy for the first correlated empty reply. Never render
+// host error details, or infer why a draft failed the UI's own checks.
+const agreementReasons=new Map([
+ ['unavailable',['整理会话已变更或已过期。','The review session changed or expired.']],
+ ['service',['本机模型请求失败。','The request to the local model failed.']],
+ ['declined',['本机模型未给出完整建议。','The local model did not provide a complete suggestion.']],
+ ['roles',['建议中的文件或字段与原请求不符。','The suggested files or field do not match your original request.']],
+ ['evidence',['建议的依据与原请求不符。','The evidence for the suggestion does not match your original request.']]
+]);
+function agreementFailure(reason){
+ const t=ui31;
+ const message=reason?'<b id="agreementReason">'+t(...reason)+'</b><small>'+
+  t('点击“编辑原请求”可将原文填回空白草稿。检查后需手动发送。',
+    'Choose “Edit original request” to restore the text to an empty draft. Review it and send it yourself.')+'</small>':
+  t('未获得可核对的建议。请编辑原请求，给每个来源文件名、字段名和新文件名分别加上成对的引号，并说明仅当所有原值完全相同时才新建，只写一次原值。',
+    'No suggestion available. Edit your original request. Quote each source filename, the field and the new filename separately. Specify that all values must match exactly before creating the file and writing only the original value once.');
+ return '<div class="note agreementReview" role="status">'+message+'</div>'
+}
 function clearAgreement(){
  clearTimeout(agreementEdit?.timer);
  agreementEdit=null;
@@ -1194,7 +1212,7 @@ function finishAgreement(r){
 function expireAgreement(request){
  const r=agreementEdit;
  if(!r?.reviewing||r.request!==request)return;
- r.received='';finishAgreement(r);
+ r.received='';r.reason=null;finishAgreement(r);
  // A missing host completion must not unlock sending or a different task.
  r.expired=busy;
  draw()
@@ -1204,16 +1222,15 @@ function receiveAgreement(m){
  const r=agreementEdit;
  if(!busy||!r?.reviewing||r.received!==undefined||m.request61!==r.request||
     m.thread47!==r.id||m.reviewToken!==r.token)return;
- r.received=checkedAgreement(r,m.draft)
+ r.received=checkedAgreement(r,m.draft);
+ if(m.draft==='')r.reason=agreementReasons.get(m.reason)
 }
 function agreementActions(message){
  const r=agreementEdit,t=ui31;
  if(!r?.error||r.bubble!==message||busy&&!r.expired)return '';
  if(r.reviewing)return '<small id="agreementActions" role="status">'+t('正在本机整理请求…','Preparing a suggestion locally…')+'</small>';
  const action=(id,text)=>btn('editAgreement',text,'','','type="button" data-id="'+r.request+'" id="'+id+'"');
- const review=r.suggestion?agreementSummary(r.suggestion):r.failed?'<div class="note agreementReview" role="status">'+
-  t('未获得可核对的建议。请编辑原请求，给每个来源文件名、字段名和新文件名分别加上成对的引号，并说明仅当所有原值完全相同时才新建，只写一次原值。',
-    'No suggestion available. Edit your original request. Quote each source filename, the field and the new filename separately. Specify that all values must match exactly before creating the file and writing only the original value once.')+'</div>':'';
+ const review=r.suggestion?agreementSummary(r.suggestion):r.failed?agreementFailure(r.reason):'';
  return '<div id="agreementActions">'+review+'<div class="actionline">'+
   action('editAgreement',t('编辑原请求','Edit original request'))+
   (r.gap?action('fillAgreement',t(...r.gap.label)):r.token?action('reviewAgreement',t('本机模型整理','Suggest with local model')):

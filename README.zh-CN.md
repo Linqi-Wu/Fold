@@ -1,8 +1,10 @@
 # 折页 / Fold
 
-**v1.0.0-alpha.13** · Windows 本地测试候选版 · [English](README.md)
+**v1.0.0-alpha.14** · Windows 本地测试候选版 · [English](README.md)
 
 折页用本地规划模型与视觉模型协作处理桌面任务。请在独立工作区使用虚构文件，逐次核对授权范围和输出。
+
+核对文件时可以在来源标题下逐行列出文件名，另写字段、条件和新文件名。如果本机整理没有生成草稿，可查看原因，在输入框为空时点击「编辑原请求」继续修改。
 
 折页就绪后，问一句「你能做什么？」就能看到当前模式的用法。核对多份文件时，用成对的引号标明文件名和字段，写明何时可以新建文件、正文应包含什么。可参考[核对示例](docs/PROJECT56.md)。如果出现「本机模型整理」，请对照原话检查来源、字段、条件、新文件和正文，按需改写后自行发送，再单独审批计划。
 
@@ -12,7 +14,7 @@
 
 ## 本版内容
 
-Windows v1.0.0-alpha.13 预览版支持[项目协作](docs/PROJECT99.md)，可分析 Python 模块依赖、测试跨文件调用并导出 Git 补丁。
+Windows v1.0.0-alpha.14 预览版支持[项目协作](docs/PROJECT99.md)，可分析 Python 模块依赖、测试跨文件调用并导出 Git 补丁。
 
 - **原件与证据**  [在选择文件时刷新列表](docs/PICKER83.md) · [在同一对话补文件名](docs/MISSING82.md) · [核对两条记录](docs/COMPARE81.md) · [找出两段原文的差异](docs/DIFF80.md) · [核对两段原文](docs/COMPARE79.md) · [核对报告缺少文件名时追问](docs/NAMING78.md) · [多文件核对结果保存为 Markdown 表格](docs/TABLE77.md) · [沿用来源后另存最新核对](docs/REUSE76.md) · [只补充新文件名](docs/RENAME75.md) · [确认单条记录](docs/RECORD74.md) · [重新核验核对报告](docs/REPORTCHECK73.md) · [重新核验已交付的原文](docs/RECHECK72.md) · [补充新文件名](docs/FILENAME71.md) · [配置模型前新建文本文件](docs/LOCAL70.md) · [追问要保存的正文](docs/SUPPLY69.md) · [按给定文字新建文件](docs/TEXT68.md) · [追问保存上轮核对结果](docs/SAVE67.md) · [把核对结果保存为新文件](docs/REPORT66.md) · [逐项核对多份原件](docs/MULTI65.md) · [跨文件原值比较](docs/COMPARE64.md) · [直接点名原件查证](docs/NAMED63.md) · [选定原件后逐项查证](docs/FIELDS62.md) · [单条记录确认与续跑](docs/RECORD60.md) · [多份原件的自然语言查证](docs/LOOKUP58.md) · [多文件提取与逐列溯源](docs/PROJECT56.md)
 - **选取文件与追问**  [智能分流与来源确认](docs/ROUTING61.md) · [沿用来源追问](docs/FOLLOWUP59.md) · [工作区附件选择](docs/ATTACHMENTS57.md)
@@ -23,7 +25,7 @@ Windows v1.0.0-alpha.13 预览版支持[项目协作](docs/PROJECT99.md)，可�
 
 [Mac 兼容性预览](docs/MACOS.md) · [Mac 构建说明](docs/MAC_BUILD.md)
 
-v0.37 为 Mac 增加双模型轮换加载、可选的本机接口与兼容性报告。Windows 与 macOS 共用推荐、下载校验、推理参数和接口验证。第 36 版已在 Intel Catalina 上进入主界面。第 37 版仍待 Apple 正式签名、公证与真机复测，任务范围为便笺、访达和文本编辑。本源码的 Windows 构建目标为 v1.0.0-alpha.13。
+v0.37 为 Mac 增加双模型轮换加载、可选的本机接口与兼容性报告。Windows 与 macOS 共用推荐、下载校验、推理参数和接口验证。第 36 版已在 Intel Catalina 上进入主界面。第 37 版仍待 Apple 正式签名、公证与真机复测，任务范围为便笺、访达和文本编辑。本源码的 Windows 构建目标为 v1.0.0-alpha.14。
 
 [运行 22 项本机公测验收](docs/CONFORMANCE.md)
 
@@ -31,11 +33,11 @@ v0.37 为 Mac 增加双模型轮换加载、可选的本机接口与兼容性报
 
 折页是面向 Windows 的本地桌面助手。规划模型理解需求、选择工具和生成步骤，视觉模型根据画面定位控件。折页优先使用软件接口和 Windows 控件，在关键步骤请求授权，并读取结果进行核验。
 
-**v1.0.0-alpha.13 为本地公测候选。** 源码包不含权重、安装包、个人文件和 Python 运行时。请先使用模拟材料验证实际效果。
+**v1.0.0-alpha.14 为本地公测候选。** 源码包不含权重、安装包、个人文件和 Python 运行时。请先使用模拟材料验证实际效果。
 
 ## 开始使用
 
-**[分架构安装与硬件检测](docs/HARDWARE.md)** · 构建安装包时，按系统类型选择 Fold-Setup-v1.0.0-alpha.13-x64.exe 或 Fold-Setup-v1.0.0-alpha.13-ARM64.exe。Windows 11 ARM64 需支持运行 x64 应用。首次打开后选择「一键下载并启用」，两个模型都通过校验后才保存设置。仍可免模型试用或手动配置。
+**[分架构安装与硬件检测](docs/HARDWARE.md)** · 构建安装包时，按系统类型选择 Fold-Setup-v1.0.0-alpha.14-x64.exe 或 Fold-Setup-v1.0.0-alpha.14-ARM64.exe。Windows 11 ARM64 需支持运行 x64 应用。首次打开后选择「一键下载并启用」，两个模型都通过校验后才保存设置。仍可免模型试用或手动配置。
 
 **[首次试用与问题反馈](docs/ALPHA.md)** · 暂时没有模型也可选「免模型试用」，先离线生成并核验一份示例表格。
 

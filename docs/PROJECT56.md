@@ -22,6 +22,17 @@ For Chinese comparisons, quote each filename and the field. A reference such as 
 >
 > 处理：两份原值完全相同才新建「复核结果.txt」并只写原值。
 
+来源较多时，可以用单独一行写明文件数量，随后每行填写一个完整文件名。请使用相同的列表符号，避免把条件或操作混在文件名中。
+
+```text
+请核对以下两份文件：
+- 「东库.txt」
+- 「西库.md」
+字段：箱号。只有两份原值完全一致才新建「复核结果.txt」，正文只写原值。
+```
+
+For longer lists, introduce the files on a separate line and use one complete name per line. Use a consistent bullet style. Fold checks the stated count against the names and checks the field, creation condition and output separately.
+
 仅问「是否相同」或说「不同就别写」还缺少允许新建的条件。即使条件完整，也要先核对计划并审批。个别含动作词的名称仍会触发澄清。
 
 In Chinese you can put each requirement on its own line. Quote ambiguous names and state when creation is permitted. Fold still needs approval, and may ask about names that contain action words.
@@ -51,6 +62,10 @@ For Chinese requests with quoted names, you can put the field before the files o
 In an ordinary Smart chat, **Edit original request** can restore an incomplete conditional request to an empty composer. Review and send it yourself. A new plan still requires approval. This action is local to the current chat and workspace and excludes attached, queued and temporary requests.
 
 ### 本机模型整理
+
+如果没有生成草稿，先查看消息下方的原因。模型不可用时先检查连接，文件角色或原文依据不符时请把来源、核对字段和目标分开写。点击「编辑原请求」可将原话填入空白输入框。已有草稿时先保留自己的修改。折页不会代你重试、发送或审批。
+
+If the suggestion is empty, check the message below your request. Check the local connection after a service failure. For mismatched names or evidence, separate the sources, field and destination. **Edit original request** restores the original text into an empty composer. Keep any existing draft before doing so. You decide when to resend and approve.
 
 例如，输入“帮我对一下「东库.txt」和「西库.md」，关键是「箱号」这一栏。两边原值完全一致才新建「复核结果.txt」，正文只写一次原值。”若折页未能直接识别，原消息下可能出现「本机模型整理」。
 

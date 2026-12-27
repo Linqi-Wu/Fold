@@ -223,6 +223,82 @@ def check_agreement(page,lang):
             assert not use.count() and not roles.count()
         page.evaluate("receive({type:'busy',value:false,phase:''})")
 
+    # Isolate this regression from prior tests of generic error notifications.
+    page.evaluate("clearTimeout(toastTimer);$('#toast').className=''")
+    reason=note.locator('#agreementReason')
+    reasons={
+        'unavailable':('整理会话已变更或已过期。','The review session changed or expired.'),
+        'service':('本机模型请求失败。','The request to the local model failed.'),
+        'declined':('本机模型未给出完整建议。','The local model did not provide a complete suggestion.'),
+        'roles':('建议中的文件或字段与原请求不符。','The suggested files or field do not match your original request.'),
+        'evidence':('建议的依据与原请求不符。','The evidence for the suggestion does not match your original request.'),
+    }
+    guidance=('点击“编辑原请求”可将原文填回空白草稿。检查后需手动发送。',
+              'Choose “Edit original request” to restore the text to an empty draft. Review it and send it yourself.')
+
+    # A recognized reason belongs only to the first matching empty reply.
+    # Simulate an unrelated error detail that must never enter the UI.
+    raw='RAW_HOST_ERROR<button id="forged">X</button>'
+    original_review='  '+request_text.replace('。帮忙','。\n帮忙')+'  '
+    for code,labels in reasons.items():
+        reply=start_review(original_review)
+        empty=dict(reply,draft='',reason=code,text=raw,error=raw)
+        page.evaluate('m=>receive(m)',empty)
+        assert not note.count() and not edit.count()
+        finish_review(reply)  # A later valid draft cannot replace a refusal.
+        assert reason.is_visible() and reason.inner_text()==labels[lang=='en'],note.text_content()
+        assert note.locator('small').inner_text()==guidance[lang=='en']
+        assert not toast.count() and 'RAW_HOST_ERROR' not in page.content() and not page.locator('#forged').count()
+        assert not use.count() and not review.count() and not fill.count() and not roles.count() and not suggestion.count()
+        assert edit.is_enabled() and not prompt.input_value()
+        page.evaluate("$('#editAgreement').click()")
+        assert not prompt.input_value() and edit.is_enabled()
+        edit.click(timeout=4000)
+        assert prompt.input_value()==original_review and not note.count() and not edit.count()
+        prompt.press('Control+End')
+        page.keyboard.insert_text('再核对一次。')
+        page.evaluate('m=>{receive(m);draw()}',empty)
+        assert prompt.input_value()==original_review+'再核对一次。' and not note.count()
+        assert page.evaluate("sent.map(m=>m.action).join(',')==='ask,reviewAgreement'&&!busy")
+    print('Local agreement failure reasons and manual recovery OK (simulated host)',lang)
+
+    # Language changes redraw only the message. Neither a late reply nor a
+    # stale enabled button may replace text entered while waiting.
+    normal_size=page.viewport_size
+    page.set_viewport_size(dict(width=560,height=720))
+    reply=start_review()
+    prompt.fill('  保留我的下一条草稿\n')
+    finish_review(dict(reply,draft='',reason='evidence'))
+    for choice in ('en' if lang=='zh' else 'zh',lang):
+        page.evaluate("choice=>receive({type:'language31',choice,system:'zh'})",choice)
+        page.evaluate('m=>receive(m)',dict(reply,draft='',reason='service'))
+        assert reason.inner_text()==reasons['evidence'][choice=='en']
+        assert note.locator('small').inner_text()==guidance[choice=='en']
+        assert edit.is_disabled() and prompt.input_value()=='  保留我的下一条草稿\n'
+        assert note.evaluate("el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1")
+    prompt.fill('')
+    assert edit.is_enabled()
+    prompt.evaluate("p=>p.value='unannounced change'")
+    edit.click(timeout=4000)
+    assert edit.is_disabled() and prompt.input_value()=='unannounced change'
+    prompt.fill('')
+    edit.click(timeout=4000)
+    assert prompt.input_value()==request_text and not note.count()
+    assert page.evaluate("sent.map(m=>m.action).join(',')==='ask,reviewAgreement,localeChanged31,localeChanged31'")
+    page.set_viewport_size(normal_size)
+
+    # Absence, malformed codes and invalid drafts use the existing generic
+    # failure text. Do not coerce a code or display extra host fields.
+    invalid=[dict(reason=x,draft='') for x in ('__proto__','SERVICE',raw,['service'],{'code':'roles'},1,None)]
+    invalid.extend(dict(reason='service',draft=x) for x in (None,False,0,[],[draft],' ',raw))
+    for patch in [dict(reason='service'),dict(draft=''),*invalid]:
+        reply=start_review()
+        del reply['draft']
+        finish_review(dict(reply,**patch))
+        assert not reason.count() and ('成对的引号' if lang=='zh' else 'Quote each source filename') in note.text_content(),patch
+        assert not toast.count() and 'RAW_HOST_ERROR' not in page.content() and edit.is_enabled() and not prompt.input_value()
+    print('Local agreement invalid replies, draft protection and locale changes OK (simulated host)',lang)
+
     for value in ('a'*31,'a'*33,'A'*32,'q'*32,[token],None):
         offer(reviewToken=value)
         assert edit.count() and not review.count()
@@ -234,15 +310,14 @@ def check_agreement(page,lang):
     prompt.fill('')
     assert review.is_enabled()
 
-    # Isolate this regression from prior tests of generic error notifications.
-    page.evaluate("clearTimeout(toastTimer);$('#toast').className=''")
     reply=start_review()
     assert not toast.count() and bubble.text_content()==notices['_HINT'].split(' / ')[lang=='en']
     for patch in (dict(request61=0),dict(thread47='d'*32),dict(reviewToken='b'*32)):
-        page.evaluate('m=>receive(m)',{**reply,**patch,'draft':''})
+        page.evaluate('m=>receive(m)',{**reply,**patch,'draft':'','reason':'service'})
     prompt.fill('手头的草稿')
     page.locator('#mode').focus()
-    finish_review(reply)
+    finish_review(dict(reply,reason='roles'))
+    assert not reason.count()
     assert suggestion.text_content()==draft and request_text in page.locator('.bubble.mine').inner_text()
     check_summary(['北仓.txt','南仓.md'])
     assert use.is_disabled() and edit.is_disabled() and prompt.input_value()=='手头的草稿'
@@ -359,12 +434,15 @@ def check_agreement(page,lang):
     print('Local agreement role checks OK (simulated host)',lang)
 
     # A hung response may expire locally. It cannot clear global host busy.
-    late=start_review()
-    page.evaluate('id=>expireAgreement(id)',late['request61'])
-    assert edit.is_enabled() and page.evaluate("busy&&$('#send').disabled")
-    edit.click(timeout=4000)
-    finish_review(late)
-    assert prompt.input_value()==request_text and not use.count() and page.evaluate('sent.length===2')
+    for interrupted in (False,True):
+        late=start_review()
+        if interrupted:page.evaluate('m=>receive(m)',dict(late,draft='',reason='service'))
+        page.evaluate('id=>expireAgreement(id)',late['request61'])
+        page.evaluate('m=>receive(m)',dict(late,draft='',reason='roles'))
+        assert edit.is_enabled() and not reason.count() and page.evaluate("busy&&$('#send').disabled")
+        edit.click(timeout=4000)
+        finish_review(late)
+        assert prompt.input_value()==request_text and not use.count() and page.evaluate('sent.length===2')
 
     # Display the original as plain text. Never accept nested quotes or
     # markup as a field, even when the reply copies the malicious literal.
@@ -383,8 +461,9 @@ def check_agreement(page,lang):
 
     current=start_review()
     page.evaluate('m=>receive(m)',stale)
+    page.evaluate('m=>receive(m)',dict(stale,draft='',reason='unavailable'))
     finish_review()
-    assert edit.count() and not use.count() and current['request61']!=stale['request61']
+    assert edit.count() and not use.count() and not reason.count() and current['request61']!=stale['request61']
 
     # An intervening request revokes even a suggestion that was already visible.
     previous=start_review()

@@ -67,6 +67,16 @@ In an ordinary Smart chat, **Edit original request** can restore an incomplete c
 
 In a Chinese comparison you can give the conflict rule in its own sentence. Include the positive condition and the exact output requirement as well. Name every input, keep the stated count consistent and choose a destination that does not exist.
 
+### 定位未理解的原句 / Find an unclear passage
+
+当请求里有无法完整解析的子句时，折页会尝试标出第一处能准确定位的原文。例如，在核对要求中另写一句用途说明，可能会触发提示。输入框为空时，选择「编辑原请求」会恢复整条原话并选中该句。请同时检查其他限制。重复片段、无法定位的片段、需要先选原件的情况可能没有标记。
+
+若出现「本机核对理解」，可以手动请本机模型核对当前这条请求。结果只展示来源、字段、目标文件及原文中关于相等条件和写入动作的依据。这个操作不读取原件、不生成替换草稿，不会重新发送或批准任务。模型可放弃回答。即使核对成功，仍需你保留所有限制、修改原话并重新发送。折页会重新检查完整请求。
+
+When Fold can locate an unparsed clause unambiguously, it highlights the first such passage. **Edit original request** restores the entire message into an empty composer and selects that passage. Review other constraints too. A repeated phrase or a request requiring source selection may have no highlight.
+
+**Check interpretation locally** is optional. It verifies the file roles and two exact passages about equality and writing, using only the current request. The planner may decline. This read-only check does not open files, suggest a replacement, send or approve a task. Edit the original text, preserving every constraint, and submit it for a fresh check.
+
 ### 本机模型整理
 
 本机模型可明确放弃整理。若给出建议，折页会独立核对文件名、顺序、字段，以及原话中分别说明相等条件和写入动作的两段文字。任何一项不符都不会填入草稿。

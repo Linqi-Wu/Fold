@@ -16,9 +16,10 @@ class NeedSources(ValueError):
 
 class EditAgreement(ValueError):
     """A fixable conditional-copy request. No files or permissions are retained."""
-    def __init__(self,message,gap=None,*,review_text=None):
+    def __init__(self,message,gap=None,*,review_text=None,clarify_span=None):
         self.gap=gap
         self.review_text=review_text
+        self.clarify_span=clarify_span
         super().__init__(message)
 
 
@@ -38,6 +39,9 @@ def picker_event(exc, request):
         event=dict(editAgreement=True,request61=serial,thread47=thread)
         if exc.gap in ('target','field','body','equality'):
             event['agreementGap']=exc.gap
+        elif (exc.clarify_span and type(request.get('text')) is str
+              and request['text'].strip()==getattr(exc,'original_text',None)):
+            event['clarifySpan']=exc.clarify_span
         return event
     return dict(pick61=True,request61=serial,thread47=thread)
 
@@ -96,7 +100,37 @@ def check_quoted(text):
                 raise EditAgreement(hint,gap,review_text=text) from None
 
 
-def initial(text, *, dispatch=False):
+def _locate_unclear(text):
+    """Highlight only a uniquely located, unconsumed clause. Never omit it."""
+    if (len(text)>600 or restricted(text) or
+            text.lower().count('.txt')+text.lower().count('.md')<3):return
+    import agreement
+    from journal import SECRET
+    from planning import FORBIDDEN
+    text=text.strip()
+    if SECRET.search(text) or FORBIDDEN.search(text) or not agreement.possible(text):return
+    try:
+        request=agreement._Request()
+        for part in agreement._clauses(text):
+            try:request.consume(part)
+            except agreement.Unclear as exc:
+                # The parser normalizes some lists and headings. If there
+                # is no exact original span, keep the existing clarification.
+                found=[m for m in re.finditer(r'[^，。！？,；;?!\r\n]+',text) if m[0].strip()==part]
+                if len(found)!=1 or not 1<=len(part)<=200:return
+                start=found[0].start()+found[0][0].index(part)
+                units=lambda s:len(s.encode('utf-16-le','surrogatepass'))//2
+                a=units(text[:start])
+                from assist import inspection
+                error=EditAgreement(str(exc),review_text=text if inspection(text) else None,
+                                    clarify_span=[a,a+units(part)])
+                error.original_text=text
+                raise error from None
+    except agreement.Unclear:
+        return
+
+
+def initial(text, *, dispatch=False, clarify=False):
     """Return the route and any original picker payload, before device dispatch."""
     if isinstance(text,str) and re.search(r'〔填写(?:字段名|新文件名)〕',text):
         raise EditAgreement('请先替换草稿里的占位文字。 / Replace the draft placeholders first.')
@@ -106,6 +140,10 @@ def initial(text, *, dispatch=False):
         return route,None
     if route=='pick':
         raise NeedSources()
+    # The interactive controller opts into the local privacy checks and
+    # model review. Text-only routing has no desktop dependencies.
+    if clarify and route=='auto' and isinstance(text,str):
+        _locate_unclear(text)
     if route=='auto' and len(re.findall(attachments57._EXT,text,re.I))==1:
         from report66 import requested
         if requested(text):

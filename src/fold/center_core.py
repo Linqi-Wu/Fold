@@ -225,9 +225,10 @@ class Controller:
                 return ''
             if mode!='chat':
                 import save67
-                require(not save67.parse(goal),'请在原对话中保存核对结果。 / Save from the original comparison chat.')
+                require(not save67.parse(goal,clarify=mode=='smart' and 'attachments' not in m),
+                        '请在原对话中保存核对结果。 / Save from the original comparison chat.')
             import attachments57,binding61
-            route61,recovered=(binding61.initial(goal)
+            route61,recovered=(binding61.initial(goal,clarify=True)
                                if mode=='smart' and 'attachments' not in m else ('auto',None))
             if mode=='smart' and 'attachments' not in m and route61=='auto':
                 import output68

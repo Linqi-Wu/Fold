@@ -94,7 +94,7 @@ _QUOTED_FILE = re.compile('|'.join(re.escape(left) + r'[\w() -]{1,64}\.\w{1,8}' 
                                    for left, right in _QUOTES.items()))
 
 
-def parse(body: str) -> str | None:
+def parse(body: str, *, clarify=False) -> str | None:
     """Return a literal target, None for unrelated text, or raise on an unsafe follow-up."""
     if type(body) is not str or not body.strip():
         return None
@@ -127,6 +127,9 @@ def parse(body: str) -> str | None:
         # File mentions only select a diagnostic. They never bind a source.
         if len(re.findall(_EXT, text, re.I)) >= 2:
             from agreement import correction
+            if clarify:
+                from binding61 import _locate_unclear
+                _locate_unclear(text)
             raise EditAgreement(*correction(text))
         raise ValueError(_AMBIGUOUS)
     if write and not _CURRENT.search(view) and _WEAK.search(view):

@@ -1,7 +1,7 @@
 """One-shot local review of a quoted, incomplete Smart request.
 
 No archive, filesystem, tool or workflow handles. The model can recognize or
-decline a role assignment. Only a locally constructed draft can leave here.
+decline a role assignment. A partial reading can never produce a draft.
 """
 import json
 from hashlib import sha256
@@ -86,6 +86,43 @@ def _evidence(text, outside, phrase, pattern):
 
 def candidate(text):
     """Bind whole literal roles locally, without guessing a name or reading a file."""
+    return _recognize(text,partial=False)
+
+
+def inspection(text):
+    """Recognize operands for explanation only. Never construct a revised goal."""
+    from journal import SECRET
+    if type(text) is not str or not 1<=len(text)<=600 or SECRET.search(text):return
+    return _recognize(text,partial=True)
+
+
+_STOP_REVIEW=re.compile(
+    r'拒绝|限制|禁|不要|不许|不得|先问|确认|审批|许可|授权|同意|征得|等我|通知|勿|忽略|只读|不要读|'
+    r'只要|大致|近似|误差|允许|前几|后几|[前后末][一二两三四五六\d]|多数|任意|任选|部分|取整|'
+    r'翻译|举例|例子|示例|假设|聊天|历史|上次|附件|链接|密码|口令|令牌|私钥|密钥|'
+    r'覆盖|移动|修改|删除|替换|追加|加上|另加|再加|上传|下载|发给|发送|发到|转发|提交|执行|运行|'
+    r'同时|顺便|副本|[二两三四五六2-6]次|[二两三四五六2-6]遍|第[一二两三四五六\d]|'
+    r'标题|日期|名字|一起|加在|也放|先别|之前|授权|参考|另存|再写|改成|间隔|换算|解释|润色|'
+    r'对不上|否则|分歧|冲突|差别|不同|差异|出入|照做|即使|即便|废弃|审核|批准|签字|征求|'
+    r'沿用|上轮|上回|刚才|上次|等到|待我|[前后末][一二两三四五六七八九十\d]')
+_DEPENDENCY=re.compile(r'我(?:先|再|要先)(?:核|看|查|读|确)|由我|经我|等我|先由|才问|[吗么][？?]|[?？]')
+
+
+def _mask_stop(text):
+    """Ignore at most one standalone veto when counting positive evidence.
+
+    Preserve every offset. The original text including the veto is shown,
+    never rewritten, and must still pass validation if submitted.
+    """
+    from agreement_parts import _VETO
+    for m in re.finditer(r'[^，。！？,；;?!\r\n]+',text):
+        veto=_VETO.fullmatch(m[0].strip())
+        if veto and not veto['subject']:
+            return text[:m.start()]+' '*len(m[0])+text[m.end():]
+    return text
+
+
+def _recognize(text,*,partial):
     if type(text) is not str or not 1<=len(text)<=600:return
     from request61 import restricted
     if restricted(text):return
@@ -93,7 +130,20 @@ def candidate(text):
     except agreement.Unclear:return
     if not 4<=len(quoted)<=8:return
     surrounding=_outside(text,quoted)
-    if (not _instruction(surrounding) or _MODIFIER.search(re.sub(r'\s+','',surrounding))
+    if _DEPENDENCY.search(re.sub(r'\s+','',surrounding)):return
+    if partial:
+        # Unfamiliar context may be displayed for correction, never elided
+        # to synthesize a command. Keep the exact input for the single click.
+        from save67 import _HISTORY
+        if _HISTORY.search(surrounding):return
+        surrounding=_mask_stop(surrounding)
+        if (_STOP_REVIEW.search(re.sub(r'\s+','',surrounding))
+                or any(_STOP_REVIEW.search(q.value) for q in quoted)
+                or re.search(r'[^\u3400-\u9fff0-9\s，。、！？,；：:;?!]',surrounding)
+                or re.search(r'不(?!加换行|换行)|别|无须|无需|跳过|排除',surrounding)
+                or len(_BODY.findall(surrounding))!=1):return
+    elif not _instruction(surrounding):return
+    if (_MODIFIER.search(re.sub(r'\s+','',surrounding))
             or re.search(r'只要|只读|只看|先问|是否|还要|另加|再写|也写',re.sub(r'\s+','',surrounding))
             or len(_MATCH.findall(surrounding))!=1
             or not _VALUE.search(surrounding)
@@ -139,6 +189,7 @@ def candidate(text):
         return
     for n in _COUNT.findall(count_mask):
         if agreement._NUM.get(n,n)!=len(names) and n!=str(len(names)):return
+    if partial:return dict(sources=names,field=field,target=target)
     draft=('读取'+'、'.join('「'+n+'」' for n in names)+'，核对「'+field+
            '」，仅当原值完全相同时，写入新文件「'+target+'」，只写原值。')
     try:
@@ -190,12 +241,14 @@ def _review_format(fragments):
     return dict(type='json_object',schema=dict(anyOf=[extraction,abstention]))
 
 
-def _suggest(text, session):
+def _suggest(text, session, *, partial=False):
     import qwen
-    known=candidate(text)
+    known=inspection(text) if partial else candidate(text)
     if not session or session!=_session() or not known:return dict(draft='',reason='unavailable')
-    expected,draft=known
+    if partial:expected=known
+    else:expected,draft=known
     outside=_outside(text,agreement.literals(text))
+    if partial:outside=_mask_stop(outside)
     fragments=_fragments(text)
     if len(fragments)<2 or len(fragments)>40:return dict(draft='',reason='evidence')
     system=('你只负责从一句中文请求中摘录信息，供用户复核。不执行，不解释。\n'
@@ -207,6 +260,8 @@ def _suggest(text, session):
             '从以下片段原样选择两段不同的证据。match 是相等条件，value 是正文写法，须包含写入动作。\n'
             +json.dumps(fragments,ensure_ascii=False)+'\n'
             '如果只是举例、有其他要求、部分相同即可、被禁止或无法确定，输出 {"decline":true}。')
+    if partial:
+        system=('本次仅标出原话中明确的文件角色和两段依据，另有待澄清的句子。保留所有限制，不改写请求。\n'+system)
     payload=dict(model=qwen.MODEL,messages=[dict(role='system',content=system),dict(role='user',content=text)],
                  response_format=_review_format(fragments),temperature=0,stream=False,max_tokens=320,
                  chat_template_kwargs={'enable_thinking':False,'reasoning_effort':'off'})
@@ -235,6 +290,13 @@ def _suggest(text, session):
     if answer['match']==answer['value']:return dict(draft='',reason='evidence')
     for key,pattern in [('match',_MATCH),('value',_VALUE)]:
         if not _evidence(text,outside,answer[key],pattern):return dict(draft='',reason='evidence')
+    if partial:
+        # Return complete phrases copied from the original menu. Never
+        # return model prose, a cropped condition or a replacement prompt.
+        if (any(answer[k] not in fragments for k in ('match','value'))
+                or not re.search(r'原值|原始值',answer['value'])):
+            return dict(draft='',reason='evidence')
+        return dict(draft='',reason='clarify',evidence=[answer['match'],answer['value']])
     return dict(draft=draft)
 
 
@@ -263,10 +325,12 @@ class Review:
         if not event.get('editAgreement') or event.get('agreementGap'):return
         text=getattr(exc,'review_text',None)
         session=_session()
+        partial=bool(getattr(exc,'clarify_span',None))
         if (not text or type(request.get('text')) is not str or request['text'].strip()!=text
                 or event['thread47']!=thread or request.get('git47') is not None
                 or any(k in request for k in ('queued97','after97','reuse59','attachments'))
-                or not session or not candidate(text)):
+                or not session or (partial and event.get('clarifySpan')!=exc.clarify_span)
+                or not (inspection(text) if partial else candidate(text))):
             return
         from journal import SECRET
         from planning import valid_goal
@@ -275,8 +339,9 @@ class Review:
         except ValueError:return
         token=secrets.token_hex(16)
         self.pending=(dict(action=_ACTION,request61=event['request61'],thread47=thread,reviewToken=token),
-                      text,time.monotonic()+120,session)
+                      text,time.monotonic()+120,session,partial)
         event['reviewToken']=token
+        if partial:event['reviewOnly']=True
 
     def run(self,command,thread,enabled):
         return self.result(command,thread,enabled)['draft']
@@ -286,14 +351,14 @@ class Review:
         generation=self.generation
         saved,self.pending=self.pending,None
         if not saved:return unavailable
-        request,text,until,session=saved
+        request,text,until,session,partial=saved
         def active():
             return (time.monotonic()<until and enabled() and generation is self.generation
                     and session==_session())
         try:
             if (not correlation(command) or request!=command
                     or thread!=request['thread47'] or not active()):return unavailable
-            suggestion=_suggest(text,session)
+            suggestion=_suggest(text,session,partial=partial)
             if active():return suggestion
         except Exception:
             pass  # Do not return a transport error or model output to the bridge.

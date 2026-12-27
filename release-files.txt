@@ -335,6 +335,7 @@ tests/test_alpha12.py
 tests/test_alpha13.py
 tests/test_alpha14.py
 tests/test_alpha15.py
+tests/test_alpha16.py
 tests/test_alpha2.py
 tests/test_alpha3.py
 tests/test_alpha4.py
@@ -352,6 +353,7 @@ tests/test_compare79.py
 tests/test_compare_records64.py
 tests/test_comparison64.py
 tests/test_comparison65.py
+tests/test_composition16.py
 tests/test_condition15.py
 tests/test_context99.py
 tests/test_conversations47.py

@@ -63,7 +63,7 @@ _ONCE_ONLY = re.compile(r'(?:把|将)(.+?)(?:(?:照|按)?原样|原封不动地?
 _FORMAT = re.compile(r'(?:(?:只|按原样|原样)?写'+_ONCE+r'(?:即可|就好)?|'
                      r'保留原格式|(?:连)?(?:字段名|标题|引号)(?:也)?(?:不用|不要)写|'
                      r'(?:别|不要|不)(?:写别的|写其他内容|加标题|加引号|加字段名|加换行|换行|添加其他内容|加(?:任何)?其他内容))')
-_IF = re.compile(r'^(?:只有当|仅当|仅在|只在|如果|只有|若|当|前提是|条件是|必须是|要是)')
+_IF = re.compile(r'^(?:只有当|仅当|仅在|只在|如果|只有|若|当|但?前提是|但?条件是|必须是|要是)')
 _TEST = re.compile(r'(?P<quantifier>全部|全都|都|均|全)?(?P<strength>(?:严格|逐字)?(?:完全)?)'
                    r'(?P<equality>相同|一致|相等|一样|相符|吻合|一模一样|一字不差|毫无差异|对得上|相同无误)'
                    r'(?P<ending>时|后|的情况下|的话|为前提|的前提下)?$')
@@ -98,7 +98,7 @@ _QUALIFIED_LABEL = re.compile(
     r'且|并|须|需|批准|许可|获准|签字|签名后|盖章|同意|经.+后|之后|之前|'
     r'开头|结尾|脱敏|外加|以外|额外|还要|应当|应为|允许|开具|只要|包含|限定|'
     r'改成|改为|转为|改写|变成|抄送|联系|删掉|清空|除去|去除|去掉|略去|'
-    r'^(?:先|把|将|待|等我|取得|要等|需要|必须|只有|当且仅当)')
+    r'^(?:上次|上轮|上回|刚才|之前|上一个|上一轮|字段名$|文件名$|先|把|将|待|等我|取得|要等|需要|必须|只有|当且仅当)')
 _HINT = '条件不完整或有其他要求。请分开说明来源、核对字段、一致条件和新文件名。 / Review sources, field, condition and destination.'
 _SOURCES = '请明确列出 2 至 6 份不同的 TXT 或 Markdown 原件。 / Name two to six distinct TXT or Markdown sources.'
 _FIELD = '请明确指定要核对的一个字段。 / Specify one field to compare.'
@@ -252,7 +252,7 @@ def _components(part):
 
 
 def _clauses(goal):
-    from agreement_parts import caption,source_blocks,join_veto
+    from agreement_parts import caption,source_blocks,join_veto,join_location
     # Adjacent names in a labelled list can be comma separated. Do not turn
     # an instruction that happens to end with a filename into a new input.
     parts=[]
@@ -271,7 +271,7 @@ def _clauses(goal):
                 line[-1]+='、'+part
             else:
                 line.append(part)
-        parts.extend(join_veto(line))
+        parts.extend(join_veto(join_location(line)))
     for part in parts:
         # Split a postcondition only at the end of an explicit destination.
         pair=re.split(r'(?<=\.txt)(?:的)?(?=前提是|条件是)|(?<=\.md)(?:的)?(?=前提是|条件是)|'
@@ -450,6 +450,8 @@ class _Request:
         if testing:
             text=self.quantity(text)
             text=_EACH.sub('',text,count=1)
+            # "在…中记录的值" describes an operand, never a field named 记录.
+            if _VALUE_DESCRIPTION.fullmatch(text):return
             if self.label and text in ('填的','所填的','写的','写法','内容','取值','读数','所列的值'):
                 return
             if text in ('','各份','所有原件','所有文件','所有来源','各自的值','每一份','每份','核对结果'):
@@ -528,7 +530,7 @@ class _Request:
         return before
 
     def compare(self,part,test):
-        from agreement_parts import check_quantity,qualifier,unframe
+        from agreement_parts import check_quantity,qualifier,unframe,operand
         prefix=part[:test.start()].strip()
         prefix=unframe(prefix,test)
         intro=_IF.match(prefix)
@@ -553,6 +555,7 @@ class _Request:
             if not _POSTCHECK.fullmatch(part):raise Unclear(_HINT)
             self.once('verified')
         check_quantity(prefix)
+        if operand(self,prefix,predicate=True):return
         if self.value_subject(prefix):return
         if qualifier(self,prefix):return
         reference=_EACH.sub('',_COUNT.sub('',prefix,count=1),count=1)
@@ -564,10 +567,13 @@ class _Request:
 
     def consume(self,part):
         from agreement_parts import detail,selection,declaration,veto,polite_selection
+        if named:=re.fullmatch(r'我想要的(?:新)?文件(?:名)?(?:叫|是|为)\s*('+_QUOTED_FILE+r')',part,re.I):
+            self.bind_target(named,1)
+            return
         if polite:=polite_selection(part):
             self.subject(polite['selection'],False)
             return
-        stripped=re.sub(r'^(?:请帮我|请|帮我|帮忙|麻烦你|麻烦|我想|想要|想)\s*','',part)
+        stripped=re.sub(r'^(?:请帮我|请|帮我|帮忙|麻烦(?:你)?帮我(?='+_INSPECT+r'\s*[「“"《‘\x60])|麻烦你|麻烦|我想|想要|想)\s*','',part)
         if stripped!=part and _LIST.fullmatch(stripped) and not _SOURCE.match(stripped):
             raise Unclear(_SOURCES)
         # A polite prefix may itself begin the sole bare field (请款单).
@@ -604,9 +610,11 @@ class _Request:
             self.once('required')
             return
         if re.fullmatch(r'(?:文件)?内容(?:就是|为|是)'+_NAME_REFERENCE,part):
+            self.once('body-instruction')
             self.seen.add('raw')
             return
         if body:=re.fullmatch(r'(?:正文|内容|文件内容)(?:只|仅)(?:需|要)'+_ONCE+r'('+_VALUE+r')',part):
+            self.once('body-instruction')
             self.value(body[1],True)
             return
         if 'output' in self.seen:

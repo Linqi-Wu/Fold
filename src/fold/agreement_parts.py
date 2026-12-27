@@ -24,7 +24,7 @@ _SELECTIONS = tuple(re.compile(p,re.I) for p in (
     r'(?:关于|核对的(?:是|字段是)|要核对的是)'+_FIELD+r'(?:这一[栏项列])?',
 ))
 # Before a question, a bare modifier can look like part of a field name.
-_QUESTION = re.compile(_LIST+r'(?:写的|填的|记录的|标注的|'+_LOCATION+r')'+_FIELD+
+_QUESTION = re.compile(r'(?:(?:能|可以)?(?:帮忙|帮我)?'+a._INSPECT+r')?'+_LIST+r'(?:写的|填的|记录的|标注的|'+_LOCATION+r')'+_FIELD+
                        r'(?:是否|是不是)?(?:完全|逐字|严格)?(?:对得上|一样|相同|一致)吗[？?]',re.I)
 _POLITE = re.compile(r'(?:请|帮忙|帮我|麻烦你)?(?P<selection>'+a._INSPECT+
                      r'(?=\s|[「《“"‘\x60])\s*'+a._NAMES+
@@ -53,10 +53,10 @@ _QUANTITY = re.compile(r'^(?:这)?([一二两三四五六七八九十\d]+)'+_UNI
 # branch can be consumed. A following sentence is never part of the branch.
 _NEGATIVE = r'(?:不同|不(?:完全|逐字|严格)?(?:一样|相同|一致|相等|匹配|相符)|对不上|不满足)'
 _DIFFERENCE = (r'(?:(?:有|发现|存在)(?:任何|一处|一个字|一个)?(?:差别|差异|出入|不同|冲突|不一致)|'
-               r'(?:(?:只有|有|任|任意|任何)?一(?:份|处|个字))?'+_NEGATIVE+r')')
+               r'(?:(?:只有|有|任|任意|(?:有)?任何)?一(?:份|处|个字))?'+_NEGATIVE+r')')
 _CONFLICT = (r'(?:否则|要不然|(?:如果|若|如|要是|只要|哪怕|一旦)?(?P<subject>[^，,]{0,96}?)'
-             +_DIFFERENCE+r'(?:时|的话)?)')
-_NO_WRITE = (r'(?:什么都)?(?:别|不要|不得|不用|不)(?:写入|写|动|创建|新建|建|生成|保存|输出|落盘)'
+             +r'(?:只要)?'+_DIFFERENCE+r'(?:时|的话)?)')
+_NO_WRITE = (r'(?:什么[都也])?(?:别|不要|不得|不用|不)(?:写入|写|动|创建|新建|建|生成|保存|输出|落盘)'
              r'(?:新?文件)?了?')
 _STOP = r'(?:停止(?:交付)?|停|到此为止|算了|先搁着)'
 _VETO = re.compile(_CONFLICT+r'，?(?:文件)?(?:就|也|则|都)?(?:'
@@ -80,6 +80,60 @@ _EXAMINE = re.compile(r'(?:先)?(?:帮我|帮忙)?(?:看一下|看看|查阅|查
 _POST = re.compile(r'(?:按照?|根据)(?:以下|下列|如下)?条件\s*'
                    r'(?P<action>(?:新建|创建|生成)\s*(?:一个|一份)?(?:名为|叫做?|新文件)?\s*'
                    +a._QUOTED_FILE+r')\s*[:：]\s*(?P<rule>.+)',re.I)
+
+# The same noun phrase can be the object of an inspection or the subject
+# of an equality. Keep literal boundaries even when a count, column marker
+# or value description separates the two operands.
+_SET_OF_FILES = _LIST+r'(?:这?'+_NUMBER+_DOCUMENT+r'?\s*)?'
+_COLUMN = _FIELD+r'(?:(?:这?一?[项栏列]|字段)\s*)?'
+_READING = r'(?:所?(?:填写|标注|记录|写|填)的|的)?(?:原始值|原值|取值|值)'
+_PROPERTY = _COLUMN+r'(?:'+_READING+r')?'
+_DIRECT = _SET_OF_FILES+r'(?:'+a._PLACE+r'的?|的)\s*'+_PROPERTY
+_IN_FILES = _SET_OF_FILES+a._PLACE
+_LOCATED = (_DIRECT, _COLUMN+r'在'+_IN_FILES+r'(?:'+_READING+r')?',
+            _COLUMN+_READING+r'在'+_IN_FILES)
+_PREDICATES = tuple(re.compile(p,re.I) for p in _LOCATED)
+_FETCH = a._SEQUENCE+r'(?:提取|取出|取|读取|查看|'+a._COMPARE+r')\s*'+_PROPERTY
+_FROM = r'(?:先)?(?:从|在)'+_IN_FILES
+_OPERATIONS = tuple(re.compile(p,re.I) for p in (
+    r'(?:要|需要)?'+a._COMPARE+r'的是\s*'+_DIRECT,
+    *(a._INSPECT+r'\s*'+p for p in _LOCATED),
+    r'(?:先)?(?:把|将)'+_DIRECT+r'\s*'+_ACTION,
+    _FROM+r'\s*'+_FETCH,
+    a._READ+_SET_OF_FILES+r'(?:并且?|再)\s*'+_FETCH,
+    _FETCH,
+))
+_LOCATION_HEAD = re.compile(r'(?:请帮我|请|帮我|帮忙|麻烦你|麻烦)?\s*'+_FROM,re.I)
+_LOCATION_TAIL = re.compile(_FETCH)
+_CONTENT = re.compile(r'^(?:(?:新?文件的?)?(?:正文|内容)(?:要求)?(?:[：:]|中|里|为|是)?|新文件(?:中|里|内))\s*')
+_LABELED_COPY = re.compile(r'(?P<value>'+a._LABEL+r'的?'+a._VALUE+r')(?:只|仅)写入?'+a._ONCE)
+
+
+def join_location(parts):
+    """A comma may separate a complete locative from its extraction verb."""
+    result=[]
+    for part in parts:
+        if result and _LOCATION_HEAD.fullmatch(result[-1]) and _LOCATION_TAIL.fullmatch(part):
+            result[-1]+=part
+        else:
+            result.append(part)
+    return result
+
+
+def operand(request, text, *, predicate=False):
+    """Bind after full consumption. Neither use supplies permission to write."""
+    if not any(ch in a._QUOTES for ch in text):return False
+    if predicate:
+        if modal:=_MODAL.search(text):
+            text=text[:modal.start()].strip()
+    for pattern in (_PREDICATES if predicate else _OPERATIONS):
+        if not (match:=pattern.fullmatch(text)):continue
+        roles=match.groupdict()
+        if roles.get('number'):request.expect_count(roles['number'])
+        if roles.get('names'):request.sources(roles['names'])
+        request.field_name(roles['label'])
+        return True
+    return False
 
 
 def caption(text):
@@ -164,6 +218,18 @@ def declaration(request, text):
 
 def selection(request, text):
     """Read both operands of a comparison at their original boundaries."""
+    if question:=re.fullmatch(a._INSPECT+_FIELD+r'有没有(?:出入|差异|差别)',text):
+        request.field_name(question['label'])
+        request.once('question')
+        return True
+    if group:=re.fullmatch(r'(?:要|需要)?'+a._COMPARE+r'的是\s*'+_SET_OF_FILES,text,re.I):
+        if group['number']:request.expect_count(group['number'])
+        request.sources(group['names'])
+        return True
+    if 'current' in request.seen and request.label and re.fullmatch(r'(?:不用管|无需核对)其他字段',text):
+        request.once('single-field')
+        return True
+    if operand(request,text):return True
     if basis:=_BASIS.fullmatch(text):
         group=a._LIST.fullmatch(basis[1])
         if not group or group['tail']:raise a.Unclear(a._SOURCES)
@@ -250,10 +316,11 @@ def check_quantity(prefix):
 def body_clause(part):
     """Return only a complete instruction to write an unchanged value."""
     part=re.sub(r'^(?:写入?|抄录)(?:的时候|时)','',part)
+    part=_CONTENT.sub('',part,count=1)
     if raw:=a._RAW.fullmatch(part):
         if raw['count'] and raw['after']:raise a.Unclear(a._BODY)
         return raw['value']
-    if raw:=_VERBATIM.fullmatch(part) or _FRONTED.fullmatch(part):
+    if raw:=_VERBATIM.fullmatch(part) or _FRONTED.fullmatch(part) or _LABELED_COPY.fullmatch(part):
         return raw['value']
     if once:=a._ONCE_ONLY.fullmatch(part):
         return once[1]
@@ -263,9 +330,11 @@ def body_clause(part):
 
 def detail(request, part):
     """Formatting or precision cannot supply a positive write gate."""
+    if part.startswith('也') and _LAYOUT.fullmatch(part[1:]):part=part[1:]
     if _STRENGTH.fullmatch(part) or _LAYOUT.fullmatch(part):
         request.once(part)
     elif value:=body_clause(part):
+        request.once('body-instruction')
         request.value(value,True)
     else:
         return False

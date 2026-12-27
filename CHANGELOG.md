@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.16 · Windows test candidate
+
+- 核对请求可以分开描述字段、来源位置、原值和条件。对明确引用的字段和来源，支持更多语序组合。
+- 部分请求会标出未能理解的原句，编辑时自动选中。新增只读的本机核对入口，展示可验证的依据，不替用户删改限制。
+- Chinese comparisons can bind quoted operands across a wider range of word orders and separate declarations.
+- Select the first identifiable unclear passage while editing. An optional read-only check shows file roles and evidence from the original wording. It cannot replace the request or authorize a task.
+
 ## v1.0.0-alpha.15 · Windows test candidate
 
 - 中文核对请求可以先说新建条件，再列出来源和字段。能识别单独说明的冲突停写要求，并核对原件数量。

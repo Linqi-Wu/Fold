@@ -1108,11 +1108,23 @@ function agreementDraft(r){
  const text=r.text.trimEnd();
  return text+(text.endsWith('。')?'':'。')+r.gap.clause
 }
+// The host sends UTF-16 offsets in the trimmed request. Accept only a whole
+// clause, then retain offsets in the untouched textarea value for editing.
+function agreementSpan(original,span){
+ if(!Array.isArray(span)||span.length!==2||!span.every(Number.isSafeInteger))return null;
+ const text=original.trim(),pad=original.length-original.trimStart().length;
+ for(const part of text.matchAll(/[^，。！？,；;?!\r\n]+/gu)){
+  const raw=part[0],phrase=raw.trim(),start=part.index+raw.length-raw.trimStart().length;
+  if(phrase&&span[0]===start&&span[1]===start+phrase.length&&[...phrase].length<=200)
+   return {phrase,start:pad+start,end:pad+span[1]}
+ }
+ return null
+}
 // Match the destination cues in assist.py. Establish all roles from the
 // original request alone, never by trying different files as the output.
 const agreementTarget=/(?:(?:新建|创建|建立|另建|建个|建(?=一个|一份|个|新文件)|生成|写入|写到|写进|写至|存入|另存为|保存为|保存到|输出到)(?:一个|一份|个)?(?:新文件)?(?:名为|叫做?|命名为)?|新文件(?:名)?(?:叫|为|是|名为|[：:])?)$/u;
 const agreementQuotes={'「':'」','“':'”','‘':'’','《':'》','"':'"','\x60':'\x60'};
-function agreementRoles(text){
+function agreementRoles(text,outside){
  if([...text].length>600)return null;
  const marks=Array.from(text.matchAll(/[「」“”‘’《》"\x60]/gu));
  if(marks.length<8||marks.length>16||marks.length%2)return null;
@@ -1125,6 +1137,7 @@ function agreementRoles(text){
   if(agreementQuotes[a[0]]!==b[0])return null;
   const value=text.slice(a.index+1,b.index),prefix=text.slice(0,a.index).trimEnd();
   const role=agreementTarget.exec(prefix);
+  outside?.push(text.slice(end,a.index));
   // Exclude only the matched destination cue (e.g. 创建一份叫做) from source counts.
   surrounding+=text.slice(end,role?.index??a.index)+' ';
   end=b.index+1;
@@ -1149,12 +1162,30 @@ function agreementRoles(text){
  if(!field||!target||sources.length<2||sources.length>6)return null;
  // Reject unquoted filenames, unsupported delimiters and conflicting counts.
  surrounding+=text.slice(end);
+ outside?.push(text.slice(end));
  if(/[^\u3400-\u9fff0-9\s，。、！？,；：:;?!]/u.test(surrounding))return null;
  const counts={二:2,两:2,三:3,四:4,五:5,六:6};
  for(const [,n] of surrounding.matchAll(/([一二两三四五六七八九十\d]+)(?:份|个文件|个文档|个原件|边|处)/gu)){
   if(counts[n]!==sources.length&&n!==String(sources.length))return null
  }
  return {sources,field,target}
+}
+// Reconstruct the same literal-free choices as assist._fragments. In
+// particular a quoted filename or a truncated condition is never evidence.
+function checkedInterpretation(r,m){
+ const pair=m.evidence;
+ if(!r.span||m.draft!==''||m.reason!=='clarify'||!Array.isArray(pair)||pair.length!==2)return null;
+ const [match,value]=pair;
+ if(match===value||![match,value].every(s=>typeof s==='string'&&s.length>=2&&s.length<=100)||
+    !/一致|相同|一样|相等|相符|吻合/u.test(match))return null;
+ const outside=[],roles=agreementRoles(r.text.trim(),outside);
+ if(!roles)return null;
+ const phrases=outside.flatMap(s=>s.split(/[，。、！？,；：:;?!\r\n]/u).map(v=>v.trim()));
+ if(!phrases.includes(match)||!phrases.includes(value))return null;
+ const verb='(?:写[入进到至]?|抄录?|放|保留|留|填)';
+ const body=new RegExp(verb+'\\s*(?:一次|一遍)?\\s*(?:这个|该|这项)?\\s*(?:原值|原始值)|'+
+  '(?:原值|原始值)\\s*(?:照原样|按原样|原样)?\\s*(?:只|仅|单独)?\\s*'+verb,'u');
+ return body.test(value)?{...roles,match,value}:null
 }
 function checkedAgreement(r,draft){
  const limit=$('#prompt').maxLength;
@@ -1199,6 +1230,25 @@ function agreementFailure(reason){
     'No suggestion available. Edit your original request. Quote each source filename, the field and the new filename separately. Specify that all values must match exactly before creating the file and writing only the original value once.');
  return '<div class="note agreementReview" role="status">'+message+'</div>'
 }
+function clarificationNote(r){
+ const t=ui31,review=r.received;
+ const row=(label,value)=>'<dt>'+label+'</dt><dd><bdi>'+esc(value)+'</bdi></dd>';
+ let html='<b>'+t('这句还需确认','This part needs clarification')+'</b>'+
+  '<div class="pre" id="agreementSpan"><bdi>'+esc(r.span.phrase)+'</bdi></div>';
+ if(review){
+  html+='<b>'+t('本机核对结果（只读）','Local interpretation (read-only)')+'</b><dl id="agreementRoles">'+
+   row(t('来源','Sources'),review.sources.join(t('、',', ')))+
+   row(t('字段','Field'),review.field)+row(t('新文件','New file'),review.target)+
+   row(t('一致条件原文','Match evidence'),review.match)+row(t('写入要求原文','Copy evidence'),review.value)+'</dl>'
+ }else if(r.failed){
+  html+='<b id="agreementReason">'+(r.reason?t(...r.reason):
+   t('未能核实本机模型的理解。','The local interpretation could not be verified.'))+'</b>'
+ }
+ return '<div class="note agreementReview" role="status">'+html+'<small>'+
+  t('请对照原请求核对所有限制。编辑时会选中上面这句。核对不会改写草稿、发送请求、写入文件或审批任务。',
+    'Check every constraint against your original request. Editing selects the passage above. This check leaves your draft unchanged and does not submit a task, write files or approve anything.')+
+  '</small></div>'
+}
 function clearAgreement(){
  clearTimeout(agreementEdit?.timer);
  agreementEdit=null;
@@ -1207,8 +1257,8 @@ function clearAgreement(){
 function finishAgreement(r){
  clearTimeout(r.timer);
  r.reviewing=false;r.token='';
- r.suggestion=r.received||'';
- r.failed=!r.suggestion
+ r.suggestion=!r.clarify&&r.received||'';
+ r.failed=!r.received
 }
 function expireAgreement(request){
  const r=agreementEdit;
@@ -1223,18 +1273,21 @@ function receiveAgreement(m){
  const r=agreementEdit;
  if(!busy||!r?.reviewing||r.received!==undefined||m.request61!==r.request||
     m.thread47!==r.id||m.reviewToken!==r.token)return;
- r.received=checkedAgreement(r,m.draft);
+ r.received=r.clarify?checkedInterpretation(r,m):
+  m.reason==='clarify'||'evidence' in m?null:checkedAgreement(r,m.draft);
  if(m.draft==='')r.reason=agreementReasons.get(m.reason)
 }
 function agreementActions(message){
  const r=agreementEdit,t=ui31;
  if(!r?.error||r.bubble!==message||busy&&!r.expired)return '';
- if(r.reviewing)return '<small id="agreementActions" role="status">'+t('正在本机整理请求…','Preparing a suggestion locally…')+'</small>';
+ if(r.reviewing)return '<small id="agreementActions" role="status">'+(r.clarify?
+  t('正在本机核对理解…','Checking the interpretation locally…'):t('正在本机整理请求…','Preparing a suggestion locally…'))+'</small>';
  const action=(id,text)=>btn('editAgreement',text,'','','type="button" data-id="'+r.request+'" id="'+id+'"');
- const review=r.suggestion?agreementSummary(r.suggestion):r.failed?agreementFailure(r.reason):'';
+ const review=r.span?clarificationNote(r):r.suggestion?agreementSummary(r.suggestion):r.failed?agreementFailure(r.reason):'';
  return '<div id="agreementActions">'+review+'<div class="actionline">'+
   action('editAgreement',t('编辑原请求','Edit original request'))+
-  (r.gap?action('fillAgreement',t(...r.gap.label)):r.token?action('reviewAgreement',t('本机模型整理','Suggest with local model')):
+  (r.gap?action('fillAgreement',t(...r.gap.label)):r.token?action('reviewAgreement',r.span?
+   t('本机核对理解','Check interpretation locally'):t('本机模型整理','Suggest with local model')):
    r.suggestion?action('useAgreement',t('填入空白草稿','Fill empty draft')):'')+'</div></div>'
 }
 function syncAgreementEdit(){
@@ -1244,7 +1297,7 @@ function syncAgreementEdit(){
  if(page!=='chat'||selected||!smart57()||!ready()||first70()||stopped92||recordingState()||
     h.loading||h.broken||h.id!==r.id||h.epoch!==r.epoch||!r.folder||store.folder!==r.folder||
     (h.id&&(h.data?.id!==h.id||h.folder59!==r.folder))||has57()||source57.pending||source61.question||
-    retry71||r.pick||source61.serial!==r.request||q.wait.length||
+    retry71||r.pick||source61.serial!==r.request||q.wait.length||r.bubble.text.trim()!==r.text.trim()||
     (q.active&&(q.active.stop||q.active.lane!==q.visible))||
     (pending?!busy:(busy&&!r.reviewing&&!r.expired)||source61.pending||q.active||!r.error)||
     (r.error?messages.at(-2)!==r.bubble||messages.at(-1)!==r.error:messages.at(-1)!==r.bubble)){
@@ -1270,9 +1323,9 @@ function editOriginalRequest(ev,button){
   catch{finishAgreement(r)}
   draw();return
  }
- const fill=button===$('#fillAgreement')&&r.gap;
+ const fill=!r.clarify&&button===$('#fillAgreement')&&r.gap;
  if(fill)p.value=agreementDraft(r);
- else if(button===$('#useAgreement')&&r.suggestion&&!busy){
+ else if(!r.clarify&&button===$('#useAgreement')&&r.suggestion&&!busy){
   const draft=r.suggestion.draft;
   if(r.bubble.text.trim()!==r.text.trim()||!checkedAgreement(r,draft)||$('#agreementDraft')?.textContent!==draft){
    r.received=null;finishAgreement(r);draw();return
@@ -1282,7 +1335,8 @@ function editOriginalRequest(ev,button){
  else if(button===$('#editAgreement'))p.value=r.text;
  else return;
  clearAgreement();
- if(fill&&r.gap.slot){
+ if(r.span)p.setSelectionRange(r.span.start,r.span.end);
+ else if(fill&&r.gap.slot){
   const start=p.value.lastIndexOf(r.gap.slot);
   p.setSelectionRange(start,start+r.gap.slot.length);
   agreementSlot={gap:r.gap,epoch:r.epoch,folder:r.folder}
@@ -2116,10 +2170,16 @@ function receive(m){
        r.id===m.thread47&&messages.at(-1)===r.bubble){
      r.error=error;
      error.agreementNotice=agreementNotices.get(m.text);
-     r.gap=agreementGaps.get(m.agreementGap);
+     // A malformed or conflicting read-only offer must never fall back to
+     // generating a draft. The original always remains available to edit.
+     r.clarify='clarifySpan' in m||'reviewOnly' in m;
+     if(r.clarify){
+      if(!('agreementGap' in m))r.span=agreementSpan(r.text,m.clarifySpan)
+     }else r.gap=agreementGaps.get(m.agreementGap);
      const limit=$('#prompt').maxLength;
      if(r.gap&&limit>=0&&agreementDraft(r).length>limit)r.gap=null;
-     if(!r.gap&&typeof m.reviewToken==='string'&&/^[0-9a-f]{32}$/.test(m.reviewToken))r.token=m.reviewToken
+     if(!r.gap&&(!r.clarify||r.span&&m.reviewOnly===true)&&
+        typeof m.reviewToken==='string'&&/^[0-9a-f]{32}$/.test(m.reviewToken))r.token=m.reviewToken
     }
     messages.push(error);draw(true);
     // The live clarification is already visible. Leave unrelated alerts alone.

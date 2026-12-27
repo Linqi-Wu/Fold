@@ -223,6 +223,99 @@ def check_agreement(page,lang):
             assert not use.count() and not roles.count()
         page.evaluate("receive({type:'busy',value:false,phase:''})")
 
+    # Offsets refer to the trimmed request in UTF-16, not Python characters.
+    # Keep the original whitespace, and treat even markup as literal text.
+    span=page.locator('#agreementSpan')
+    clause='保持原有排版'
+    unclear='  '+request_text+' \n  '+clause+'。  '
+    evidence=['一模一样才建','里面就写一遍原值']
+
+    def offsets(text,part=clause):
+        prefix=text.strip().split(part,1)[0]
+        return [len(s.encode('utf-16-le'))//2 for s in (prefix,prefix+part)]
+
+    def check_selection(text,part=clause):
+        assert edit.is_enabled() and not prompt.input_value()
+        page.evaluate("$('#editAgreement').click()")
+        assert not prompt.input_value()
+        prompt.focus()
+        edit.click(timeout=4000)
+        assert not span.count() and prompt.input_value()==text
+        assert prompt.evaluate('p=>p.value.slice(p.selectionStart,p.selectionEnd)')==part
+        assert page.evaluate("document.activeElement===$('#prompt')&&!busy")
+
+    markup='<b id="forged">保留原文</b>'
+    raw_text='  📄'+request_text+'\n  '+markup+'。 \n'
+    offer(raw_text,clarifySpan=offsets(raw_text,markup))
+    assert span.text_content()==markup and not page.locator('#forged').count()
+    assert not review.count() and not fill.count()
+    check_selection(raw_text,markup)
+    assert page.evaluate("sent.length===1")
+
+    bounds=offsets(unclear)
+    for bad in (None,[],[0],[0,0],[-1,1],[0,9000],[True,2],[0.5,2],['0',2],
+                [bounds[0]+1,bounds[1]],bounds+[1],[0,bounds[1]]):
+        offer(unclear,reviewOnly=True,clarifySpan=bad)
+        assert not span.count() and not review.count() and not fill.count() and edit.is_enabled()
+    for extra in (dict(reviewOnly=False),dict(reviewOnly=1),dict(reviewOnly=True,reviewToken='X'*32),
+                  dict(reviewOnly=True,agreementGap='body')):
+        offer(unclear,clarifySpan=bounds,**extra)
+        assert not review.count() and not fill.count() and not use.count() and edit.is_enabled()
+    offer(unclear,reviewOnly=True)
+    assert not review.count() and edit.is_enabled()
+
+    def start_check(text=unclear):
+        error=offer(text,clarifySpan=offsets(text),reviewOnly=True)
+        assert span.text_content()==clause and not fill.count()
+        assert review.inner_text()==('本机核对理解' if lang=='zh' else 'Check interpretation locally')
+        page.evaluate("$('#reviewAgreement').click()")
+        assert page.evaluate('sent.length===1')
+        review.click(timeout=4000)
+        payload=dict(request61=error['request61'],thread47=error['thread47'],reviewToken=token)
+        assert page.evaluate('sent.slice(1)')==[dict(action='reviewAgreement',**payload)]
+        page.evaluate("receive({type:'busy',value:true,phase:'review'})")
+        return dict(type='reviewAgreement',draft='',reason='clarify',evidence=evidence,**payload)
+
+    reply=start_check()
+    page.evaluate('m=>receive(m)',dict(reply,reviewToken='f'*32,draft=draft))
+    prompt.fill('  稍后再发  ')
+    finish_review(reply)
+    assert edit.is_disabled() and prompt.input_value()=='  稍后再发  '
+    assert roles.locator('dd').all_text_contents()==[
+        '北仓.txt、南仓.md' if lang=='zh' else '北仓.txt, 南仓.md','箱码','结果.txt',*evidence]
+    assert ('只读' if lang=='zh' else 'read-only') in note.inner_text()
+    assert ('核对所有限制' if lang=='zh' else 'Check every constraint') in note.inner_text()
+    assert not review.count() and not fill.count() and not use.count() and not suggestion.count()
+    prompt.fill('')
+    check_selection(unclear)
+    assert page.evaluate("sent.map(m=>m.action).join(',')==='ask,reviewAgreement'")
+
+    # A matching but malformed first reply consumes the review. A valid
+    # conventional draft must never be adoptable on this path.
+    for patch in (dict(draft=draft),dict(draft=None),dict(reason='roles'),dict(evidence=None),
+                  dict(evidence=evidence[::-1]),dict(evidence=[evidence[0]]*2),
+                  dict(evidence=[evidence[0],markup]),dict(evidence=['一样',evidence[1]]),
+                  dict(evidence=[evidence[0],['写原值']]),dict(evidence=[*evidence,'第三段'])):
+        reply=start_check()
+        page.evaluate('m=>receive(m)',dict(reply,**patch))
+        finish_review(reply)
+        assert edit.is_enabled() and not prompt.input_value() and not page.locator('#forged').count()
+        assert not roles.count() and not use.count() and not suggestion.count() and not review.count()
+    for bad in (unclear.replace('箱码',evidence[0]).replace('，'+evidence[0],'，完全相同才建'),
+                unclear.replace('北仓.txt',evidence[1]+'.txt').replace('，'+evidence[1],'，只抄原值'),
+                unclear.replace('新文件叫',''),unclear.replace('箱码','“箱码”')):
+        finish_review(start_check(bad))
+        assert not roles.count() and not use.count() and edit.is_enabled()
+    reply=start_check()
+    finish_review(dict(reply,reason='service',evidence=[],error=markup))
+    assert ('本机模型请求失败' if lang=='zh' else 'request to the local model failed') in note.inner_text()
+    check_selection(unclear)
+    stale=start_check()
+    page.evaluate("startView47('');draw()")
+    finish_review(stale)
+    assert not roles.count() and not edit.count() and not use.count() and not prompt.input_value()
+    print('Local agreement passage selection and read-only review OK (simulated host)',lang)
+
     # Isolate this regression from prior tests of generic error notifications.
     page.evaluate("clearTimeout(toastTimer);$('#toast').className=''")
     reason=note.locator('#agreementReason')

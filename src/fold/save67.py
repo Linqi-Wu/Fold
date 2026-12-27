@@ -133,5 +133,11 @@ def parse(body: str, *, clarify=False) -> str | None:
             raise EditAgreement(*correction(text))
         raise ValueError(_AMBIGUOUS)
     if write and not _CURRENT.search(view) and _WEAK.search(view):
+        # A backtick-quoted output noun can resemble a follow-up. Only
+        # defer when the complete original request binds a fresh comparison.
+        if '\x60' in text and not _HISTORY.search(view):
+            from request61 import restricted
+            from project56 import agreement
+            if not restricted(text) and agreement(text):return None
         raise ValueError(_AMBIGUOUS)
     return None

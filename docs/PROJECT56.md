@@ -6,6 +6,19 @@
 
 > 读取东库.txt、西库.md，核对箱号，仅当完全相同时，写入新文件 复核结果.txt，只写原值。
 
+也可以把同一条请求分成几行。每个来源单独编号时，从 1 开始连续列出，每个文件名都加引号。目标文件不计入原件份数。
+
+> 来源1：「北场.md」<br>
+> 核对这两份原件的「车位号」。<br>
+> 目标文件：「场号.txt」<br>
+> 来源2：「南场.txt」<br>
+> 新建条件：两份原值完全一致才新建。<br>
+> 正文只写一次原值。
+
+如果仅缺少一个条件，折页可能会提供补充按钮。请核对草稿并重新发送。若看到份数不符的提示，请检查输入文件列表和比较条件中的每个数量。更正后仍需单独审批。
+
+In one Chinese message, list quoted sources in order starting at 1. The destination is separate. If a count conflicts, correct the original message. A suggested edit stays in the draft until you send it, and the resulting plan requires separate approval.
+
 可以先说要对照的文件和字段，再说明新建要求。请把条件与操作放在同一条请求中。
 
 > 帮我把“东库.txt”和“西库.md”里的“箱号”对照一下。两边填的要完全一样才建一个新文件“复核结果.txt”，里面只放一次原值。

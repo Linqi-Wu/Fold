@@ -68,8 +68,9 @@ _BRANCH = re.compile(_CONFLICT)
 _FILE_KIND = r'(?:来源文件|源文件|输入文件|原件|来源|文件|文档|材料)'
 _NUMBER = r'(?P<number>[二两三四五六2-6])(?:份|个)'
 _SET = r'(?:这?'+_NUMBER+_FILE_KIND+r'?|'+_FILE_KIND+r')'
+_INTRO = r'(?:(?:请|麻烦)?(?:帮我|帮忙)?(?:先)?(?:'+a._COMPARE+r'|看|查看|读取)|(?:需要|要)(?:读|读取|查看|核对)的)'
 _CAPTION = re.compile(
-    r'(?:(?:先|请|帮我)?(?:核对|检查|看|查看|读取|比较|比对))?(?:以下|下列)?'+_SET+
+    r'(?P<intro>'+_INTRO+r')?(?:以下|下列)?'+_SET+
     r'\s*(?:(?:分别)?(?:是|为)|如下)?\s*[:：]?\s*')
 _EXPLICIT = re.compile(r'(?:我?(?:想|要|需要)?(?:核对|比较|比对|看|关心|关注)的是|'
                        r'(?:核对|比较|比对)?字段(?:名)?(?:是|为|[:：]))\s*(?P<label>.+)')
@@ -86,6 +87,15 @@ _POST = re.compile(r'(?:按照?|根据)(?:以下|下列|如下)?条件\s*'
 # or value description separates the two operands.
 _SET_OF_FILES = _LIST+r'(?:这?'+_NUMBER+_DOCUMENT+r'?\s*)?'
 _COLUMN = _FIELD+r'(?:(?:这?一?[项栏列]|字段)\s*)?'
+_COUNTED_COLUMN = re.compile(
+    r'(?:'+a._INSPECT+r'|查一下)'+_SET+a._PLACE+r'?的'+_COLUMN+
+    r'(?P<question>有没有(?:出入|差异|差别))?')
+_COUNT_ONLY = re.compile(r'(?:本次|这次)?(?:共有|有|共)'+_NUMBER+_FILE_KIND)
+_FILE_SET = re.compile(r'(?:要|需要)?(?:看|读|读取|'+a._COMPARE+r')的(?:就)?是\s*'+_SET_OF_FILES,re.I)
+_INDEXED = re.compile(r'(?:来源|源文件|输入文件|原件)\s*([1-6])\s*[:：]\s*('+a._QUOTED_FILE+r')',re.I)
+_FOCUS = re.compile(r'(?:(?:我)?(?:只|仅)(?:关心|核对|比较|比对)(?:的是)?|帮忙'+a._INSPECT+r')'+_COLUMN)
+_PRESERVE = re.compile(r'(?:原件|原文件|源文件)(?:都)?(?:请)?(?:保留|保持原样|不要改动|别动)|'
+                       r'(?:不要|别|不)(?:改动?|动|修改)(?:原件|原文件|源文件)')
 _READING = r'(?:所?(?:填写|标注|记录|写|填)的|的)?(?:原始值|原值|取值|值)'
 _PROPERTY = _COLUMN+r'(?:'+_READING+r')?'
 _DIRECT = _SET_OF_FILES+r'(?:'+a._PLACE+r'的?|的)\s*'+_PROPERTY
@@ -179,10 +189,12 @@ def source_blocks(goal):
         marker=None
         while index<len(lines):
             token=lines[index].strip()
-            bullet=re.match(r'([-*•])\s+',token)
+            bullet=re.match(r'(?:(?P<number>[1-6])(?P<punct>[.、)])|(?P<bullet>[-*•]))\s+',token)
             item=token[bullet.end():] if bullet else token
             if not a._FILE.fullmatch(item):break
-            current=bullet[1] if bullet else ''
+            if bullet and bullet['number'] and int(bullet['number'])!=len(items)+1:
+                raise a.Unclear(a._SOURCES)
+            current=(bullet['punct'] or bullet['bullet']) if bullet else ''
             if marker is not None and marker!=current:raise a.Unclear(a._SOURCES)
             marker=current
             items.append(item)
@@ -193,6 +205,34 @@ def source_blocks(goal):
 
 
 def declaration(request, text):
+    if item:=_INDEXED.fullmatch(text):
+        request.numbered_source(int(item[1]),item[2])
+        return True
+    # Bind cardinality even when it precedes the list or qualifies a field
+    # declared in a different sentence. A count is not a grant to open files.
+    if counted:=_COUNT_ONLY.fullmatch(text):
+        request.once('file-count')
+        request.expect_count(counted['number'])
+        return True
+    if column:=_COUNTED_COLUMN.fullmatch(text):
+        if column['number']:request.expect_count(column['number'])
+        request.field_name(column['label'])
+        if column['question']:request.once('question')
+        return True
+    if group:=_FILE_SET.fullmatch(text):
+        if group['number']:request.expect_count(group['number'])
+        request.sources(group['names'])
+        return True
+    if focus:=_FOCUS.fullmatch(text):
+        request.once('single-column')
+        request.field_name(focus['label'])
+        return True
+    if re.fullmatch(r'其他(?:栏|列|字段)(?:不用管|无需核对)',text):
+        request.once('other-columns')
+        return True
+    if _PRESERVE.fullmatch(text):
+        request.once('preserve-originals')
+        return True
     if post:=_POST.fullmatch(text):
         condition=post['rule']
         test=a._TEST.search(condition)
@@ -210,6 +250,11 @@ def declaration(request, text):
     if not header:return False
     files=a._LIST.fullmatch(text[header.end():])
     if not files or files['tail']:return False
+    # An action followed by 文件为 can also start an unquoted title.
+    # Don't shorten a source based on the contents of the workspace.
+    if (header.groupdict().get('intro') and header[0][-1] not in '：:'
+            and not header[0][-1].isspace() and files['names'][0] not in a._QUOTES):
+        raise a.Unclear(a._SOURCES)
     if number:=header.groupdict().get('number'):request.expect_count(number)
     if label:=header.groupdict().get('label'):request.field_name(label)
     request.sources(files['names'])
@@ -221,10 +266,6 @@ def selection(request, text):
     if question:=re.fullmatch(a._INSPECT+_FIELD+r'有没有(?:出入|差异|差别)',text):
         request.field_name(question['label'])
         request.once('question')
-        return True
-    if group:=re.fullmatch(r'(?:要|需要)?'+a._COMPARE+r'的是\s*'+_SET_OF_FILES,text,re.I):
-        if group['number']:request.expect_count(group['number'])
-        request.sources(group['names'])
         return True
     if 'current' in request.seen and request.label and re.fullmatch(r'(?:不用管|无需核对)其他字段',text):
         request.once('single-field')

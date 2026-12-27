@@ -53,7 +53,7 @@ _IMPLIED = re.compile(r'(?P<before>.*?)(?:新建|创建|生成|建)(?:这个文�
 _THEN = re.compile(r'(?:才(?:允许|可以|可|能)?|则|就|方可|方能|再|便)\s*(?:请|帮我)?$')
 _TRANSFER = re.compile(r'(?P<condition>.*?)(?P<only>仅|只)?(?:将|把)\s*(?P<value>.+?)(?P<alone>单独|(?:照|按)?原样|原封不动地?|一字不改地?)?$')
 _REQUEST_FILE = re.compile(r'(?:我)?(?:需要|想要|要)(?:一份|一个|个)?(?:'+_CALL+r'|名为|命名为)\s*('+_REF+r')\s*的新文件',re.I)
-_CREATE_NAME = re.compile(r'(?:要|需要)?(?:新建|创建)的文件(?:'+_CALL+r'|名为|命名为)\s*('+_REF+')',re.I)
+_CREATE_NAME = re.compile(r'(?:要|需要)?(?:新建|创建)的文件(?:我想|我要)?(?:'+_CALL+r'|名为|命名为)\s*('+_REF+')',re.I)
 _VALUE = r'(?:原值|原始值|原始字段值|字段原值)'
 _ONCE = r'(?:一次|一遍|一回|一份)'
 _RAW = re.compile(r'(?:(?:正文|内容|(?:新)?文件(?:内容)?|里面|其中|在其中|在文件中|在里面)(?:中|里|为|是|[：:])?)?'
@@ -95,12 +95,15 @@ _PREFIX = re.compile(r'^(?:例如|举例|假设|比如|示例|例子|请|以及|
 # Bare declarations must denote one field. Never let a condition or a
 # transformation become a lookup key, even if a document contains that key.
 _QUALIFIED_LABEL = re.compile(
+    r'但|暂缓|暂时|暂停|点头|同意后|等到|通过后|首尾|末尾|首位|末位|前缀|后缀|省去|空白|'
     r'且|并|须|需|批准|许可|获准|签字|签名后|盖章|同意|经.+后|之后|之前|'
     r'开头|结尾|脱敏|外加|以外|额外|还要|应当|应为|允许|开具|只要|包含|限定|'
     r'改成|改为|转为|改写|变成|抄送|联系|删掉|清空|除去|去除|去掉|略去|'
     r'^(?:上次|上轮|上回|刚才|之前|上一个|上一轮|字段名$|文件名$|先|把|将|待|等我|取得|要等|需要|必须|只有|当且仅当)')
 _HINT = '条件不完整或有其他要求。请分开说明来源、核对字段、一致条件和新文件名。 / Review sources, field, condition and destination.'
 _SOURCES = '请明确列出 2 至 6 份不同的 TXT 或 Markdown 原件。 / Name two to six distinct TXT or Markdown sources.'
+_COUNT_MISMATCH = ('原件份数与列出的文件不一致。请核对数量，新文件不计入原件。'
+                   ' / Check the source count. Do not include the new file.')
 _FIELD = '请明确指定要核对的一个字段。 / Specify one field to compare.'
 _OUTPUT = '请明确指定一个不同于原件的新文件名。 / Specify one new filename distinct from the sources.'
 _BODY = '请明确新文件是否只写原值。 / Confirm whether to write only the original value.'
@@ -333,7 +336,7 @@ class _Request:
 
     def expect_count(self,word):
         count=_NUM.get(word) or int(word)
-        if self.count and count!=self.count:raise Unclear(_SOURCES)
+        if self.count and count!=self.count:raise Unclear(_COUNT_MISMATCH)
         self.count=count
 
     def quantity(self,text):
@@ -349,6 +352,14 @@ class _Request:
         if not 2<=len(names)<=6 or any(_PREFIX.search(n) for n in names):
             raise Unclear(_SOURCES)
         self.names=[_literal(n) for n in names]
+
+    def numbered_source(self,number,name):
+        """Accumulate only explicitly numbered operands, never picker indices."""
+        if 'numbered' not in self.seen:
+            self.once('inputs')
+            self.once('numbered')
+        if number!=len(self.names)+1:raise Unclear(_SOURCES)
+        self.names.append(_literal(name))
 
     def input_list(self,m):
         self.sources(m['names'])
@@ -476,8 +487,16 @@ class _Request:
         if only:self.seen.add('raw')
 
     def bind_target(self,match,group):
-        self.once('target')
         token=match[group]
+        # A failed naming phrase can backtrack into the bare filename arm,
+        # masking an alias of a source. Never guess where that title starts.
+        if re.match(r'^(?:一个|一份|个|名为|叫做|名称为|命名为|取名为|新文件)',token):
+            raise Unclear(_OUTPUT)
+        # 叫号.txt can be a complete noun. With a naming suffix, or if the
+        # shorter reading aliases a source, require an explicit delimiter.
+        if token.startswith('叫') and match.end(group)<len(match.string):
+            raise Unclear(_OUTPUT)
+        self.once('target')
         if token[0] in _QUOTES or match.string[:match.start(group)].endswith((' ','：',':')):
             self.seen.add('delimited')
         self.target=_literal(token)
@@ -500,7 +519,6 @@ class _Request:
             if not _TRANSFER.fullmatch(located['before']):raise Unclear(_OUTPUT)
             part=part[:-1]
         if out:=_DEST.fullmatch(part):
-            if re.match(r'(?:一个|个|一份)?新文件',out['name']):raise Unclear(_OUTPUT)
             self.bind_target(out,'name')
         elif out:=_IMPLIED.fullmatch(part):
             # A final "only then create it" may qualify an earlier destination.
@@ -533,6 +551,8 @@ class _Request:
         from agreement_parts import check_quantity,qualifier,unframe,operand
         prefix=part[:test.start()].strip()
         prefix=unframe(prefix,test)
+        if prefix.startswith('必须') and _COUNT.match(prefix[2:]):
+            prefix=prefix[2:]
         intro=_IF.match(prefix)
         if intro and intro[0] in ('只有当','当'):
             # A bare 当 can be part of the field. Require a boundary or an
@@ -630,6 +650,18 @@ class _Request:
         # A bare condition, question or unparsed qualifier confers no action.
         if rule:=re.fullmatch(r'新建条件\s*[：:]\s*(.+)',part):
             condition=rule[1]
+            # A labelled rule may supply the action while a different clause
+            # supplies the filename. It must contain its own positive gate.
+            if action:=_IMPLIED.fullmatch(condition):
+                then=_THEN.search(action['before'])
+                if not then:raise Unclear(_EQUAL)
+                condition=action['before'][:then.start()].strip()
+                test=_TEST.search(condition)
+                if not test or re.search(r'是否|是不是',condition):raise Unclear(_EQUAL)
+                self.compare(condition,test)
+                self.once('output')
+                self.seen.add('conditional-action')
+                return
             test=_TEST.search(condition)
             if not test or not re.fullmatch(
                     r'(?:所有|全部|各份|每份)(?:原件|来源|文件|记录)的(?:原值|原始值)',
@@ -659,8 +691,9 @@ class _Request:
         if self.veto_label and self.veto_label!=self.label:raise Unclear(_FIELD)
         if 'defer' in self.seen and not {'verified','after','output'}.issubset(self.seen):
             raise Unclear(_HINT)
-        if not self.names or (self.count and self.count!=len(self.names)):
-            raise Unclear(_SOURCES)
+        if not 2<=len(self.names)<=6:raise Unclear(_SOURCES)
+        if self.count and self.count!=len(self.names):raise Unclear(_COUNT_MISMATCH)
+        if 'other-columns' in self.seen and not self.label:raise Unclear(_FIELD)
         paths=self.names+([self.target] if self.target else [])
         # Only a separately delimited destination may use 核对 as a noun
         # suffix. Never shorten its path or relax the policy on inputs.
@@ -673,6 +706,9 @@ class _Request:
             raise Unclear(_HINT)
         if len({_key(n) for n in paths})!=len(paths):
             raise Unclear(_SOURCES)
+        if ('delimited' not in self.seen and self.target.startswith('叫')
+                and _key(self.target[1:]) in {_key(n) for n in self.names}):
+            raise Unclear(_OUTPUT)
         if 'output' not in self.seen:raise Unclear(_OUTPUT)
         supplied={'target':self.target,'field':self.label,
                   'equality':'equality' in self.seen,'body':'raw' in self.seen}
@@ -717,4 +753,6 @@ def correction(goal):
 
 
 def explain(goal):
-    return correction(goal)[0]
+    # Keep the legacy, non-interactive source diagnostic stable.
+    hint=correction(goal)[0]
+    return _SOURCES if hint==_COUNT_MISMATCH else hint

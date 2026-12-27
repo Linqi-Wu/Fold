@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.17 · Windows test candidate
+
+- 分行给出新文件、来源和条件时，折页会核对所有份数和来源编号。填写了完整来源的部分请求可以单独补充缺失信息。
+- 收紧裸字段和新文件名的边界，避免把额外限制或命名用语误当成名称。含糊时请使用成对引号。
+- Numbered sources and an explicit creation rule can be separate from the field and filename. All stated counts must agree. Some incomplete requests now prompt for the missing detail.
+- Ambiguous bare names and field modifiers stop before a plan. Use paired quotes to preserve literal boundaries.
+
 ## v1.0.0-alpha.16 · Windows test candidate
 
 - 核对请求可以分开描述字段、来源位置、原值和条件。对明确引用的字段和来源，支持更多语序组合。

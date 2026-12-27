@@ -130,6 +130,26 @@ def _locate_unclear(text):
         return
 
 
+def _counted_edit(text):
+    """A complete source list with a missing role is not a missing attachment.
+
+    This diagnostic can only stop the current turn. Never turn a failed
+    selection into an authorization, a model request or a retained binding.
+    """
+    if not isinstance(text,str) or not 1<=len(text)<=600 or restricted(text):return
+    from request61 import _PRIOR, _EXAMPLE, _QUOTED_NAME
+    from agreement import correction, _COUNT_MISMATCH, literals, Unclear
+    view=_QUOTED_NAME.sub('""',' '.join(text.casefold().split()))
+    if _EXAMPLE.search(view) or re.search(r'附件|附档|\b(?:attachment|attached)\b',view):return
+    markers=_PRIOR.findall(view)
+    if not markers or not all(re.fullmatch(r'这[两二三四五六2-6](?:份|个文件|个文档)',m)
+                              for m in markers):return
+    try:literals(text)
+    except Unclear:return
+    hint,gap=correction(text)
+    if gap or hint==_COUNT_MISMATCH:raise EditAgreement(hint,gap)
+
+
 def initial(text, *, dispatch=False, clarify=False):
     """Return the route and any original picker payload, before device dispatch."""
     if isinstance(text,str) and re.search(r'〔填写(?:字段名|新文件名)〕',text):
@@ -139,6 +159,9 @@ def initial(text, *, dispatch=False, clarify=False):
     if route=='chat':
         return route,None
     if route=='pick':
+        # The desktop preflight can stop a request before Controller.perform.
+        # Preserve the same no-access edit event at both entry points.
+        if dispatch or clarify:_counted_edit(text)
         raise NeedSources()
     # The interactive controller opts into the local privacy checks and
     # model review. Text-only routing has no desktop dependencies.

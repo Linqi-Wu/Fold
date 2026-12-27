@@ -193,26 +193,25 @@ def restricted(text):
 
 def _counted_agreement(text, words, prior):
     """A count or an explicit conflict veto can refer to the named set."""
-    markers = [prior[0], *(m[0] for m in _PRIOR.finditer(words,prior.end()))]
-    if len(markers)>2 or re.search(r'上次|上轮|上一轮|上一版|刚才|刚刚|先前|之前|以前|此前|前面|上面|早先|过去|上回|前一轮', text):
+    if re.search(r'上次|上轮|上一轮|上一版|刚才|刚刚|先前|之前|以前|此前|前面|上面|早先|过去|上回|前一轮', text):
         return False
-    n = len(_NAMED.findall(text))-1
+    # One destination and two to six sources. A heading and a condition
+    # may each give the count, and every mention must match the same set.
+    n = len(_NAMED.findall(text.casefold()))-1
+    if not 2 <= n <= 6:
+        return False
+    markers = [prior[0], *(m[0] for m in _PRIOR.finditer(words,prior.end()))]
     veto = None
-    counted = False
     for marker in markers:
         count = re.fullmatch(r'这([两二三四五六2-6])(?:份|个文件|个文档)', marker)
-        if count and not counted:
-            counted = True
+        if count:
             if n != int(count[1].translate(str.maketrans('两二三四五六', '223456'))):
                 return False
         elif marker in ('任一份','任意一份') and not veto:
             veto = marker
         else:
             return False
-    # Count the destination separately. Never infer a missing name or remove
-    # a clause before asking the same parser that will validate the plan.
-    if not 2 <= n <= 6:
-        return False
+    # Validate the complete original request, including every restriction.
     from project56 import agreement
     spec = agreement(text)
     if not spec:
@@ -269,12 +268,14 @@ def classify(text: str) -> str:
             return 'chat'
         if not named and (explain or (draft and not _VAGUE.search(words))):
             return 'chat'
-    if s != view or (named and example):
+    if s != view or ((named or prior) and example):
         return 'pick'
     if re.search(r'附件|附档|\b(?:attachment|attached)\b', words):
         return 'pick'
-    if prior and not (len(named) >= 2 and _counted_agreement(text, words, prior)):
-        return 'pick'
+    if prior:
+        # The generic output cue can span a line break after "只写入原值".
+        # Require the exact parser to bind all roles before accepting a count.
+        return 'auto' if _counted_agreement(text, words, prior) else 'pick'
     if named:
         return 'auto'
     if _ALL.search(words):

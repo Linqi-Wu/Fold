@@ -175,6 +175,11 @@ def possible(goal):
     from attachments57 import _EXT
     if len(re.findall(_EXT,goal,re.I))<2:
         return False
+    # Even an unsupported comparison or creation verb must not turn a
+    # conditional transcription into a general writing request.
+    if (re.search(_COMPARE+r'|核验项|核对项|校验字段',re.sub(_QUOTED_FILE,'#',goal,flags=re.I))
+            and re.search(r'(?:只|仅)(?:能|需|要)?(?:写入?|抄录?|保留|放入?)\s*(?:'+_ONCE+r')?\s*(?:该|这个)?'+_VALUE,goal)):
+        return True
     create=_CREATE+r'|保存|另存|覆盖|整理成|输出|导出|文件名|新文件|存到|写成|做成|交付|存入|写至|记到|放[到进]'
     if not re.search(create,goal):
         return False
@@ -743,7 +748,7 @@ class _Request:
 _MESSAGES={'target':_OUTPUT, 'field':_FIELD, 'body':_BODY, 'equality':_EQUAL}
 
 
-def _collect(goal):
+def _sequential(goal):
     if (type(goal) is not str or not 1<=len(goal)<=1600
             or any(not x.isprintable() and x not in '\r\n\t' for x in goal)):
         raise Unclear(_HINT)
@@ -765,6 +770,21 @@ def _collect(goal):
             and 'conditional-action' not in request.seen):
         raise Unclear(_EQUAL)
     return request
+
+
+def _collect(goal):
+    from agreement_parts import frame, delayed_access
+    if type(goal) is str and 1<=len(goal)<=1600 and delayed_access(goal):
+        raise Unclear(_HINT)
+    try:
+        return _sequential(goal)
+    except Unclear:
+        # Independent declarations have their own evidence requirements.
+        # Do not complete a partly parsed request with a second reading.
+        evidence=frame(goal)
+        if evidence and not evidence.unresolved:
+            return evidence.request
+        raise
 
 
 def parse(goal):

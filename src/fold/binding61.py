@@ -113,6 +113,19 @@ def _locate_unclear(text):
     # half of an already validated pair as a separate missing instruction.
     from project56 import agreement as complete
     if complete(text):return
+    from agreement_parts import frame
+    evidence=frame(text)
+    if evidence and evidence.unresolved:
+        start,end=evidence.unresolved[0]
+        if end-start<=200:
+            from assist import inspection
+            units=lambda n:len(text[:n].encode('utf-16-le','surrogatepass'))//2
+            error=EditAgreement(
+                '已找到原件、字段、一致条件、新文件名和正文要求。请只说明标出的这句对任务有什么影响。'
+                ' / I found the sources, field, condition, new filename and content. How does the highlighted part affect the task?',
+                review_text=text if inspection(text) else None,clarify_span=[units(start),units(end)])
+            error.original_text=text
+            raise error
     try:
         request=agreement._Request()
         for part in agreement._clauses(text):

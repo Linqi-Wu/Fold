@@ -1,5 +1,13 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.23 · Windows test candidate
+
+- 支持在同一条中文请求中分行列出原件、字段、新建条件、正文和不一致时的处理方式。其余要求明确时，可单独标出一处未理解的原文。
+- 修复新对话以新文件名开头时误判为给旧任务改名的问题。有待处理事项时仍沿用原来的确认流程。
+- 延后读取的要求会阻止提前把原件加入计划。部分无法识别的条件抄写请求会在读取前停止。
+
+Multiline Chinese requests can declare file roles independently. A complete request in a fresh conversation can start with its destination. Fold stops additional delayed reads and unsupported copy conditions before opening files.
+
 ## v1.0.0-alpha.22 · Windows test candidate
 
 - 多份文件可以各自带上同一字段名。折页按原话逐对核验。字段不一致、文件重复或数量不符都会阻止这类计划。

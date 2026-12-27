@@ -2,6 +2,25 @@
 
 ## 当多份原件一致时才写入
 
+### 分行示例 / Multiline example
+
+在空白新对话中，下面几行可以作为同一条请求发送。文件名、字段名使用成对的引号。可以先写目标文件，也可以先列出原件。
+
+```text
+新文件名：「展览登记.txt」
+原件：「借展单.txt」和「入库表.md」
+核对项：「展品号」
+新建条件：两份原值完全一致
+正文：只写一次原值
+不一致时：不要新建
+```
+
+分行解析最多处理 600 个字符、20 个短句，只覆盖明确的原值核对请求。若写成「只有两份原值一致，才新建这个文件」，条件和动作要相邻。不能在条件成立后才允许读取原件。生成计划时可能需要读取指定的文件，请在审批前核对计划。确认后仍需以执行结果和来源为准。
+
+Send the lines together in a fresh Smart conversation. Independent declarations may change order. Keep an explicit condition next to its consequence. The additional parser covers up to 600 characters and 20 clauses. Planning may read the named originals. Check the plan before approval and verify the receipt afterwards.
+
+### 一句话说明 / Single request
+
 在本地智能模式中列出 2 至 6 份 TXT 或简单 Markdown 文件，指定一个字段和一个新文件名。每份原件应只有一条记录，每行仅含一对字段名和值。可以这样提出中文请求。
 
 > 读取东库.txt、西库.md，核对箱号，仅当完全相同时，写入新文件 复核结果.txt，只写原值。

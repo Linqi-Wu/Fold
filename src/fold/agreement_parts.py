@@ -5,6 +5,7 @@ ordinary clause parser. References constrain an existing field or count,
 never manufacture a label, a permission or a missing equality condition.
 """
 import re
+from dataclasses import dataclass
 
 import agreement as a
 
@@ -116,7 +117,7 @@ _CONFLICT = (r'(?:否则|要不然|(?:如果|若|如|要是|只要|哪怕|一旦
 _NO_WRITE = (r'(?:什么[都也])?(?:别|不要|不得|不用|不)(?:写入|写|动|创建|新建|建|生成|保存|输出|落盘)'
              r'(?:新?文件)?了?')
 _STOP = r'(?:停止(?:交付)?|停|到此为止|算了|先搁着)'
-_VETO = re.compile(_CONFLICT+r'，?(?:文件)?(?:就|也|则|都)?(?:'
+_VETO = re.compile(_CONFLICT+r'(?:，|[:：]\s*)?(?:文件)?(?:就|也|则|都)?(?:'
                    +_STOP+r'(?:，(?:也)?'+_NO_WRITE+r')?|'+_NO_WRITE+r'(?:，也'+_NO_WRITE+r')?)')
 _BRANCH = re.compile(_CONFLICT)
 
@@ -530,3 +531,162 @@ def detail(request, part):
     else:
         return False
     return True
+
+
+_ACCESS_VERB = (r'(?:分别|逐一|逐份)?(?:读|看|翻阅|查看|查阅|提取|取出|从|在|对照|'+a._COMPARE+r')')
+_ACCESS = re.compile(r'(?:(?:请|帮我|帮忙|麻烦你?|我想|想要|想))*先?'+_ACCESS_VERB)
+_AFTER = re.compile(r'(?:再|才|然后|接着)(?:请|帮我|帮忙|麻烦你?)?'+_ACCESS_VERB)
+_GATE = re.compile(a._TEST.pattern.removesuffix('$'))
+
+
+def delayed_access(text):
+    """Reading after a gate is not permission to read while planning.
+
+    A trailing *declaration* of a source or field is fine. Check verbs
+    outside literal names before both parsing and draft suggestion.
+    """
+    gated=pending=False
+    for match in re.finditer(r'[^，。；,;\r\n]+',text):
+        part=match[0].strip()
+        if not part:continue
+        view=re.sub(a._QUOTED_FILE+'|'+a._LABEL,'#',part,flags=re.I)
+        if gated:
+            compact=''.join(view.split())
+            if _AFTER.match(re.sub(r'^(?:请|帮我|帮忙|麻烦你?|我想|想要|想)+','',compact)):
+                return True
+            if pending and _ACCESS.match(compact) and re.search(r'\.(?:txt|md)',part,re.I):
+                return True
+        # An unqualified, independent source statement can follow a complete
+        # creation rule. A read between an if and its consequence cannot.
+        if (_GATE.search(view) and not _VETO.fullmatch(part) and not _BRANCH.fullmatch(part)
+                and not view.endswith(('？','?','吗'))):
+            gated=True
+            pending=bool(re.match(r'^(?:如果|只有|若|当|仅当|仅在|只在|要是)',view)
+                         and not re.search(a._CREATE,view))
+        elif pending and re.search(a._CREATE,view):
+            pending=False
+    return False
+
+
+@dataclass(frozen=True)
+class Frame:
+    """Span indices refer to the unmodified request, never a rewritten draft."""
+    request: object
+    spans: tuple
+    unresolved: tuple
+
+
+_SLOT = re.compile(r'(?:(?:要|需要|想)?(?:比较|比对|核对|检查)的?)?(?:字段名?|栏位|核对项|比较项)'
+                   r'(?:是|为|[:：])\s*'+_FIELD+r'(?:这?一?[栏项列])?')
+_INPUTS = re.compile(r'(?:(?:要|需要)(?:查|核对|比较|查看|读)的)?(?:这?'+_NUMBER+r')?'
+                     +_FILE_KIND+r'(?:是|为|[:：])'+_LIST,re.I)
+_OUTPUT = re.compile(r'(?:新建|创建|另建)(?:(?:这个|该)?(?:新)?文件|\s*(?:新文件)?'
+                     r'(?P<title>'+a._QUOTED_FILE+r'))?',re.I)
+_RULE_HEAD = re.compile(r'(?P<kind>新建条件|条件|前提|创建条件)\s*[:：]\s*')
+_COPY = re.compile(r'(?:(?:新文件的?)?(?:正文|内容)|文件内容|里面)(?:[:：]\s*)?'
+                   r'(?:只|仅)(?:原样)?(?:写入?|抄录?|保留|放入?)\s*(?P<before>'+a._ONCE+r')?'
+                   r'(?P<value>'+a._NAME_REFERENCE+r')(?P<after>'+a._ONCE+r')?')
+_BOUND = re.compile(r'(?:(?:只有当|仅当|只有|若|如果|当)\s*)?'
+                    r'(?:(?:这)?(?P<count>[二两三四五六2-6])'+_UNIT+_DOCUMENT+r'?的?|'
+                    r'(?:全部|所有|每份|各份)'+_DOCUMENT+r'的?)?'
+                    r'(?:字段的?)?(?:原值|原始值|字段值|取值)'+a._TEST.pattern)
+
+
+def _mark(req,part):
+    """Bind one complete statement. No guessing of bare operands."""
+    if item:=_INDEXED.fullmatch(part):
+        req.numbered_source(int(item[1]),item[2])
+        return 'source'
+    if group:=_INPUTS.fullmatch(part):
+        if group['number']:req.expect_count(group['number'])
+        req.sources(group['names'])
+        return 'source'
+    if a._READ_GROUP.fullmatch(part):
+        req.subject(part,False)
+        return 'source'
+    if a._CHECK_GROUP.fullmatch(part) or a._LABEL_FIRST.fullmatch(part):
+        req.subject(part,False)
+        return 'source+field'
+    if slot:=_SLOT.fullmatch(part) or _EXPLICIT.fullmatch(part):
+        if not re.fullmatch(a._LABEL+r'(?:这?一?[栏项列])?',slot['label']):raise a.Unclear(a._FIELD)
+        req.field_name(slot['label'])
+        return 'field'
+    if a._CHECK_LABEL.fullmatch(part):
+        req.subject(part,False)
+        return 'field'
+    if name:=a._NAMED.fullmatch(part):
+        if not re.fullmatch(a._QUOTED_FILE,name[1],re.I):raise a.Unclear(a._OUTPUT)
+        req.bind_target(name,1)
+        return 'target'
+    if copy:=_COPY.fullmatch(part):
+        if copy['before'] and copy['after']:raise a.Unclear(a._BODY)
+        req.once('body-instruction')
+        req.value(copy['value'],True)
+        return 'body'
+    if _LAYOUT.fullmatch(part) and not re.search(a._ONCE,part):
+        req.once(part)
+        return 'format'
+    if veto(req,part):return 'veto'
+    head=_RULE_HEAD.match(part)
+    content=part[head.end():] if head else part
+    link=re.search(r'(?:才(?:能|可|可以)?|则|就|方可)(?=新建|创建|另建)',content)
+    predicate=content[:link.start()] if link else content
+    gate=_BOUND.fullmatch(predicate)
+    if not gate:return None
+    if gate['count']:req.expect_count(gate['count'])
+    req.once('equality')
+    if link:
+        action=_OUTPUT.fullmatch(content[link.end():])
+        if not action:raise a.Unclear(a._OUTPUT)
+        if action['title']:req.bind_target(action,'title')
+    elif not head or head['kind'] not in ('新建条件','创建条件'):
+        raise a.Unclear(a._EQUAL)
+    req.once('output')
+    req.once('conditional-action')
+    return 'gate+action'+('+target' if link and action['title'] else '')
+
+
+def frame(text):
+    """Resolve independent roles across lines without changing their order.
+
+    An adjacent condition and consequence can span a comma or a line break.
+    Unknown clauses are retained for diagnostics only. A conflicting known
+    declaration invalidates the entire frame, even if others are sufficient.
+    """
+    if (type(text) is not str or not 1<=len(text)<=600 or delayed_access(text)
+            or any(not c.isprintable() and c not in '\r\n\t' for c in text)):
+        return
+    try:
+        literals=a.literals(text)
+        if not 4<=len(literals)<=10:return
+        segments=[]
+        for fragment in re.finditer(r'[^，。；,;\r\n]+',text):
+            piece=fragment[0].strip()
+            if piece:
+                start=fragment.start()+fragment[0].index(piece)
+                segments.append((start,start+len(piece)))
+        if not 2<=len(segments)<=20:return
+        req=a._Request()
+        seen=[]
+        missing=[]
+        i=0
+        while i<len(segments):
+            start,end=segments[i]
+            part=text[start:end]
+            i+=1
+            if i<len(segments):
+                following,stop=segments[i]
+                right=text[following:stop]
+                if (re.fullmatch(r'[ \t]*[，,]?\s*',text[end:following])
+                        and _BOUND.fullmatch(_RULE_HEAD.sub('',part,count=1))
+                        and re.match(r'(?:才|则|就|方可)',right)):
+                    part+=right
+                    end=stop
+                    i+=1
+            role=_mark(req,part)
+            if role:seen.append((role,start,end))
+            else:missing.append((start,end))
+        if req.gaps() or len(missing)>1:return
+        return Frame(req,tuple(seen),tuple(missing))
+    except a.Unclear:
+        return

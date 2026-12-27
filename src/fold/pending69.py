@@ -198,13 +198,32 @@ def prompt(target, question):
             '我不会自行复制上文或读取其他文件。')
 
 
+def _filename_reply(m, prior):
+    """Keep the reply marker unless a fresh, complete comparison owns the name."""
+    raw=m.get('text')
+    if not filename71.labelled(raw):
+        return False
+    if prior is not None or m.get('thread47')!='':
+        return True
+    try:
+        allow70.envelope(m)
+    except ValueError:
+        return True
+    # Test the original request, never an inferred body or a reordered draft.
+    # Success only defers to the usual Smart preflight and approval path.
+    from request61 import restricted
+    from save67 import _HISTORY
+    from project56 import agreement
+    return bool(_HISTORY.search(raw) or restricted(raw) or not agreement(raw))
+
+
 def route(m, archive):
     """Classify before visual and workspace routing. Never take a destination from the UI."""
     if m.get('action')!='ask' or m.get('mode','smart')!='smart':
         return False
     q=m['text']
     prior=archive.pending69 if archive is not None else None
-    return bool(filename71.labelled(q) or supply69.labelled(q) or supply69.target(q) or missing82.parse(q) or
+    return bool(_filename_reply(m,prior) or supply69.labelled(q) or supply69.target(q) or missing82.parse(q) or
                 (prior and prior.chat==m.get('thread47')))
 
 
@@ -272,7 +291,7 @@ def dispatch(archive,c,m,focus,updated):
             require(not filename71.labelled(m.get('text')),NEW_NAME)
             return False
         return _report_name(archive,c,m,prior,focus,updated)
-    if filename71.labelled(m.get('text')):
+    if _filename_reply(m,prior):
         return _new_name(archive,c,m,prior,focus,updated)
     if m.get('mode','smart')!='smart':
         return False

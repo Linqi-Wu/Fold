@@ -40,7 +40,7 @@ Supply an unpacked Windows x64 llama.cpp server distribution compatible with the
 
 ~~~powershell
 .\.venv\Scripts\python.exe -B scripts\build.py --out ..\Fold-full --engine D:\Tools\x64-cuda --cpu-engine D:\Tools\x64-cpu --arm-engine D:\Tools\arm64-cuda --sdk D:\Tools\webview2-1.0.2365.46.nupkg
-..\Fold-full\windows\Fold-Setup-v1.0.0-alpha.22.exe --target D:\FoldCheck --local-link --secondary
+..\Fold-full\windows\Fold-Setup-v1.0.0-alpha.23.exe --target D:\FoldCheck --local-link --secondary
 ~~~
 
 The second command is a visible secondary-display installation test. It refuses to start without a secondary display and keeps the shortcut under the target directory. Close only the test instance when finished. Source CI runs no GUI tests, installers, model inference or external publication.

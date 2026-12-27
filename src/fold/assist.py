@@ -130,6 +130,9 @@ def _recognize(text,*,partial):
     except agreement.Unclear:return
     if not 4<=len(quoted)<=8:return
     surrounding=_outside(text,quoted)
+    from agreement_parts import delayed_access,frame
+    if delayed_access(text):return
+    if not partial and (evidence:=frame(text)) and evidence.unresolved:return
     if _DEPENDENCY.search(re.sub(r'\s+','',surrounding)):return
     if partial:
         # Unfamiliar context may be displayed for correction, never elided

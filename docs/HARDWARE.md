@@ -1,4 +1,4 @@
-# Fold v1.0.0-alpha.22
+# Fold v1.0.0-alpha.23
 
 本次 GitHub 预发行仅提供源码与校验文件。以下安装程序名称对应[本地构建](BUILD.md)的产物。
 
@@ -6,11 +6,11 @@ This prerelease provides source and checksums only. The installer names below re
 
 ## 分架构版本首次安装
 
-按 Windows 系统类型选择 Fold-Setup-v1.0.0-alpha.22-x64.exe 或 Fold-Setup-v1.0.0-alpha.22-ARM64.exe。ARM64 版需要 Windows 11 的 x64 应用兼容支持。引擎无法枚举 CUDA 设备时自动使用随附的独立 CPU 引擎。首次检测无需联网。双模型常驻时，可用内存和提交额度扣除系统余量后，须满足两端权重和投影文件总量的 1.12 倍加 4 GiB，磁盘须额外预留 1 GiB。符合条件的统一内存 GPU 或空闲显存至少 6 GiB 的 CUDA 设备，若总内存至少 24 GiB，优先尝试 7B。其他情况优先使用 1.5B。已下载和未完成的同版本规划模型优先复用。两档均使用 Holo 3.1 4B 和 F16 投影。
+按 Windows 系统类型选择 Fold-Setup-v1.0.0-alpha.23-x64.exe 或 Fold-Setup-v1.0.0-alpha.23-ARM64.exe。ARM64 版需要 Windows 11 的 x64 应用兼容支持。引擎无法枚举 CUDA 设备时自动使用随附的独立 CPU 引擎。首次检测无需联网。双模型常驻时，可用内存和提交额度扣除系统余量后，须满足两端权重和投影文件总量的 1.12 倍加 4 GiB，磁盘须额外预留 1 GiB。符合条件的统一内存 GPU 或空闲显存至少 6 GiB 的 CUDA 设备，若总内存至少 24 GiB，优先尝试 7B。其他情况优先使用 1.5B。已下载和未完成的同版本规划模型优先复用。两档均使用 Holo 3.1 4B 和 F16 投影。
 
 核对下载量和模型许可后，选择「一键下载并启用」。下载会访问 Hugging Face。文件按固定版本和 SHA-256 逐一验证。实际加载前重新检查内存、上下文和显存。加载后用无操作工具和合成图片检查，全部通过才保存。暂停或中断后可重新检测并继续。出现损坏提示时请到模型中心检查。已有配置不会自动替换。
 
-Use **Fold-Setup-v1.0.0-alpha.22-x64.exe** on Windows x64 or **Fold-Setup-v1.0.0-alpha.22-ARM64.exe** on Windows 11 ARM64 with x64 app support. The bundled CPU runtime is selected when CUDA cannot be enumerated. On first launch choose **Download & enable both**. The standard pair uses a 7B planner on eligible CUDA PCs with 24 GiB or more RAM and unified memory or at least 6 GiB of free VRAM. Otherwise Fold prefers 1.5B. Both use Holo 3.1 4B plus its projector. Check the listed sources and terms first. Downloads resume after rescan. Storage, memory, hashes, actual tool calling and image grounding are checked before saving.
+Use **Fold-Setup-v1.0.0-alpha.23-x64.exe** on Windows x64 or **Fold-Setup-v1.0.0-alpha.23-ARM64.exe** on Windows 11 ARM64 with x64 app support. The bundled CPU runtime is selected when CUDA cannot be enumerated. On first launch choose **Download & enable both**. The standard pair uses a 7B planner on eligible CUDA PCs with 24 GiB or more RAM and unified memory or at least 6 GiB of free VRAM. Otherwise Fold prefers 1.5B. Both use Holo 3.1 4B plus its projector. Check the listed sources and terms first. Downloads resume after rescan. Storage, memory, hashes, actual tool calling and image grounding are checked before saving.
 
 ## 按需轮换 / On demand
 
@@ -46,7 +46,7 @@ Sources / 下载来源 · [Qwen3-VL 2B](https://huggingface.co/Qwen/Qwen3-VL-2B-
 
 Both architecture-specific installers require .NET Framework 4.8 and Edge WebView2 Evergreen. They include Python, a spreadsheet sample and two model roles. Verify the source and checksum. No weights are included.
 
-- The optional developer build **Fold-Setup-v1.0.0-alpha.22-CPU.exe** suits local API users and PCs without a supported NVIDIA GPU. It omits CUDA libraries. Intel and AMD GPUs do not receive native acceleration in this package. CPU compatibility still depends on the bundled engine.
+- The optional developer build **Fold-Setup-v1.0.0-alpha.23-CPU.exe** suits local API users and PCs without a supported NVIDIA GPU. It omits CUDA libraries. Intel and AMD GPUs do not receive native acceleration in this package. CPU compatibility still depends on the bundled engine.
 - Both **x64** and **ARM64** split packages include CUDA libraries. If the device or memory reading is unavailable, try CPU mode.
 - Start with the offline sample or existing loopback services on 8 GiB PCs. Around 16 GiB, consider a small quantized pair or mixed setup using Low memory. Start with Auto on larger PCs. These are suggestions. Available resources determine actual fit.
 

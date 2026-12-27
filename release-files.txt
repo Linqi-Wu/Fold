@@ -368,6 +368,7 @@ tests/test_diagnostic25.py
 tests/test_diff80.py
 tests/test_draft21.py
 tests/test_draft22.py
+tests/test_draft27.py
 tests/test_drafts19.py
 tests/test_execution55.py
 tests/test_execution56.py

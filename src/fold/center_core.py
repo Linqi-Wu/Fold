@@ -27,14 +27,20 @@ _TIME=rf'(?:{_DAY}(?: *{_PERIOD})?(?: *{_CLOCK})?|(?:{_PERIOD} *)?{_CLOCK})(?: *
 _QUOTED=r'(?:“[^“”\n]{1,48}”|「[^「」\n]{1,48}」|《[^《》\n]{1,48}》|"[^"\n]{1,48}")'
 _TEAM=rf'(?:{_QUOTED}|[\w·-]{{1,14}}?)(?:组|队|社|班|团|部门)(?:的?(?:成员|同学|同事|伙伴|队员|团员)们?)?'
 _GROUP=rf'(?:{_TEAM}|{_QUOTED})'
-_OPENING=re.compile(_PLEASE+rf'(?:(?:给|为)(?P<before>{_GROUP}) *)?'+_WRITE+
-                    rf'(?:给(?P<after>{_GROUP})的? *)?')
+# 会 is also the ending of event names. Only interpret it as a recipient
+# next to an explicit 给/为, never inside an unlabelled heading.
+_CLUB=r'[\u4e00-\u9fff]{1,12}?会(?:的?(?:会员|成员|朋友|伙伴)们?)?'
+_RECIPIENT=rf'(?:{_GROUP}|{_CLUB})'
+_OPENING=re.compile(_PLEASE+rf'(?:(?:给|为)(?P<before>{_RECIPIENT}) *)?'+_WRITE+
+                    rf'(?:给(?P<after>{_RECIPIENT})的? *)?')
 _EVENT=(rf'(?P<event>(?:{_QUOTED} *)?(?:线上|线下|季度|月度|年度|部门|项目|公司|团队|全体)?'
         r'(?:会议|开会|例会|周会|晨会|年会|组会|评审会|交流会|研讨会|活动|讲座|培训|课程|面试|读书会|分享会|展览|比赛|演出|聚会|排练|彩排|训练|集训|集合))')
 _WHEN=rf'(?:(?P<when>{_TIME}) *的? *)?'
 _REMINDER=r'(?:群消息|短信|群)?提醒(?:信息|消息|短信)?'
 _HEADING=re.compile(_WHEN+rf'(?:(?P<audience>{_TEAM})的? *)??'+_EVENT+
     rf'(?:(?P<change>延期|延后|推迟|取消|改期|报名)?的?(?P<genre>通知|公告|{_REMINDER})|的?邀请(?P<invite>函|信|邮件|))(?:草稿)?')
+_NAMED_ACTIVITY=re.compile(rf'(?:(?P<when>{_TIME})(?: *的 *| +))?'
+                           r'(?P<name>[\u4e00-\u9fff]{2,14})活动的?(?P<genre>通知|公告)(?:草稿)?')
 # An audience may come before the writing verb or beside the date, but
 # never bind two audiences. Only an explicit time licenses this word order.
 _PAUSE=r' *[，,：:；;。]?(?:\r?\n)? *'
@@ -52,6 +58,20 @@ _FIELD=re.compile(rf'({_KEY}){_LINK}(.+)')
 # such as 暂停训练 could become an invitation with 暂停 inside the venue.
 _VENUE=re.compile(r'[\w· -]{0,22}(?:馆|场|室|厅|楼|中心|操场|门口|礼堂|广场|公园|教室|球场|校区|剧院)')
 _CHANGE_WORDS=re.compile(r'停|缓|延|推|改|撤|终止|中止|取消|放弃|谢绝|错开|调整|避免|禁止|换|无须|无需')
+# Never consume a second request, a count or a nested fact as a free-text
+# slot. Quoted labels have their own explicit boundaries.
+_CLAUSE=re.compile(rf'^(?:还|再|先)|并|同时|分别|顺便|若|如遇|如果|假如|然后|之后|后去|'
+                   rf'{_NUM}(?:条|份|则|封|版|篇|人|名|位|场|元)|'
+                   rf'{_KEY}{_LINK}|{_TIME}|须|需|每人|预约|签到|打印|转发|发布|提交|发送|前提|否则|表格|版(?!画)')
+_TIME_TAIL=re.compile(r'前|后|左右|之前|之后|以前|以后|开始|结束|截止')
+# Restrict bare names to one compact title. A date, venue, policy, style
+# request or a second instruction must not become part of that title.
+_QUALIFIER=re.compile(r'活动|主题|时间|地点|安排|日期|当天|本周|下周|下月|周末|下次|上次|最近|原定|待定|'
+                      r'在|到|至|于|从|面向|针对|给|为了|关于|举办|举行|参加|报名|名额|人数|资格|'
+                      r'免费|费用|收费|付费|登记|会员|邀请|条件|规则|携带|带上|'
+                      r'重新|继续|恢复|变更|暂|先|再|确认|询问|附上|包含|保留|'
+                      r'简短|简洁|简要|正式|轻松|活泼|幽默|温馨|语气|语言|双语|中文|文案|标题|内容|'
+                      r'字数|标点|要点|详细|精简|群发|群里|通知|公告|撰写|起草|草拟|每|的|^[把将为用按以让向若如]')
 _LABEL=re.compile(r'[\w·-]{1,24}(?: +[A-Za-z0-9-]{1,10})?')
 _DRAFT=re.compile(rf'起草|草拟|撰写|拟写|[写拟](?:一|(?:{_NUM} *)?[份条封则个句段篇])|'
                   r'^(?:(?:please|can you|could you) )*(?:compose|draft|write)\b',re.I)
@@ -78,9 +98,23 @@ def _timed_message(text):
     if not match:return
     if match['first'] and match['last']:return
     if match['place'] and (not _VENUE.fullmatch(match['place']) or _MODIFIER.search(match['place'])
-                           or _CHANGE_WORDS.search(match['place'])):return
+                           or _CHANGE_WORDS.search(match['place']) or _CLAUSE.search(match['place'])):return
     return dict(event=match['event'],when=match['when'],audience=match['first'] or match['last'],
                 place=match['place'],verb=match['verb'],genre=genre,change=None,invite=None)
+
+
+def _named_activity(heading):
+    match=_NAMED_ACTIVITY.fullmatch(heading)
+    if not match:return
+    name=match['name']
+    # An exchange is an activity, but a replacement is a change of plan.
+    check=re.sub(r'(?:交|互|置)换(?![成至到为])','',name)
+    if (_MODIFIER.search(name) or _CHANGE_WORDS.search(check) or _CLAUSE.search(name) or _QUALIFIER.search(name)
+            or _TIME_TAIL.match(name)
+            or re.search(rf'{_PERIOD}|{_NUM}(?:个|月|日|号)',name)):
+        return
+    return dict(event=name+'活动',when=match['when'],genre=match['genre'],named=True,
+                audience=None,change=None,invite=None)
 
 
 def _event_request(goal):
@@ -92,8 +126,11 @@ def _event_request(goal):
     text=re.sub(r'[。！!]$','',goal[opening.end():])
     heading,*fields=re.split(_SEPARATOR,text)
     match=_HEADING.fullmatch(heading)
-    if match:scope=match.groupdict()
-    else:
+    scope=match.groupdict() if match else _named_activity(heading)
+    # With two adjacent open-ended names, the end of the recipient
+    # must be explicit. Otherwise a person's role can become the title.
+    if scope and scope.get('named') and opening['after'] and not opening[0].endswith(('的',' ')):return
+    if not scope:
         # Keep punctuation between audience and time. Only labelled fields
         # can follow this complete sentence, validated below like the heading.
         message,*fields=re.split(_SEPARATOR+rf'(?={_KEY}{_LINK})',text)
@@ -101,6 +138,10 @@ def _event_request(goal):
         if not scope:return
     if group and scope['audience']:return
     group=group or scope['audience']
+    if group and not re.fullmatch(_QUOTED,group):
+        stem=re.sub(r'的(?:会员|成员|同学|同事|伙伴|队员|团员|朋友)们?$','',group)
+        if _CLAUSE.search(group) or '的' in re.sub(_QUOTED,'',stem):return
+        if scope['when'] and _TIME_TAIL.match(group):return
     if group and (_MODIFIER.search(group) or _CHANGE_WORDS.search(group)
                   or scope['change'] or scope['invite'] is not None):return
     if scope['genre'] not in ('通知','公告',None) and scope['change']:return
@@ -124,7 +165,8 @@ def _event_request(goal):
         if key=='时间':
             if not re.fullmatch(_TIME,value):return
         elif not re.fullmatch(_QUOTED,value):
-            if not _LABEL.fullmatch(value) or _MODIFIER.search(value) or _CHANGE_WORDS.search(value):return
+            if (not _LABEL.fullmatch(value) or _MODIFIER.search(value) or
+                    _CHANGE_WORDS.search(value) or _CLAUSE.search(value)):return
         facts[key]=value
     scope['facts']=facts
     return scope
@@ -172,13 +214,18 @@ def _event_reply(scope,reply):
         if '时间' not in facts:note+='时间留待填写。'
         return body+'\n\n撰写依据\n'+note
     keys=['主题','时间','地点']
+    if scope.get('named') and '主题' not in facts:keys.remove('主题')
     if invite=='邮件':keys.remove('主题')
     if scope['change']=='报名':keys.append('报名方式')
     lines=[key+'：'+facts.get(key,'['+key+']') for key in keys]
     if invite is None:
         title=event+(scope['change'] or '')+scope['genre']
         who=scope['group'] or '各位'
-        body=title+'\n\n'+who+'好，以下是本次'+event+'的安排。\n'+'\n'.join(lines)
+        greeting=who+'好，'
+        if scope.get('named') or re.fullmatch(_CLUB,who):
+            if who.endswith(('会','社','组','队','班','团','部门')):greeting=who+'的各位，大家好！'
+            elif scope['group']:greeting=who+'，大家好！'
+        body=title+'\n\n'+greeting+'以下是本次'+event+'的安排。\n'+'\n'.join(lines)
     else:
         title=event+'邀请'+invite
         sentence=re.compile(r'(?:我们)?(?:诚挚邀请|诚邀|邀请|欢迎)(?:您|你|大家|各位)(?:参加|出席)(?:本次|这次)?'+re.escape(event))
@@ -190,6 +237,9 @@ def _event_reply(scope,reply):
         else:
             body=phrase+'。'+'。'.join(lines)+'。期待您的到来！'
     note=f'按你的要求起草{title}。'
+    if scope.get('named'):
+        used=['活动名称']+(['收件人'] if scope['group'] else [])+[key for key in keys if key in facts]
+        note='根据你提供的'+'、'.join(used)+'起草。'
     if invite or any(key not in facts for key in keys):note+='方括号内的信息留待填写。'
     return body+'\n\n撰写依据\n'+note
 
@@ -390,6 +440,9 @@ class Controller:
         window=self.window48 or qwen.profile.get('context',4096)
         if event or _DRAFT.search(goal):
             rules=('如需起草，只用已给事实。未另作要求时，正文照抄组名等专名、周次和时刻，不改用简称或昵称，不推算。缺项省略或用方括号占位。不要擅加资格、数量、流程、回执、承诺或不变的安排。')
+            if event and event.get('named') and not self.dialog:
+                rules+=('独立起草活动通知且无其他要求时，正文只列活动全名、指定对象、已给主题、时间和地点。'
+                        '缺少时间或地点时用[时间]或[地点]占位，不自行设计活动。')
             if not _STRICT.search(goal):
                 rules+=('仅当确实要求起草且未限定格式、篇幅或正文范围、允许解释时，'
                         '稿后空一行，单列“撰写依据”（英文 Draft basis），只说明实际采用的信息或缺项处理，未提供原稿时不声称沿用措辞。')

@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.27 · Windows test candidate
+
+- 新对话中，部分中文活动通知可直接使用未加引号的活动名和明确指定的收件人。时间和地点缺失时留空待填，撰写依据放在草稿之后。
+- 遇到多个收件人、约数、人数限制或附加要求等容易产生歧义的表述时，收紧自动整理范围，保留整条请求让本机模型处理。
+
+Fold can draft a first-turn Chinese notice from a short activity name and an explicit audience. Unknown logistics stay in brackets. The draft formatter now checks for ambiguous boundaries, counts and additional instructions before using a name.
+
 ## v1.0.0-alpha.26 · Windows test candidate
 
 - 同一条消息已列出全部原件时，折页可以理解「这组文件」「上面列出的文件」等指代。声明的份数必须和清单相符。只缺一项时，支持在原请求里补充。

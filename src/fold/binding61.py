@@ -82,8 +82,13 @@ _GROUND=re.compile(
 def check_quoted(text):
     # A complete list of quoted names can look like a picker suffix. Keep
     # unresolved conditions out of both the picker and the ordinary writer.
-    if isinstance(text,str) and text.count('「')>=4:
+    if isinstance(text,str) and len(text)<=1600 and text.lower().count('.txt')+text.lower().count('.md')>=2:
         import agreement,assist
+        try:agreement.literals(text)
+        except agreement.Unclear as exc:
+            if not restricted(text) and agreement.possible(text):
+                raise EditAgreement(str(exc)) from None
+            return
         if assist.candidate(text):
             try:agreement.parse(text)
             except agreement.Unclear:

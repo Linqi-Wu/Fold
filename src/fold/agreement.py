@@ -16,7 +16,7 @@ def _quoted(pattern):
 
 _QUOTED_FILE = _quoted(_STEM)
 _REF = '(?:'+_QUOTED_FILE+r'|[\w（）()\-]{1,64}\.(?:txt|md))'
-_JOIN = r'(?:(?<=[」”》’"])\s*(?=[「“《‘"])|\s*(?:、|以及|和|与|及|跟)\s*)'
+_JOIN = r'(?:(?<=[」”》’"\x60])\s*(?=[「“《‘"\x60])|\s*(?:、|以及|和|与|及|跟)\s*)'
 _LIST = re.compile(r'(?P<names>'+_REF+'(?:'+_JOIN+_REF+r'){1,5})(?P<tail>.*)',re.I)
 _ENTRY = re.compile(r'(?:^|'+_JOIN+')('+_REF+')',re.I)
 _FILE = re.compile(_REF,re.I)
@@ -105,6 +105,55 @@ _EQUAL = '请明确所有原件的字段原值完全一致时才新建。 / Requ
 
 class Unclear(ValueError):
     """A fixed diagnostic containing no source text or paths."""
+
+
+_QUOTE_HINT = ('请给每个文件名和核对字段分别加上成对的引号，例如“文件名”和“字段名”。'
+               ' / Use paired quotes around each filename and the field, for example “filename” and “field”.')
+_DELIMITERS = frozenset(_QUOTES) | frozenset(_QUOTES.values())
+
+
+@dataclass(frozen=True)
+class Literal:
+    start: int
+    stop: int
+    value: str
+
+
+def literals(text):
+    """Return exact spans, including the delimiters. Never repair a bad pair."""
+    spans=[]
+    start=None
+    for i,c in enumerate(text):
+        if c not in _DELIMITERS:continue
+        if start is None:
+            if c not in _QUOTES:raise Unclear(_QUOTE_HINT)
+            start=i
+        else:
+            value=text[start+1:i]
+            if c!=_QUOTES[text[start]] or not value or not value.isprintable():
+                raise Unclear(_QUOTE_HINT)
+            spans.append(Literal(start,i+1,value))
+            start=None
+    if start is not None:raise Unclear(_QUOTE_HINT)
+    return spans
+
+
+def _list_commas(text):
+    """Only a comma bounded by two whole file literals can be a list join."""
+    # Preserve the original offsets and never interpret punctuation inside
+    # a title or between an action and an operand as a new source.
+    if not (',' in text or '，' in text):return text
+    spans=literals(text)
+    chars=list(text)
+    for left,right in zip(spans,spans[1:]):
+        between=text[left.stop:right.start]
+        if (between.strip() in (',','，') and '\n' not in between and '\r' not in between
+                and re.fullmatch(_STEM,left.value,re.I) and re.fullmatch(_STEM,right.value,re.I)):
+            clause=re.split(r'[，,。；;\r\n]',text[:left.stop])[-1].strip()
+            if any(rule.search(clause) for rule in (_REQUEST_FILE,_CREATE_NAME,_NAMED,_DEST)):
+                continue
+            chars[left.stop+between.index(between.strip())]='、'
+    return ''.join(chars)
 
 
 def possible(goal):
@@ -197,7 +246,7 @@ def _clauses(goal):
     # Adjacent names in a labelled list can be comma separated. Do not turn
     # an instruction that happens to end with a filename into a new input.
     parts=[]
-    for chunk in re.split(r'[。；;\r\n]+|(?<=吗？)|(?<=吗\?)',goal.strip()):
+    for chunk in re.split(r'[。；;\r\n]+|(?<=吗？)|(?<=吗\?)',_list_commas(goal.strip())):
         chunk=chunk.rstrip().removesuffix('.')
         line=[]
         for raw in re.split('[，,]',chunk):

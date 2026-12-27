@@ -1085,6 +1085,7 @@ let agreementEdit=null;
 // conversation text are content, never a language selector.
 const agreementNotices=new Map([
  ['条件不完整或有其他要求。请分开说明来源、核对字段、一致条件和新文件名。','Review sources, field, condition and destination.'],
+ ['请给每个文件名和核对字段分别加上成对的引号，例如“文件名”和“字段名”。','Use paired quotes around each filename and the field, for example “filename” and “field”.'],
  ['请明确列出 2 至 6 份不同的 TXT 或 Markdown 原件。','Name two to six distinct TXT or Markdown sources.'],
  ['请明确指定要核对的一个字段。','Specify one field to compare.'],
  ['请明确指定一个不同于原件的新文件名。','Specify one new filename distinct from the sources.'],
@@ -1107,22 +1108,77 @@ function agreementDraft(r){
  const text=r.text.trimEnd();
  return text+(text.endsWith('。')?'':'。')+r.gap.clause
 }
-// Only accept the fixed Chinese form reconstructed from the quoted names
-// in this turn. The suggestion itself never becomes a command or HTML.
+// Match the destination cues in assist.py. Establish all roles from the
+// original request alone, never by trying different files as the output.
+const agreementTarget=/(?:(?:新建|创建|建立|另建|建个|建(?=一个|一份|个|新文件)|生成|写入|写到|写进|写至|存入|另存为|保存为|保存到|输出到)(?:一个|一份|个)?(?:新文件)?(?:名为|叫做?|命名为)?|新文件(?:名)?(?:叫|为|是|名为|[：:])?)$/u;
+const agreementQuotes={'「':'」','“':'”','‘':'’','《':'》','"':'"','\x60':'\x60'};
+function agreementRoles(text){
+ if([...text].length>600)return null;
+ const marks=Array.from(text.matchAll(/[「」“”‘’《》"\x60]/gu));
+ if(marks.length<8||marks.length>16||marks.length%2)return null;
+ const sources=[],names=new Set();
+ let target='',field='',lastSource=0,end=0,surrounding='';
+ // Every delimiter must belong to exactly one pair. In particular, never
+ // skip broken or nested quotes to find a convenient subset of literals.
+ for(let i=0;i<marks.length;i+=2){
+  const a=marks[i],b=marks[i+1];
+  if(agreementQuotes[a[0]]!==b[0])return null;
+  const value=text.slice(a.index+1,b.index),prefix=text.slice(0,a.index).trimEnd();
+  const role=agreementTarget.exec(prefix);
+  // Exclude only the matched destination cue (e.g. 创建一份叫做) from source counts.
+  surrounding+=text.slice(end,role?.index??a.index)+' ';
+  end=b.index+1;
+  const output=role||(/(?:叫|名为)$/u.test(prefix)&&text.slice(end).trimStart().startsWith('的新文件'));
+  if(!/\.(txt|md)$/i.test(value)){
+   if(output||field||!/^[A-Za-z\u3400-\u9fff][\p{L}\p{N}_ -]{0,39}$/u.test(value))return null;
+   field=value;continue
+  }
+  if(!local57(value)||[...value.slice(0,value.lastIndexOf('.'))].length>60)return null;
+  const key=value.normalize('NFKC').toLowerCase().replace(/ß/g,'ss').replace(/ς/g,'σ');
+  if(names.has(key)||/^(?:con|prn|aux|nul|lpt\d|com\d) *\./.test(key))return null;
+  names.add(key);
+  if(output){
+   if(target)return null;
+   target=value
+  }else{
+   if(lastSource&&!/^[\s、，,]*(?:和|与|及|以及|跟|还有)?\s*$/u.test(text.slice(lastSource,a.index)))return null;
+   if(/(?:新建|生成|写入|写进|写到|存到|另存为|输出到|保存为|创建|名为|叫)(?:一个|一份|到)?$/u.test(prefix))return null;
+   sources.push(value);lastSource=end
+  }
+ }
+ if(!field||!target||sources.length<2||sources.length>6)return null;
+ // Reject unquoted filenames, unsupported delimiters and conflicting counts.
+ surrounding+=text.slice(end);
+ if(/[^\u3400-\u9fff0-9\s，。、！？,；：:;?!]/u.test(surrounding))return null;
+ const counts={二:2,两:2,三:3,四:4,五:5,六:6};
+ for(const [,n] of surrounding.matchAll(/([一二两三四五六七八九十\d]+)(?:份|个文件|个文档|个原件|边|处)/gu)){
+  if(counts[n]!==sources.length&&n!==String(sources.length))return null
+ }
+ return {sources,field,target}
+}
 function checkedAgreement(r,draft){
  const limit=$('#prompt').maxLength;
- if(typeof draft!=='string'||!draft||limit>=0&&draft.length>limit)return '';
- const names=Array.from(r.text.matchAll(/「([^「」\r\n]+)」/gu),m=>m[1]);
- const files=names.filter(name=>/\.(txt|md)$/i.test(name));
- const fields=names.filter(name=>!files.includes(name));
- if(files.length<3||files.length>7||fields.length!==1||!files.every(local57)||
-    files.some((name,i)=>files.slice(0,i).some(other=>same57(name,other))))return '';
- for(const target of files){
-  const sources=files.filter(name=>name!==target).map(name=>'「'+name+'」').join('、');
-  const text='读取'+sources+'，核对「'+fields[0]+'」，仅当原值完全相同时，写入新文件「'+target+'」，只写原值。';
-  if(draft===text)return text
- }
- return ''
+ if(typeof draft!=='string'||!draft||limit>=0&&draft.length>limit)return null;
+ const roles=agreementRoles(r.text.trim());
+ if(!roles)return null;
+ const {sources,field,target}=roles;
+ const expected='读取'+sources.map(n=>'「'+n+'」').join('、')+'，核对「'+field+'」，仅当原值完全相同时，写入新文件「'+target+'」，只写原值。';
+ return draft===expected?{...roles,draft:expected}:null
+}
+function agreementSummary({sources,field,target,draft}){
+ const t=ui31,literal=value=>'<bdi>'+esc(value)+'</bdi>';
+ const row=(label,value)=>'<dt>'+label+'</dt><dd>'+value+'</dd>';
+ return '<div class="note agreementReview" role="status"><b>'+t('待核对的建议','Suggested request')+'</b>'+
+  '<dl id="agreementRoles">'+
+   row(t('来源','Sources'),sources.map(literal).join(t('、',', ')))+
+   row(t('字段','Field'),literal(field))+
+   row(t('条件','Condition'),t('所有来源的原值完全相同时才新建。','Create only if the original values match exactly across all sources.'))+
+   row(t('新文件','New file'),literal(target))+
+   row(t('正文','Contents'),t('只写一次原值。','Write the original value once and nothing else.'))+
+  '</dl><div class="pre" id="agreementDraft" lang="zh-CN">'+esc(draft)+'</div><small>'+
+  t('请对照原请求核对以上内容。确认后可填入空白草稿，再手动发送并审批新计划。填入草稿不会新建文件。',
+    'Check these details against your request. Fill the empty draft, then send it yourself and approve the new plan. Filling the draft creates no file.')+
+  '</small></div>'
 }
 function clearAgreement(){
  clearTimeout(agreementEdit?.timer);
@@ -1155,11 +1211,9 @@ function agreementActions(message){
  if(!r?.error||r.bubble!==message||busy&&!r.expired)return '';
  if(r.reviewing)return '<small id="agreementActions" role="status">'+t('正在本机整理请求…','Preparing a suggestion locally…')+'</small>';
  const action=(id,text)=>btn('editAgreement',text,'','','type="button" data-id="'+r.request+'" id="'+id+'"');
- const review=r.suggestion?'<div class="note" role="status"><b>'+t('待核对的建议','Suggested request')+
-  '</b><div class="pre" id="agreementDraft">'+esc(r.suggestion)+'</div><small>'+
-  t('请对照上方原请求，核对来源、字段、新文件名和全部一致的条件。填入后请自行发送并重新审批。遇到出入可编辑原请求。',
-    'Compare the sources, field, new filename and match condition with your request above. Review the draft, send it yourself and approve the new plan.')+
-  '</small></div>':r.failed?'<div role="status">'+t('未获得可核对的建议，可编辑原请求。','No suggestion available. You can edit your original request.')+'</div>':'';
+ const review=r.suggestion?agreementSummary(r.suggestion):r.failed?'<div class="note agreementReview" role="status">'+
+  t('未获得可核对的建议。请编辑原请求，给每个来源文件名、字段名和新文件名分别加上成对的引号，并说明仅当所有原值完全相同时才新建，只写一次原值。',
+    'No suggestion available. Edit your original request. Quote each source filename, the field and the new filename separately. Specify that all values must match exactly before creating the file and writing only the original value once.')+'</div>':'';
  return '<div id="agreementActions">'+review+'<div class="actionline">'+
   action('editAgreement',t('编辑原请求','Edit original request'))+
   (r.gap?action('fillAgreement',t(...r.gap.label)):r.token?action('reviewAgreement',t('本机模型整理','Suggest with local model')):
@@ -1200,7 +1254,13 @@ function editOriginalRequest(ev,button){
  }
  const fill=button===$('#fillAgreement')&&r.gap;
  if(fill)p.value=agreementDraft(r);
- else if(button===$('#useAgreement')&&r.suggestion&&!busy)p.value=r.suggestion;
+ else if(button===$('#useAgreement')&&r.suggestion&&!busy){
+  const draft=r.suggestion.draft;
+  if(r.bubble.text.trim()!==r.text.trim()||!checkedAgreement(r,draft)||$('#agreementDraft')?.textContent!==draft){
+   r.received=null;finishAgreement(r);draw();return
+  }
+  p.value=draft
+ }
  else if(button===$('#editAgreement'))p.value=r.text;
  else return;
  clearAgreement();

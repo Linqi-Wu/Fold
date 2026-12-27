@@ -28,9 +28,12 @@ def request(m):
     except ValueError:
         # A quoted field before the list of sources may resemble an inline
         # body. An unresolved condition can only produce an edit prompt.
-        if 'attachments' not in m and type(m.get('text')) is str and m['text'].count('「')>=4:
+        if 'attachments' not in m and type(m.get('text')) is str:
             import binding61,project56
-            if project56.agreement(m['text'].strip()):
+            from agreement import literals, Unclear
+            try:quoted=literals(m['text'])
+            except Unclear:quoted=[]
+            if len(quoted)>=4 and project56.agreement(m['text'].strip()):
                 return None
             binding61.check_quoted(m['text'].strip())
         raise

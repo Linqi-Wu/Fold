@@ -58,9 +58,13 @@ In an ordinary Smart chat, **Edit original request** can restore an incomplete c
 2. 逐项核对原文和建议中的来源、字段、新文件名、一致条件和正文。若任何限制丢失，请编辑原请求。点击「填入空白草稿」后仍可修改。
 3. 自行发送并检查新的待审计划。未审批时不会执行该计划。
 
-仅支持普通智能对话中的部分中文请求。将每个来源、新文件名和唯一字段分别放入「」中，来源应连续列出。需要由折页启动的本机规划模型。使用外部接口、轮换加载、临时对话、附件或排队时不提供此建议。按钮短时有效且只能请求一次。若无法核实模型的理解，仍可以手动编辑。
+仅支持普通智能对话中的部分中文请求。将各个来源、新文件名和唯一字段分别用成对的引号标明。不同名称可混用「」、“”、‘’、《》、英文双引号和反引号。请连续列出所有来源，避免引号嵌套。整理时折页会核对来源顺序和输出文件名，并从引号外的原文确认一致条件和原值要求。请自行核对其余限制，尤其是何时可以读取或新建文件。
 
-**Suggest with local model** is optional. It uses only the current request with explicit Chinese corner quotes and an app-managed local planner. No file contents or history are included. Compare the original message and the proposed wording, especially constraints and file roles. Choose **Fill empty draft** only if they match. Send the request yourself and review the plan separately. The offer expires and cannot be reused. External endpoints, rotating models, temporary chats, attachments and queued turns are excluded.
+需要由折页启动的本机规划模型。使用外部接口、轮换加载、临时对话、附件或排队时不提供此建议。按钮短时有效且只能请求一次。规划模型或连接发生变化时，请重新提交请求。若无法核实模型的理解，仍可以手动编辑。
+
+**Suggest with local model** is optional. It uses only the current Chinese request and an app-managed local planner. No file contents or history are included. List sources together and quote each name and field separately. You can mix matched pairs of 「」, “”, ‘’, 《》, straight double quotes and backticks. Avoid nesting. Fold checks source order, the target and wording outside the quotes for the comparison and copy requirements.
+
+Compare the five details and the proposed wording with your request, including any restrictions. Choose **Fill empty draft** only if they match. Send the request yourself and review the plan separately. The offer expires, cannot be reused and is tied to the same planner session. External endpoints, rotating models, temporary chats, attachments and queued turns are excluded.
 
 ### 只补充缺少的一项
 

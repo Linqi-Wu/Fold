@@ -55,7 +55,7 @@ def check_agreement(page,lang):
     # Use the actual host notices and an unrelated synthetic request. Changing
     # the interface language must never change the submitted text or draft.
     sample='核对「素锦.txt」和「青纱.md」的「纬线 / code」，写入「绢样.txt」。'
-    for notice in (notices['_HINT'],notices['_SOURCES'],*notices['_MESSAGES'].values(),
+    for notice in (notices['_HINT'],notices['_QUOTE_HINT'],notices['_SOURCES'],*notices['_MESSAGES'].values(),
                    '请先替换草稿里的占位文字。 / Replace the draft placeholders first.'):
         finish(dict(begin(text=sample),text=notice))
         assert bubble.text_content()==notice.split(' / ')[lang=='en'] and not toast.count()
@@ -183,6 +183,20 @@ def check_agreement(page,lang):
     review=page.locator('.bubble.mine #reviewAgreement')
     use=page.locator('.bubble.mine #useAgreement')
     suggestion=page.locator('#agreementDraft')
+    roles=page.locator('#agreementActions #agreementRoles')
+    note=page.locator('#agreementActions .agreementReview')
+
+    def check_summary(names,field='箱码',target='结果.txt'):
+        zh=lang=='zh'
+        assert roles.is_visible() and suggestion.is_visible() and not review.count()
+        assert roles.locator('dt').all_text_contents()==(
+            ['来源','字段','条件','新文件','正文'] if zh else ['Sources','Field','Condition','New file','Contents'])
+        assert roles.locator('dd').all_text_contents()==[
+            ('、' if zh else ', ').join(names),field,
+            '所有来源的原值完全相同时才新建。' if zh else 'Create only if the original values match exactly across all sources.',
+            target,'只写一次原值。' if zh else 'Write the original value once and nothing else.']
+        assert ('手动发送并审批新计划' if zh else 'send it yourself and approve the new plan') in note.inner_text()
+        assert page.evaluate("sent.map(m=>m.action).join(',')==='ask,reviewAgreement'")
 
     def offer(text=request_text,**patch):
         error=dict(begin(text=text),reviewToken=token,text=notices['_HINT'])
@@ -192,11 +206,11 @@ def check_agreement(page,lang):
 
     def start_review(text=request_text):
         error=offer(text)
-        assert review.inner_text()==('本机模型整理' if lang=='zh' else 'Suggest with local model')
+        assert review.count()==1 and review.inner_text()==('本机模型整理' if lang=='zh' else 'Suggest with local model'),text
         page.evaluate("$('#reviewAgreement').click()")
         assert page.evaluate('sent.length===1')
         review.click(timeout=4000)
-        assert not review.count() and not use.count() and not prompt.input_value()
+        assert not review.count() and not use.count() and not roles.count() and not prompt.input_value()
         payload=dict(request61=error['request61'],thread47=error['thread47'],reviewToken=token)
         assert page.evaluate('sent.slice(1)')==[dict(action='reviewAgreement',**payload)]
         page.evaluate("receive({type:'busy',value:true,phase:'review'})")
@@ -206,7 +220,7 @@ def check_agreement(page,lang):
     def finish_review(reply=None):
         if reply is not None:
             page.evaluate('m=>receive(m)',reply)
-            assert not use.count()
+            assert not use.count() and not roles.count()
         page.evaluate("receive({type:'busy',value:false,phase:''})")
 
     for value in ('a'*31,'a'*33,'A'*32,'q'*32,[token],None):
@@ -230,6 +244,7 @@ def check_agreement(page,lang):
     page.locator('#mode').focus()
     finish_review(reply)
     assert suggestion.text_content()==draft and request_text in page.locator('.bubble.mine').inner_text()
+    check_summary(['北仓.txt','南仓.md'])
     assert use.is_disabled() and edit.is_disabled() and prompt.input_value()=='手头的草稿'
     assert page.evaluate("document.activeElement===$('#mode')")
     prompt.fill('')
@@ -241,7 +256,7 @@ def check_agreement(page,lang):
     assert prompt.input_value()==draft and page.evaluate("document.activeElement===$('#mode')")
     assert not toast.count() and not page.locator('#agreementSlot').count()
     page.evaluate('m=>{receive(m);draw()}',reply)
-    assert not use.count() and not edit.count() and not review.count() and not suggestion.count()
+    assert not use.count() and not edit.count() and not review.count() and not suggestion.count() and not roles.count()
     assert page.evaluate("sent.length===2&&!chat47.drafts.size&&!has57()&&!busy")
 
     six='「北仓.txt」、「南仓.md」、「东仓.md」、「西仓.txt」、「中仓.txt」、「总仓.md」'
@@ -249,19 +264,99 @@ def check_agreement(page,lang):
     expanded=draft.replace('「北仓.txt」、「南仓.md」',six)
     finish_review(dict(reply,draft=expanded))
     assert use.is_visible() and suggestion.text_content()==expanded
+    check_summary(['北仓.txt','南仓.md','东仓.md','西仓.txt','中仓.txt','总仓.md'])
     page.evaluate("post('reconnect');draw()")
-    assert not use.count() and not suggestion.count() and not prompt.input_value()
+    assert not use.count() and not suggestion.count() and not roles.count() and not prompt.input_value()
+
+    # Six different quote pairs. Only the fixed Chinese draft is adoptable.
+    mixed='“北仓.txt”、‘南仓.md’、《东仓.md》、"西仓.txt"、\x60中仓.txt\x60、「总仓.md」'
+    test_text='帮我比对'+mixed+'的“箱码”，只有原值完全相同才另建一个名为《结果.txt》的新文件，只写一次原值。'
+    reply=start_review(test_text)
+    finish_review(dict(reply,draft=expanded))
+    check_summary(['北仓.txt','南仓.md','东仓.md','西仓.txt','中仓.txt','总仓.md'])
+    assert test_text in page.locator('.bubble.mine').inner_text() and suggestion.text_content()==expanded
+    use.click(timeout=4000)
+    assert prompt.input_value()==expanded and not roles.count() and page.evaluate('sent.length===2')
+
+    for target in ('要求创建一个叫做“结果.txt”的新文件','创建一份叫做“结果.txt”',
+                   '我想要一个叫《结果.txt》的新文件','保存到"结果.txt"'):
+        text=target+'。请核对‘箱码’在「北仓.txt」以及\x60南仓.md\x60中的原值，完全相同才新建，只写一次原值。'
+        finish_review(start_review(text))
+        check_summary(['北仓.txt','南仓.md'])
+        assert use.is_enabled() and suggestion.text_content()==draft
+        edit.click(timeout=4000)
+        assert prompt.input_value()==text and not roles.count()
+    finish_review(start_review('请核对两份原件“北仓.txt”和《南仓.md》的‘箱码’，原值完全相同才新建，只写一次原值。新文件名：“结果.txt”。'))
+    check_summary(['北仓.txt','南仓.md'])
+    offer('新文件名：“结果.txt”。')
+    assert not edit.count() and not review.count() and not roles.count()
+
+    # Long unbroken literals must wrap, including next to the English labels.
+    normal_size=page.viewport_size
+    page.set_viewport_size(dict(width=560,height=720))
+    long_name='A'*60+'.txt'
+    long_field='F'*40
+    long_target='B'*60+'.md'
+    def long_literals(text):
+        return text.replace('北仓.txt',long_name).replace('箱码',long_field).replace('结果.txt',long_target)
+    reply=start_review(long_literals(request_text))
+    finish_review(dict(reply,draft=long_literals(draft)))
+    check_summary([long_name,'南仓.md'],long_field,long_target)
+    assert page.evaluate("""()=>['#agreementActions','.agreementReview','#agreementRoles','#agreementDraft',
+                                '#agreementRoles dd','#agreementActions .btn'].every(selector=>
+        Array.from(document.querySelectorAll(selector)).every(el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+1&&
+            el.getBoundingClientRect().right<=innerWidth+1))""")
+    use.click(timeout=4000)
+    assert prompt.input_value()==long_literals(draft) and page.evaluate('sent.length===2')
+    page.set_viewport_size(normal_size)
+
+    # Recheck the exact visible draft on a real click, even after rendering.
+    finish_review(start_review())
+    suggestion.evaluate("el=>el.textContent='changed after review'")
+    use.click(timeout=4000)
+    assert not prompt.input_value() and not use.count() and not roles.count() and edit.is_enabled()
+    assert page.evaluate('sent.length===2')
 
     # Missing, invalid, ungrounded and late responses leave original editing available.
-    for value in (None,'',[draft],draft.replace('箱码','新字段'),draft.replace('南仓.md','虚构.md'),
-                  draft.replace('「北仓.txt」、「南仓.md」','「南仓.md」、「北仓.txt」'),
-                  draft+'<button id="forged" data-a="send">X</button>'):
-        bad=start_review()
+    switched=draft.replace('北仓.txt','结果.txt',1).replace('新文件「结果.txt」','新文件「北仓.txt」')
+    def declined(text,value):
+        bad=start_review(text)
         finish_review(None if value is None else dict(bad,draft=value))
         page.evaluate('m=>receive(m)',bad)
         assert edit.is_enabled() and not use.count() and not review.count() and not page.locator('#forged').count()
+        assert not roles.count() and not suggestion.count() and not prompt.input_value()
+        assert ('成对的引号' if lang=='zh' else 'Quote each source filename') in note.text_content()
+        assert text in page.locator('.bubble.mine').text_content()
         edit.click(timeout=4000)
-        assert prompt.input_value()==request_text and page.evaluate('sent.length===2')
+        assert prompt.input_value()==text and page.evaluate('sent.length===2')
+
+    for value in (switched,None,'',[draft],draft.replace('箱码','新字段'),draft.replace('南仓.md','虚构.md'),
+                  draft.replace('「北仓.txt」、「南仓.md」','「南仓.md」、「北仓.txt」'),
+                  draft.replace('南仓.md」','南仓.md」、「第三份.txt」'),
+                  draft.replace('完全相同','基本相同'),draft.replace('只写原值','写两次原值'),
+                  draft+'<button id="forged" data-a="send">X</button>'):
+        declined(request_text,value)
+
+    # Simulate an incorrect offer even when the host should refuse one.
+    # Mask only the actual destination cue when counting the sources.
+    declined('请核对一份原件“北仓.txt”和《南仓.md》的‘箱码’，完全相同才创建一份叫做“结果.txt”，只写一次原值。',draft)
+    declined(request_text.replace('新文件叫','一份新文件叫'),draft)
+    print('Local agreement destination count checks OK (simulated host)',lang)
+    for text in (request_text.replace('新文件叫',''),request_text.replace('新文件叫','建'),
+                 request_text.replace('帮忙对对','核对三份原件'),
+                 request_text.replace('和','和新建'),request_text.replace('和','和“多余.txt”、'),
+                 request_text.replace('和','和多余.txt、'),request_text.replace('和','以及别读'),
+                 request_text.replace('「北仓.txt」','北仓.txt'),request_text.replace('「箱码」','箱码'),
+                 request_text.replace('箱码','“箱码”'),request_text.replace('「箱码」','“箱码」'),
+                 request_text.replace('「箱码」','「箱码」和《单号》'),request_text+'”',request_text+'\x60'):
+        declined(text,draft)
+    for old,new in (('北仓.txt','ＮORTH.txt'),('结果.txt','ＮORTH.txt')):
+        def alias(text):
+            return text.replace('南仓.md','north.TXT').replace(old,new)
+        declined(alias(request_text),alias(draft))
+    for names in ('「北仓.txt」',six+'、「最后.txt」'):
+        declined(request_text.replace('「北仓.txt」和「南仓.md」',names),draft.replace('「北仓.txt」、「南仓.md」',names))
+    print('Local agreement role checks OK (simulated host)',lang)
 
     # A hung response may expire locally. It cannot clear global host busy.
     late=start_review()
@@ -271,14 +366,10 @@ def check_agreement(page,lang):
     finish_review(late)
     assert prompt.input_value()==request_text and not use.count() and page.evaluate('sent.length===2')
 
-    # Even quoted HTML in the original and the suggestion is displayed as text.
-    literal='<b id="forged">箱码</b>'
-    reply=start_review(request_text.replace('箱码',literal))
-    escaped=draft.replace('箱码',literal)
-    finish_review(dict(reply,draft=escaped))
-    assert suggestion.text_content()==escaped and not page.locator('#forged').count()
-    edit.click(timeout=4000)
-    assert prompt.input_value()==request_text.replace('箱码',literal)
+    # Display the original as plain text. Never accept nested quotes or
+    # markup as a field, even when the reply copies the malicious literal.
+    for literal in ('<b id="forged">箱码</b>','<b id=forged>箱码</b>'):
+        declined(request_text.replace('箱码',literal),draft.replace('箱码',literal))
 
     for switch in ("""addSource57('北仓.txt');$('[data-remove57="0"]').click()""",
                    """for(const v of ['chat','smart']){$('#mode').value=v;$('#mode').onchange()}""",

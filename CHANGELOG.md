@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.13 · Windows test candidate
+
+- 中文核对请求可以混用多种成对引号。文件列表中相邻且带引号的来源可以用逗号分隔。引号不匹配时请先校正。
+- 本机模型整理后逐项展示来源、字段、一致条件、新文件和正文。折页检查来源顺序、目标文件和原文依据，建议仅在当前规划模型会话内有效。发送和审批仍需分别确认。
+- Chinese comparisons accept mixed paired quotes and comma-separated quoted source names. Correct mismatched pairs before trying again.
+- Local suggestions show five details for review. Fold checks source order, the destination and evidence in the instruction, and binds each offer to one planner session. Sending and approving remain separate steps.
+
 ## v1.0.0-alpha.12 · Windows test candidate
 
 - 核对多份文件时，可把文件和字段放在动作之前，后续再用数量和代词指明原值。只提问或只要求停写，均不足以新建文件。条件、字段或名称有歧义时请加引号并重新说明。

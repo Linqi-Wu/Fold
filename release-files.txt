@@ -328,6 +328,7 @@ tests/phase6_test.py
 tests/test_agents90.py
 tests/test_agents91.py
 tests/test_allow70.py
+tests/test_alpha10.py
 tests/test_alpha2.py
 tests/test_alpha3.py
 tests/test_alpha4.py

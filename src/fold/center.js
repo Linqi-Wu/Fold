@@ -1081,6 +1081,18 @@ const source61={serial:0,pending:null,question:''};
 // Only the live, rejected request can offer its text for editing. A saved
 // transcript, matching error text or identical new message cannot recreate it.
 let agreementEdit=null;
+// Match the complete host notice. Slashes in arbitrary errors, paths and
+// conversation text are content, never a language selector.
+const agreementNotices=new Map([
+ ['条件不完整或有其他要求。请分开说明来源、核对字段、一致条件和新文件名。','Review sources, field, condition and destination.'],
+ ['请明确列出 2 至 6 份不同的 TXT 或 Markdown 原件。','Name two to six distinct TXT or Markdown sources.'],
+ ['请明确指定要核对的一个字段。','Specify one field to compare.'],
+ ['请明确指定一个不同于原件的新文件名。','Specify one new filename distinct from the sources.'],
+ ['请明确新文件是否只写原值。','Confirm whether to write only the original value.'],
+ ['请明确所有原件的字段原值完全一致时才新建。','Require exact agreement across all sources.'],
+ ['请先替换草稿里的占位文字。','Replace the draft placeholders first.']
+].map(pair=>[pair.join(' / '),pair]));
+let agreementSlot=null;
 // The bridge can identify a missing part. Only these local Chinese clauses
 // enter the draft, including when the controls are shown in English.
 const agreementGaps=new Map([
@@ -1192,12 +1204,12 @@ function editOriginalRequest(ev,button){
  else if(button===$('#editAgreement'))p.value=r.text;
  else return;
  clearAgreement();
- renderSources57();
  if(fill&&r.gap.slot){
   const start=p.value.lastIndexOf(r.gap.slot);
   p.setSelectionRange(start,start+r.gap.slot.length);
-  notify(ui31(...r.gap.hint))
+  agreementSlot={gap:r.gap,epoch:r.epoch,folder:r.folder}
  }
+ renderSources57()
 }
 // A pointer click can restore the text without taking focus from the editor.
 document.addEventListener('mousedown',ev=>{
@@ -1356,7 +1368,7 @@ $('#prompt').addEventListener('input',()=>{
  if(source61.pending)source61.pending.edited=true;
  if(source57.pending)source57.pending.edited=true;
  if(busy&&(retry71?.report||retry71?.naming78||retry71?.missing82))retry71.edited=true;
- if(source61.question||retry71)renderSources57();
+ if(source61.question||retry71||agreementSlot)renderSources57();
  else refreshRoute88()
 });
 // A saved excerpt, prior answer or list of files alone cannot enable a follow-up.
@@ -1440,6 +1452,13 @@ function renderSources57(){
  if(files.length>1||source57.reselect||source57.reuse)html+='<button type="button" class="clear57" data-remove57="all">'+
   (source57.reuse?t('取消沿用','Cancel reuse'):t('清除来源','Clear sources'))+'</button>';
  html=waitingName71()?nameHint71():pickerHint61()+reuseLabel59()+html;
+ // Keep placeholder instructions above the draft until the slot is replaced.
+ const slot=agreementSlot;
+ if(slot){
+  if(html||page!=='chat'||selected||busy||stopped92||!smart57()||chat47.epoch!==slot.epoch||
+     store.folder!==slot.folder||!$('#prompt').value.includes(slot.gap.slot))agreementSlot=null;
+  else html='<small id="agreementSlot" role="status">'+esc(t(...slot.gap.hint))+'</small>'
+ }
  if(!html&&parked&&parked.folder===store.folder)html='<button type="button" data-restore57>'+t('恢复未发送的草稿','Restore unsent draft')+'</button>';
  // Metrics refresh often. Preserve focus and scroll when the list hasn't changed.
  if(box._html57!==html){box.innerHTML=html;box._html57=html;box.hidden=!html}
@@ -2018,12 +2037,15 @@ function receive(m){
     if(m.editAgreement===true&&busy&&r&&source61.pending===r&&r.request===m.request61&&
        r.id===m.thread47&&messages.at(-1)===r.bubble){
      r.error=error;
+     error.agreementNotice=agreementNotices.get(m.text);
      r.gap=agreementGaps.get(m.agreementGap);
      const limit=$('#prompt').maxLength;
      if(r.gap&&limit>=0&&agreementDraft(r).length>limit)r.gap=null;
      if(!r.gap&&typeof m.reviewToken==='string'&&/^[0-9a-f]{32}$/.test(m.reviewToken))r.token=m.reviewToken
     }
-    messages.push(error);draw(true)
+    messages.push(error);draw(true);
+    // The live clarification is already visible. Leave unrelated alerts alone.
+    if(error.agreementNotice&&agreementEdit===r)break
    }
    notify(m.text,true);break;
  case 'metrics':
@@ -2254,7 +2276,7 @@ function chatBody47(){
    return '<button class="job47" data-h47="task" data-chat="'+m.job+'">'+ic('flow')+'<span>'+t('任务 #','Task #')+m.job+'</span>'+(job?tag(job):'')+'<span>'+esc(taskGuidance(job)||t('查看任务与结果','View task and result'))+'</span>'+ic('arrow')+'</button>'
   }
   if(m.user)return '<div class="bubble mine">'+esc(m.text)+agreementActions(m)+'</div>';
-  return '<div class="msg">'+logo+'<div class="bubble theirs">'+esc(m.text)+'</div></div>'+controls48(m)
+  return '<div class="msg">'+logo+'<div class="bubble theirs">'+esc(m.agreementNotice?t(...m.agreementNotice):m.text)+'</div></div>'+controls48(m)
  }).join('')
 }
 function sendChat47(text,mode,inline=false){

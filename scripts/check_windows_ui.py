@@ -1,6 +1,7 @@
 """Check both locales offline using the Windows assets and a simulated host."""
 from pathlib import Path
 import re
+import runpy
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]/'src'/'fold'
@@ -22,6 +23,9 @@ def check_agreement(page,lang):
     prompt=page.locator('#prompt')
     edit=page.locator('.bubble.mine #editAgreement')
     fill=page.locator('.bubble.mine #fillAgreement')
+    bubble=page.locator('.bubble.theirs')
+    toast=page.locator('#toast.show')
+    notices=runpy.run_path(str(ROOT/'agreement.py'))
     page.evaluate("""()=>{
         window.chrome=window.chrome||{};
         window.sent=[];
@@ -39,7 +43,7 @@ def check_agreement(page,lang):
         request,=page.evaluate("sent.filter(m=>m.action==='ask')")
         assert request['mode']=='smart' and request['preview']==preview
         return dict(type='error',editAgreement=True,request61=request['request61'],thread47=request['thread47'],
-                    text='请明确新文件是否只写原值。 / Confirm whether to write only the original value.')
+                    text=notices['_BODY'])
 
     def finish(error):
         page.evaluate("""error=>{
@@ -47,6 +51,20 @@ def check_agreement(page,lang):
             if($('#agreementActions'))throw Error('Premature edit button');
             receive({type:'busy',value:false,phase:''})
         }""",error)
+
+    # Use the actual host notices and an unrelated synthetic request. Changing
+    # the interface language must never change the submitted text or draft.
+    sample='核对「素锦.txt」和「青纱.md」的「纬线 / code」，写入「绢样.txt」。'
+    for notice in (notices['_HINT'],notices['_SOURCES'],*notices['_MESSAGES'].values(),
+                   '请先替换草稿里的占位文字。 / Replace the draft placeholders first.'):
+        finish(dict(begin(text=sample),text=notice))
+        assert bubble.text_content()==notice.split(' / ')[lang=='en'] and not toast.count()
+        assert page.locator('.bubble.mine').text_content().startswith(sample) and edit.is_enabled()
+    prompt.fill('D:/样本 / custom')
+    for choice in ('en' if lang=='zh' else 'zh',lang):
+        page.evaluate("choice=>receive({type:'language31',choice,system:'zh'})",choice)
+        assert bubble.text_content()==notice.split(' / ')[choice=='en'] and not toast.count()
+        assert prompt.input_value()=='D:/样本 / custom' and edit.is_disabled()
 
     # A later draft survives the error. Clearing it makes recovery possible.
     for preview in (False,True):
@@ -81,7 +99,7 @@ def check_agreement(page,lang):
     )
     for key,text,clause,zh,en,slot,replacement in gaps:
         error=begin(preview=True,text=text)
-        error.update(agreementGap=key,text='请补充一项条件。 / Complete the missing requirement.')
+        error.update(agreementGap=key,text=notices['_MESSAGES'][key])
         prompt.fill('保留这份草稿')
         finish(error)
         assert edit.is_disabled() and fill.is_disabled() and prompt.input_value()=='保留这份草稿'
@@ -94,16 +112,32 @@ def check_agreement(page,lang):
         assert page.evaluate('selector=>document.activeElement===$(selector)',active)
         expected=text.rstrip().removesuffix('。')+'。'+clause
         assert prompt.input_value()==expected and not edit.count() and not fill.count()
+        slot_hint=page.locator('#agreementSlot')
+        assert not toast.count() and slot_hint.count()==int(bool(slot))
         if slot:
             selected=prompt.evaluate('p=>p.value.slice(p.selectionStart,p.selectionEnd)')
-            assert selected==slot and slot in page.locator('#toast').text_content()
-            assert ('替换' if lang=='zh' else 'Replace') in page.locator('#toast').text_content()
-            if active=='#prompt':
-                page.keyboard.insert_text(replacement)
-                assert prompt.input_value()==expected.replace(slot,replacement)
+            assert selected==slot and slot in slot_hint.text_content()
+            assert ('替换' if lang=='zh' else 'Replace') in slot_hint.text_content()
+            assert slot_hint.bounding_box()['y']+slot_hint.bounding_box()['height']<=prompt.bounding_box()['y']
+            prompt.focus()
+            page.keyboard.insert_text(replacement)
+            assert prompt.input_value()==expected.replace(slot,replacement) and not slot_hint.count()
         page.evaluate('draw()')
         assert not edit.count() and not fill.count()
         assert page.evaluate("sent.length===1&&!chat47.drafts.size&&!has57()&&!busy&&$('#preview').checked")
+
+    # A notice is localized only on the live, correlated error. Other errors,
+    # path separators, quoted messages and independent alerts stay intact.
+    path='无法读取 D:/衣料/青纱.md / Access denied'
+    for patch in (dict(text=path),dict(editAgreement=False),dict(request61=0)):
+        error={**begin(text=notices['_HINT']),**patch}
+        finish(error)
+        assert bubble.text_content()==toast.text_content(timeout=1000)==error['text']
+        assert page.locator('.bubble.mine').text_content().startswith(notices['_HINT'])
+    finish(begin())
+    assert edit.is_enabled() and toast.text_content(timeout=1000)==error['text']
+    # Clear only the simulated independent alert between scenarios.
+    page.evaluate("clearTimeout(toastTimer);$('#toast').className=''")
 
     # The original request is always an independent choice. Unknown values
     # and non-string values never select a clause.
@@ -151,7 +185,7 @@ def check_agreement(page,lang):
     suggestion=page.locator('#agreementDraft')
 
     def offer(text=request_text,**patch):
-        error=dict(begin(text=text),reviewToken=token)
+        error=dict(begin(text=text),reviewToken=token,text=notices['_HINT'])
         error.update(patch)
         finish(error)
         return error
@@ -186,7 +220,10 @@ def check_agreement(page,lang):
     prompt.fill('')
     assert review.is_enabled()
 
+    # Isolate this regression from prior tests of generic error notifications.
+    page.evaluate("clearTimeout(toastTimer);$('#toast').className=''")
     reply=start_review()
+    assert not toast.count() and bubble.text_content()==notices['_HINT'].split(' / ')[lang=='en']
     for patch in (dict(request61=0),dict(thread47='d'*32),dict(reviewToken='b'*32)):
         page.evaluate('m=>receive(m)',{**reply,**patch,'draft':''})
     prompt.fill('手头的草稿')
@@ -202,6 +239,7 @@ def check_agreement(page,lang):
     page.locator('#mode').focus()
     use.click(timeout=4000)
     assert prompt.input_value()==draft and page.evaluate("document.activeElement===$('#mode')")
+    assert not toast.count() and not page.locator('#agreementSlot').count()
     page.evaluate('m=>{receive(m);draw()}',reply)
     assert not use.count() and not edit.count() and not review.count() and not suggestion.count()
     assert page.evaluate("sent.length===2&&!chat47.drafts.size&&!has57()&&!busy")

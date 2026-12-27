@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.10 · Windows test candidate
+
+- 核对同一字段时，支持先说字段、先列原件或把核对动作放在句末。检查「二者」「三者」等数量与文件清单是否一致，避免把代词误当成字段名。仍需审批新建计划。
+- 条件核对的常见补充提示按界面语言显示，去掉遮挡输入区的重复提示。对话模型会收到当前所选模式的说明，帮助区分本次文字回复和工作台能执行的操作。
+- A conditional copy can now identify quoted roles in more Chinese word orders. Collective references must match the number of sources. Creation still requires approval.
+- Common clarification prompts follow the selected locale and no longer cover the composer with duplicate alerts. Chat guidance distinguishes the current response from actions available in Smart mode.
+
 ## v1.0.0-alpha.9 · Windows test candidate
 
 - 部分条件核对请求可以点「本机模型整理」。建议与原文并列显示，由用户选择是否填入空白草稿。请求中没有明确给出的字段或文件不会加入草稿。

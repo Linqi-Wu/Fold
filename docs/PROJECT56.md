@@ -6,6 +6,16 @@
 
 > 读取东库.txt、西库.md，核对箱号，仅当完全相同时，写入新文件 复核结果.txt，只写原值。
 
+字段和文件名都加引号时，也可以先说要查的字段，或把核对动作放在最后。
+
+> 核对「箱号」在「东库.txt」和「西库.md」中的值。只有两者都完全相同才新建「复核结果.txt」，正文只写原值。
+
+> 把「东库.txt」与「西库.md」里的「箱号」对一对。两份原值完全一致才新建「复核结果.txt」，只写原值。
+
+写明数量时，必须与清单中的原件数相符。若字段名本身是「前者」这类容易混淆的词，请为它加引号。遇到澄清提示时，在对话中补充所缺的信息，检查草稿后重新发送。
+
+For Chinese requests with quoted names, you can put the field before the files or the comparison verb at the end. A stated source count must match the list. Check the sources and proposed destination before approving.
+
 也可以先说明目标文件，再给出条件。若字段名容易与“都”“均”等字混淆，请把字段名单独放在引号中，或分句说明。
 
 > 新建「复核结果.txt」的前提是东库.txt和西库.md的箱号完全一致。只写原值，否则不要保存。

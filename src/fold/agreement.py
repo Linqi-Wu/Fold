@@ -8,12 +8,33 @@ from dataclasses import dataclass, field
 
 _QUOTES = {'「':'」','“':'”','"':'"','《':'》','\x60':'\x60','‘':'’'}
 _STEM = r'[\w（）() \-]{1,64}\.(?:txt|md)'
-_REF = '(?:'+'|'.join(a+_STEM+b for a,b in _QUOTES.items())+r'|[\w（）()\-]{1,64}\.(?:txt|md))'
+
+
+def _quoted(pattern):
+    return '(?:'+'|'.join(a+pattern+b for a,b in _QUOTES.items())+')'
+
+
+_QUOTED_FILE = _quoted(_STEM)
+_REF = '(?:'+_QUOTED_FILE+r'|[\w（）()\-]{1,64}\.(?:txt|md))'
 _JOIN = r'(?:(?<=[」”》’"])\s*(?=[「“《‘"])|\s*(?:、|以及|和|与|及|跟)\s*)'
 _LIST = re.compile(r'(?P<names>'+_REF+'(?:'+_JOIN+_REF+r'){1,5})(?P<tail>.*)',re.I)
 _ENTRY = re.compile(r'(?:^|'+_JOIN+')('+_REF+')',re.I)
 _FILE = re.compile(_REF,re.I)
 _COMPARE = r'(?:核对|核查|核验|核实|确认|比对|对比|比较|检查|校对|对一下|比一比|对一对|看看)(?:一下)?'
+# Accept alternate word orders only when both ends of every literal are
+# visible. A verb or preposition inside a title is never a split point.
+_LABEL = _quoted(r'[A-Za-z\u3400-\u9fff][\w -]{0,39}')
+_GROUP = r'(?P<names>'+_QUOTED_FILE+'(?:'+_JOIN+_QUOTED_FILE+r'){1,5})'
+_PLACE = r'(?:中|里面|里|内|上)'
+_SEQUENCE = r'(?:先|再)?(?:逐一|逐份|分别)?'
+_INSPECT = _SEQUENCE+_COMPARE
+_LABEL_FIRST = re.compile(_INSPECT+r'\s*(?P<label>'+_LABEL+r')\s*在\s*'+_GROUP+
+                          r'\s*'+_PLACE+r'(?:的(?:原值|原始值|值|取值))?',re.I)
+_VERB_LAST = re.compile(r'(?:先)?(?:将|把)\s*'+_GROUP+r'\s*'+_PLACE+r'?的\s*(?P<label>'+
+                        _LABEL+r')\s*'+_INSPECT,re.I)
+_READ_GROUP = re.compile(r'(?:先)?(?:读|读取|查看|查阅)\s*'+_GROUP,re.I)
+_CHECK_GROUP = re.compile(_INSPECT+r'\s*'+_GROUP+r'\s*'+_PLACE+r'?的\s*(?P<label>'+_LABEL+r')',re.I)
+_CHECK_LABEL = re.compile(_INSPECT+r'\s*(?P<label>'+_LABEL+r')')
 _SOURCE = re.compile(r'(?:(?:请|帮我)?(?:先|分别)?(?:只|仅)?(?:读取|根据|依据|对照|查看|使用|从|在|参考|查阅|看一下|核查|取自|查一下|比照|查对|'
                      +_COMPARE+r')|(?:来源|输入文件|原件|材料|文件)(?:是|为|用|[：:]))\s*')
 _CREATE = r'(?:新建|创建|另存为|保存为|写入|写到|生成|存为|输出到|写进|建立|输出为|填入|存入|写至|保存到|另建|建(?=个新文件|一份新文件)|(?:抄|写)(?:一次|一遍)?到|抄入)'
@@ -42,8 +63,13 @@ _TEST = re.compile(r'(?P<quantifier>全部|全都|都|均|全)?(?:完全|严格|
                    r'(?:时|后|的情况下|的话|为前提|的前提下)?$')
 _COUNT = re.compile(r'^(?:这|所有|各|每)?([二两三四五六2-6])(?:份|个|边|处)(?:文件|原件|来源|材料|记录|文档)?(?:中|里)?的?')
 _NUM = dict(zip('二两三四五六',[2,2,3,4,5,6]))
+# A collective expression is not the name of a column. Preserve quoted
+# labels even when they contain a word that normally denotes a whole set.
+_COLLECTIVE = re.compile(r'(?:[一二两三四五六七八九十百\d]+(?:者|份|边|个|处|方)|'
+                         r'双方|前者|后者|所有|全部|各自|上述|其他|其余|每一?份)')
 _EACH = re.compile(r'^(?:每份|每个|所有|各份|各个|各|全部)(?:文件|记录|原件|材料|文档|来源)(?:里|中)?的?|^(?:每份|各份)(?:写的|的)')
 _NAME_REFERENCE = r'(?:该|这个|那个|此|同一|一致的|相同的|共同的)?(?:字段的?)?(?:原值|原始值|值|字段值)'
+_COUNT_REFERENCE = re.compile(r'([二两三四五六2-6])者(?:的?'+_NAME_REFERENCE+r')?')
 _BLOCK = re.compile(
     r'禁|忽略|未授权|无权|限制|不|勿|别|无须|无需|排除|跳过|拒绝|仅用|只用|'
     r'只读|只允许|仅限|先问|等我|确认后|审批|同意|授权|如果|除非|否则|'
@@ -165,6 +191,8 @@ class _Request:
         token=re.sub(r'^(?:字段名?|栏位|列名)\s*(?=[「“《"‘\x60])','',token)
         if token[:1] in _QUOTES:
             token=re.sub(r'\s*字段$','',token)
+        elif _COLLECTIVE.search(token):
+            raise Unclear(_FIELD)
         name=_literal(token)
         if (not re.fullmatch(r'[A-Za-z\u3400-\u9fff][\w -]{0,39}',name) or name!=name.strip()
                 or _BLOCK.search(name) or _AMBIGUOUS.search(name) or self.label and self.label!=name
@@ -172,26 +200,40 @@ class _Request:
             raise Unclear(_FIELD)
         self.label=name
 
+    def expect_count(self,word):
+        count=_NUM.get(word) or int(word)
+        if self.count and count!=self.count:raise Unclear(_SOURCES)
+        self.count=count
+
     def quantity(self,text):
         """Every explicit cardinality must refer to the same set of sources."""
         if m:=_COUNT.match(text):
-            count=_NUM.get(m[1]) or int(m[1])
-            if self.count and count!=self.count:raise Unclear(_SOURCES)
-            self.count=count
+            self.expect_count(m[1])
             return text[m.end():].strip()
         return text
 
-    def input_list(self,m):
+    def sources(self,group):
         self.once('inputs')
-        names=_ENTRY.findall(m['names'])
+        names=_ENTRY.findall(group)
         if not 2<=len(names)<=6 or any(_PREFIX.search(n) for n in names):
             raise Unclear(_SOURCES)
         self.names=[_literal(n) for n in names]
+
+    def input_list(self,m):
+        self.sources(m['names'])
         return self.quantity(m['tail'].strip())
 
     def subject(self,text,testing,*,question=False):
         # Bind either "files + property" or "property + in + files".
         # A repeated mention must agree with the earlier literal label.
+        if not testing:
+            for pattern in (_LABEL_FIRST,_VERB_LAST,_CHECK_GROUP,_READ_GROUP,_CHECK_LABEL):
+                match=pattern.fullmatch(text)
+                if not match:continue
+                roles=match.groupdict()
+                if 'names' in roles:self.sources(roles['names'])
+                if 'label' in roles:self.field_name(roles['label'])
+                return
         if m:=_DECLARED_LIST.fullmatch(text):
             if m[1] and self.quantity(m[1]):raise Unclear(_SOURCES)
             group=_LIST.fullmatch(m[2])
@@ -248,6 +290,11 @@ class _Request:
         elif not testing:
             raise Unclear(_HINT)
         if testing:
+            # A stand-alone collective pronoun implies a cardinality. Do not
+            # consume a matching prefix of an unquoted field name.
+            if group:=_COUNT_REFERENCE.fullmatch(text):
+                self.expect_count(group[1])
+                return
             text=self.quantity(text)
             text=_EACH.sub('',text,count=1)
             if self.label and text in ('填的','所填的','写的','写法','内容','取值','读数','所列的值'):
@@ -345,6 +392,7 @@ class _Request:
         reference=_EACH.sub('',_COUNT.sub('',prefix,count=1),count=1)
         if (test['quantifier'] in ('都','均','全') and reference
                 and not re.fullmatch(_NAME_REFERENCE,reference)
+                and not _COUNT_REFERENCE.fullmatch(prefix)
                 and prefix[-1] not in _QUOTES.values()):
             raise Unclear(_FIELD)
         self.subject(prefix,True,question=question)
@@ -389,6 +437,18 @@ class _Request:
             return
         if _FORMAT.fullmatch(part):
             self.once(part)
+            return
+        # A labelled creation rule can accompany a separately named output.
+        # A bare condition, question or unparsed qualifier confers no action.
+        if rule:=re.fullmatch(r'新建条件\s*[：:]\s*(.+)',part):
+            condition=rule[1]
+            test=_TEST.search(condition)
+            if not test or not re.fullmatch(
+                    r'(?:所有|全部|各份|每份)(?:原件|来源|文件|记录)的(?:原值|原始值)',
+                    condition[:test.start()].strip()):
+                raise Unclear(_EQUAL)
+            self.once('output')
+            self.compare(condition,test)
             return
         if m:=_RAW.fullmatch(part):
             self.value(m['value'],True)

@@ -14,7 +14,7 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 [assembly: AssemblyTitle("折页安装程序")]
 [assembly: AssemblyProduct("折页")]
-[assembly: AssemblyFileVersion("1.0.0.9")]
+[assembly: AssemblyFileVersion("1.0.0.10")]
 
 
 internal static class UserLanguage {
@@ -26,7 +26,7 @@ internal static class UserLanguage {
 }
 internal static class Install {
     internal static string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        Payload.CpuOnly?"Fold-v1.0.0-alpha.9-CPU":"Fold-v1.0.0-alpha.9"+(Payload.Arch.Length>0?"-"+Payload.Arch:""));
+        Payload.CpuOnly?"Fold-v1.0.0-alpha.10-CPU":"Fold-v1.0.0-alpha.10"+(Payload.Arch.Length>0?"-"+Payload.Arch:""));
     internal static bool WrongPlatform;
     [DllImport("kernel32.dll",ExactSpelling=true,SetLastError=true)]
     static extern bool IsWow64Process2(IntPtr process,out ushort current,out ushort native);
@@ -240,9 +240,9 @@ internal static class Install {
         Check(Directory.Exists(desktop),UserLanguage.Pick("快捷方式目录不可用。","Shortcut folder unavailable."));
         string exe=Path.Combine(Root,@"App\Fold.exe");
         Type shell=Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046"),true);
-        string label=UserLanguage.Pick("折页 v1.0.0-alpha.9 ","Fold v1.0.0-alpha.9 ")+Payload.Arch;
+        string label=UserLanguage.Pick("折页 v1.0.0-alpha.10 ","Fold v1.0.0-alpha.10 ")+Payload.Arch;
         var choices=Payload.Arch.Length>0?new[]{label+".lnk",label+" (2).lnk",label+" (3).lnk"}:
-            new[]{UserLanguage.Pick("折页.lnk","Fold.lnk"),UserLanguage.Pick("折页（独立版）.lnk","Fold (Standalone).lnk"),UserLanguage.Pick("折页 v1.0.0-alpha.9","Fold v1.0.0-alpha.9")+(Payload.CpuOnly?" CPU":"")+".lnk"};
+            new[]{UserLanguage.Pick("折页.lnk","Fold.lnk"),UserLanguage.Pick("折页（独立版）.lnk","Fold (Standalone).lnk"),UserLanguage.Pick("折页 v1.0.0-alpha.10","Fold v1.0.0-alpha.10")+(Payload.CpuOnly?" CPU":"")+".lnk"};
         foreach(string name in choices){
             string dest=Path.Combine(desktop,name);
             if(Directory.Exists(dest))continue;
@@ -387,7 +387,7 @@ internal sealed class SetupWindow:Form {
     readonly Panel bar=new Panel();
     bool done;
     public SetupWindow(){
-        Text=UserLanguage.Pick("折页 v1.0.0-alpha.9 · 安装","Fold v1.0.0-alpha.9 · Setup")+(Payload.Arch.Length>0?" · "+Payload.Arch:"");
+        Text=UserLanguage.Pick("折页 v1.0.0-alpha.10 · 安装","Fold v1.0.0-alpha.10 · Setup")+(Payload.Arch.Length>0?" · "+Payload.Arch:"");
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.White;ForeColor=Color.FromArgb(30,30,30);
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;MinimizeBox=false;ControlBox=false;

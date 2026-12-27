@@ -163,9 +163,14 @@ class Controller:
                     prefs=self.lib.prefs(),options=OPTIONS,facts=facts,skills=recipes,hints=hints,
                     samples=[dict(id=n,stamp=t) for n,t in db.execute('select id,stamp from examples where approved=0 order by id desc')],
                     suggestions=[dict(id=ids[0],count=len(ids),desc=describe(r)) for r,ids in patterns][:8])
-    def chat(self,goal):
+    def chat(self,goal,*,smart=False):
         messages=self.dialog[-12:]+[dict(role='user',content=goal)]
-        system='你是本机桌面助手「折页」。当前为纯文字对话，没有工具或文件权限。使用简洁中文，不声称已执行操作。如需操作本地材料，请用户在控制中心选择文件并切换为自主任务。'
+        mode='智能选择' if smart else '本地问答'
+        system=(f'你是本机桌面助手「折页」。用户当前选择「{mode}」。本次回复是纯文字对话，没有工具或文件权限，'
+                '不能声称已读取文件或执行操作。简洁回答，使用用户的语言。'
+                '问到能力时，区分本次回复与折页其他功能。可在「智能选择」中指定工作区文件，'
+                '例如核对两份文本的同一字段，原值一致时提出新建文件计划，待用户审批。'
+                '不要凭空承诺可执行的操作，也不要要求切换到「自主任务」才能处理文件。')
         args=dict(model=qwen.MODEL,stream=False,temperature=.25,max_tokens=1450,
                   messages=[dict(role='system',content=system)]+messages,chat_template_kwargs={'enable_thinking':False,'reasoning_effort':'off'})
         window=self.window48 or qwen.profile.get('context',4096)
@@ -228,7 +233,7 @@ class Controller:
                     w.resume(n)
                 return ''
             if route61=='chat':
-                return self.chat(goal)
+                return self.chat(goal,smart=True)
             if mode=='smart' and self.recall48:
                 from memory48 import RECALL
                 if RECALL.search(goal) and not FORBIDDEN.search(goal) and not re.search(FILE_EXT+'|新建|创建|导出|另存|提交|发送|打开文件|生成文件',goal,re.I):
@@ -272,7 +277,7 @@ class Controller:
             if selection:
                 mode='plan'
             if mode=='chat' or (mode=='smart' and not re.search(FILE_EXT+'|文件夹|目录|自主|新建|创建|导出|另存|提交|发送|打开文件|生成文件',goal,re.I)):
-                return self.chat(goal)
+                return self.chat(goal,smart=m.get('mode','smart')=='smart')
             goal=re.sub('^(?:请)?自主(?:规划)?[：， ]*','',goal)
             if selection:
                 from routing52 import check

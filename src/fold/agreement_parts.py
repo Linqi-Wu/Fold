@@ -26,13 +26,18 @@ _SELECTIONS = tuple(re.compile(p,re.I) for p in (
 # Before a question, a bare modifier can look like part of a field name.
 _QUESTION = re.compile(_LIST+r'(?:写的|填的|记录的|标注的|'+_LOCATION+r')'+_FIELD+
                        r'(?:是否|是不是)?(?:完全|逐字|严格)?(?:对得上|一样|相同|一致)吗[？?]',re.I)
+_POLITE = re.compile(r'(?:请|帮忙|帮我|麻烦你)?(?P<selection>'+a._INSPECT+
+                     r'(?=\s|[「《“"‘\x60])\s*'+a._NAMES+
+                     r'\s*'+_LOCATION+_FIELD+r')好[么吗][？?]',re.I)
 _BASIS = re.compile(r'(?:先)?以(?=\s|[「《“"‘\x60])\s*(.+?)\s*为准')
-_SCOPE = re.compile(r'^(?:这)?(?P<count>[二两三四五六2-6])(?:处|个|份|边|者)'
-                    r'(?:文件|记录|原件|材料|文档)?(?:中|里)?的?')
-_ALL = re.compile(r'^(?:各自|每一份|每份|各份|所有|全部)(?:文件|记录|原件|材料|文档)?(?:中|里)?的?')
+_DOCUMENT = r'(?:来源文件|源文件|输入文件|来源|文件|记录|原件|材料|文档)'
+_UNIT = r'(?:处|个|份|边|者)'
+_SCOPE = re.compile(r'^(?:这)?(?P<count>[二两三四五六2-6])'+_UNIT+_DOCUMENT+r'?'+a._PLACE+r'?的?')
+_ALL = re.compile(r'^(?:各自|每一份|每份|各份|所有|全部)'+_DOCUMENT+r'?'+a._PLACE+r'?的?')
 _VALUE = re.compile(r'(?:(?:所)?(?:写|填|填写|标注|记录)(?:的|得))?(?:原值|原始值|取值|值)?')
 _REPEAT = re.compile(_FIELD+r'(?:的?(?:原值|原始值|取值|值))?')
-_MODAL = re.compile(r'(?:必须|需要|都得|均须|都要|要|得|须)$')
+_INVERTED = re.compile(_FIELD+r'在\s*(?P<scope>.+)')
+_MODAL = re.compile(r'(?:全都|全部|都|均)?(?:必须|需要|应当|要|得|须)$')
 _STRENGTH = re.compile(r'(?:逐字(?:核对|比较|比对)|(?:连)?(?:空格|标点|大小写)(?:也要|都得|也得)(?:一样|相同|算在内))')
 _LAYOUT = re.compile(r'(?:(?:末尾|结尾|最后)?(?:别|不要|不用|不|不得)(?:另)?(?:加|添加|添|带)?'
                      r'(?:换行符?|标题|字段名|别的内容|其他内容)|(?:只|仅)?写'+a._ONCE+r'(?:即可|就好|就行))')
@@ -41,12 +46,22 @@ _VERBATIM = re.compile(r'(?:只|仅)?(?:照原样|按原样|原样|原封不动�
 _TRANSFER = re.compile(r'(?P<only>只|仅)?(?:把|将)(?P<value>.+?)'
                        r'(?P<literal>照原样|按原样|原样|原封不动地?)?(?:抄录|抄|写入|写)'+a._ONCE+
                        r'(?:进去|到里面|就好|即可|就行)?')
-_VETO = re.compile(r'(?:(?:若|如果|只要|哪怕)?(?:原值)?(?:有(?:任何|一处|一个字)?(?:差别|出入|不同|差异|冲突)|'
-                   r'(?:只有)?一(?:处|份)(?:不同|不一样|不一致)|不一致|不相同|不同)|否则)'
-                   r'(?:就|也|则)?(?:到此为止|停止|(?:别|不用|不|不要)(?:写入|写|创建|新建|建|生成|保存)(?:新?文件)?了?)')
-_VETO_FIELD = re.compile(r'(?:若|如果|只要)(?P<label>'+a._LABEL+r'|[A-Za-z\u3400-\u9fff]\w{0,39})'
-                         r'有(?:出入|差别|差异|冲突|不同)')
-_QUANTITY = re.compile(r'^(?:这)?([一二两三四五六七八九十\d]+)(?:份|个|处|边|者)')
+_FRONTED = re.compile(r'(?P<value>'+a._NAME_REFERENCE+r')(?:只|仅)写入?'+a._ONCE+r'(?:即可|就好|就行)?')
+_QUANTITY = re.compile(r'^(?:这)?([一二两三四五六七八九十\d]+)'+_UNIT)
+
+# The mismatch is a separate branch. Only a complete prohibition in that
+# branch can be consumed. A following sentence is never part of the branch.
+_NEGATIVE = r'(?:不同|不(?:完全|逐字|严格)?(?:一样|相同|一致|相等|匹配|相符)|对不上|不满足)'
+_DIFFERENCE = (r'(?:(?:有|发现|存在)(?:任何|一处|一个字|一个)?(?:差别|差异|出入|不同|冲突|不一致)|'
+               r'(?:(?:只有|有|任|任意|任何)?一(?:份|处|个字))?'+_NEGATIVE+r')')
+_CONFLICT = (r'(?:否则|要不然|(?:如果|若|如|要是|只要|哪怕|一旦)?(?P<subject>[^，,]{0,96}?)'
+             +_DIFFERENCE+r'(?:时|的话)?)')
+_NO_WRITE = (r'(?:什么都)?(?:别|不要|不得|不用|不)(?:写入|写|动|创建|新建|建|生成|保存|输出|落盘)'
+             r'(?:新?文件)?了?')
+_STOP = r'(?:停止(?:交付)?|停|到此为止|算了|先搁着)'
+_VETO = re.compile(_CONFLICT+r'，?(?:文件)?(?:就|也|则|都)?(?:'
+                   +_STOP+r'(?:，(?:也)?'+_NO_WRITE+r')?|'+_NO_WRITE+r'(?:，也'+_NO_WRITE+r')?)')
+_BRANCH = re.compile(_CONFLICT)
 
 # Parse complete declarations. A caption can bind a count, a literal field
 # and a list at once. The same bindings must agree with later clauses.
@@ -73,6 +88,24 @@ def caption(text):
     match=_CAPTION.match(text)
     if match and match[0].rstrip().endswith(('是','为','如下',':','：')):
         return match
+
+
+def polite_selection(text):
+    """A courtesy question can select sources and field, never a write."""
+    return _POLITE.fullmatch(text)
+
+
+def join_veto(parts):
+    """Attach a comma-delimited stop only to its own conflict condition."""
+    joined=[]
+    for part in parts:
+        if joined and (_BRANCH.fullmatch(joined[-1]) or _VETO.fullmatch(joined[-1])):
+            branch=joined[-1]+'，'+part
+            if _VETO.fullmatch(branch):
+                joined[-1]=branch
+                continue
+        joined.append(part)
+    return joined
 
 
 def source_blocks(goal):
@@ -148,22 +181,63 @@ def selection(request, text):
     return True
 
 
-def qualifier(request, prefix):
-    """Resolve a scoped value expression without interpreting it as a new field."""
-    scope = _SCOPE.match(prefix) or _ALL.match(prefix)
-    if not scope:
+def unframe(prefix,test):
+    """A locative framing a gate cannot eat the first character of 在库.txt."""
+    if test['ending']=='为前提' and prefix.startswith('以'):
+        return prefix[1:].strip()
+    if prefix.startswith('只有在') or (prefix.startswith('在') and test['ending']=='的前提下'):
+        rest=prefix.split('在',1)[1].strip()
+        if not (_SCOPE.match(rest) or _ALL.match(rest) or rest[:1] in a._QUOTES
+                or re.fullmatch(a._NAME_REFERENCE,rest)):
+            raise a.Unclear(a._FIELD)
+        return rest
+    return prefix
+
+
+def qualifier(request,prefix,*,negative=False):
+    """Check the subject of a comparison, separately from its polarity."""
+    inverted=_INVERTED.fullmatch(prefix)
+    text=inverted['scope'] if inverted else prefix
+    scope=_SCOPE.match(text) or _ALL.match(text)
+    if inverted and not scope:return False
+    tail=text[scope.end():].strip() if scope else text
+    # Only strip a modal from a bounded operand. A bare 摘要 may never
+    # turn into a reference to a field named 摘.
+    modal=None if negative or tail==request.label else _MODAL.search(tail)
+    value=tail[:modal.start()].strip() if modal else tail
+    label=inverted['label'] if inverted else None
+    if not inverted and (repeat:=_REPEAT.fullmatch(value)):
+        label=repeat['label']
+    elif _VALUE.fullmatch(value) or re.fullmatch(a._NAME_REFERENCE,value):
+        pass
+    elif negative:
+        if inverted or not re.fullmatch(r'[A-Za-z\u3400-\u9fff]\w{0,39}',value):
+            raise a.Unclear(a._FIELD)
+        label=value
+    elif not inverted and tail==request.label:
+        if scope and scope[0].endswith(('中','里','内','上')):
+            raise a.Unclear(a._FIELD)
+    else:
+        # A failed reference cannot fall through as a newly invented field.
+        if scope or (modal and modal[0]!='要') or re.match(a._VALUE,value):
+            raise a.Unclear(a._FIELD)
         return False
-    tail = prefix[scope.end():].strip()
-    # A modal may qualify a value or a quoted label. It must never be
-    # stripped to make a different bare field match (e.g. 摘要 vs 摘).
-    repeated_bare = request.label and tail == request.label
-    value = tail if _VALUE.fullmatch(tail) else _MODAL.sub('',tail).strip()
-    if repeated:=_REPEAT.fullmatch(value):
-        request.field_name(repeated['label'])
-    elif not (_VALUE.fullmatch(value) or repeated_bare):
-        raise a.Unclear(a._FIELD)
-    if number:=scope.groupdict().get('count'):
+    if scope and (number:=scope.groupdict().get('count')):
         request.expect_count(number)
+    if label:
+        if negative:
+            request.veto_label=a._literal(label)
+        else:
+            request.field_name(label)
+    return True
+
+
+def veto(request,part):
+    match=_VETO.fullmatch(part)
+    if not match:return False
+    request.once('veto')
+    if match['subject'] and not qualifier(request,match['subject'].strip(),negative=True):
+        raise a.Unclear(a._FIELD)
     return True
 
 
@@ -173,21 +247,26 @@ def check_quantity(prefix):
             raise a.Unclear(a._SOURCES)
 
 
+def body_clause(part):
+    """Return only a complete instruction to write an unchanged value."""
+    part=re.sub(r'^(?:写入?|抄录)(?:的时候|时)','',part)
+    if raw:=a._RAW.fullmatch(part):
+        if raw['count'] and raw['after']:raise a.Unclear(a._BODY)
+        return raw['value']
+    if raw:=_VERBATIM.fullmatch(part) or _FRONTED.fullmatch(part):
+        return raw['value']
+    if once:=a._ONCE_ONLY.fullmatch(part):
+        return once[1]
+    if (transfer:=_TRANSFER.fullmatch(part)) and (transfer['only'] or transfer['literal']):
+        return transfer['value']
+
+
 def detail(request, part):
-    """Formatting, precision and a veto cannot supply a positive write gate."""
-    if _VETO.fullmatch(part):
-        request.once('veto')
-    elif conflict:=_VETO_FIELD.fullmatch(part):
-        # A field named only in a veto never selects the field to write.
-        if 'veto' in request.seen:raise a.Unclear(a._HINT)
-        request.once('conflict')
-        request.veto_label=a._literal(conflict['label'])
-    elif _STRENGTH.fullmatch(part) or _LAYOUT.fullmatch(part):
+    """Formatting or precision cannot supply a positive write gate."""
+    if _STRENGTH.fullmatch(part) or _LAYOUT.fullmatch(part):
         request.once(part)
-    elif literal:=_VERBATIM.fullmatch(part):
-        request.value(literal['value'],True)
-    elif (transfer:=_TRANSFER.fullmatch(part)) and (transfer['only'] or transfer['literal']):
-        request.value(transfer['value'],True)
+    elif value:=body_clause(part):
+        request.value(value,True)
     else:
         return False
     return True

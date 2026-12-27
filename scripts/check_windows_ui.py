@@ -230,6 +230,7 @@ def check_agreement(page,lang):
         'unavailable':('整理会话已变更或已过期。','The review session changed or expired.'),
         'service':('本机模型请求失败。','The request to the local model failed.'),
         'declined':('本机模型未给出完整建议。','The local model did not provide a complete suggestion.'),
+        'abstained':('本机模型未能确认这条请求的含义。','The local model could not confirm what this request means.'),
         'roles':('建议中的文件或字段与原请求不符。','The suggested files or field do not match your original request.'),
         'evidence':('建议的依据与原请求不符。','The evidence for the suggestion does not match your original request.'),
     }

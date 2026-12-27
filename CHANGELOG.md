@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.15 · Windows test candidate
+
+- 中文核对请求可以先说新建条件，再列出来源和字段。能识别单独说明的冲突停写要求，并核对原件数量。
+- 本机模型可明确放弃整理。若提供建议，折页分别验证角色、相等条件与写入依据，仍需用户检查、发送和审批。
+- Chinese comparisons support a leading condition, explicit source counts and a separate stop rule for conflicting values.
+- Optional local review uses a structured response. Fold checks roles and evidence independently and distinguishes a declined suggestion from a malformed response. Sending and approval stay separate.
+
 ## v1.0.0-alpha.14 · Windows test candidate
 
 - 核对任务可以分开说明来源、数量、字段和新建条件。支持文件名逐行列出，审批前请核对每个文件的角色。

@@ -54,6 +54,14 @@ def select(root, goal, *, natural=False):
     from delivery50 import withheld
     sources,targets,intent = roles or file_roles(goal,lambda s:destinations(s,TARGET))
     if intent is None:return None
+    if agreement_spec and intent==goal:
+        # A quoted, fully bound filename may itself be an action noun.
+        # Keep the original request for every policy and execution check.
+        from agreement import literals
+        for span in reversed(literals(goal)):
+            if (span.value in sources+targets and
+                    re.fullmatch(r'(?:安装|运行|下载|购买)\.(?:txt|md)',span.value,re.I)):
+                intent=intent[:span.start]+'""'+intent[span.stop:]
     intent=re.sub(r'发出(?=之后|之前|日期|时刻|时间)','发生',intent)
     if not targets and re.search('多少|哪段|最小|最大',intent) and re.search('不用真的取|只计算|只核算',intent):
         intent=re.sub('发出(?=一叠|一段|一组|一批)','取出',intent)

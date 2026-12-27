@@ -17,7 +17,8 @@ def _quoted(pattern):
 _QUOTED_FILE = _quoted(_STEM)
 _REF = '(?:'+_QUOTED_FILE+r'|[\w（）()\-]{1,64}\.(?:txt|md))'
 _JOIN = r'(?:(?<=[」”》’"\x60])\s*(?=[「“《‘"\x60])|\s*(?:、|以及|和|与|及|跟)\s*)'
-_LIST = re.compile(r'(?P<names>'+_REF+'(?:'+_JOIN+_REF+r'){1,5})(?P<tail>.*)',re.I)
+_NAMES = r'(?P<names>'+_REF+'(?:'+_JOIN+_REF+r'){1,5})'
+_LIST = re.compile(_NAMES+r'(?P<tail>.*)',re.I)
 _ENTRY = re.compile(r'(?:^|'+_JOIN+')('+_REF+')',re.I)
 _FILE = re.compile(_REF,re.I)
 _COMPARE = r'(?:核对|核查|核验|核实|确认|比对|对比|比较|检查|校对|对一下|比一比|对一对|看看)(?:一下)?'
@@ -49,29 +50,28 @@ _DEST = re.compile(r'(?P<before>.*?)(?P<verb>'+_CREATE+r')\s*(?:'+_NAMING+r'|'
 _CALL = r'(?:叫(?!做)|叫做(?=\s|[「“"《‘\x60]))'
 _NAMED = re.compile(r'(?:新文件(?:名)?|输出文件(?:名)?|目标文件(?:名)?)(?:[：:]|是|为|'+_CALL+r'|名为)\s*('+_REF+')',re.I)
 _IMPLIED = re.compile(r'(?P<before>.*?)(?:新建|创建|生成|建)(?:这个文件|该文件|文件|新文件)?$')
-_THEN = re.compile(r'(?:才(?:允许|可以|可|能)?|则|就|方可|方能|再|便)\s*(?:请)?$')
+_THEN = re.compile(r'(?:才(?:允许|可以|可|能)?|则|就|方可|方能|再|便)\s*(?:请|帮我)?$')
 _TRANSFER = re.compile(r'(?P<condition>.*?)(?P<only>仅|只)?(?:将|把)\s*(?P<value>.+?)(?P<alone>单独|(?:照|按)?原样|原封不动地?|一字不改地?)?$')
 _REQUEST_FILE = re.compile(r'(?:我)?(?:需要|想要|要)(?:一份|一个|个)?(?:'+_CALL+r'|名为|命名为)\s*('+_REF+r')\s*的新文件',re.I)
 _CREATE_NAME = re.compile(r'(?:要|需要)?(?:新建|创建)的文件(?:'+_CALL+r'|名为|命名为)\s*('+_REF+')',re.I)
 _VALUE = r'(?:原值|原始值|原始字段值|字段原值)'
 _ONCE = r'(?:一次|一遍|一回|一份)'
-_RAW = re.compile(r'(?:(?:正文|文件内容|内容|(?:新文件|文件)(?:内容|中|里)|里面|其中|在其中|在文件中|在里面)(?:中|里|为|是|[：:])?)?'
+_RAW = re.compile(r'(?:(?:正文|内容|(?:新)?文件(?:内容)?|里面|其中|在其中|在文件中|在里面)(?:中|里|为|是|[：:])?)?'
                   r'(?:只|仅)(?:需|能|要)?(?:写入|写|抄录|抄|填|保留|留|输出|包含|放入|放|保存|含|是|为)'
-                  r'\s*(?:'+_ONCE+r')?\s*(?P<value>.+?)\s*(?:'+_ONCE+r')?(?:即可|就好)?')
+                  r'\s*(?P<count>'+_ONCE+r')?\s*(?P<value>.+?)\s*(?P<after>'+_ONCE+r')?(?:即可|就好|就行)?')
 _ONCE_ONLY = re.compile(r'(?:把|将)(.+?)(?:(?:照|按)?原样|原封不动地?)?(?:抄|写)(?:入)?'+_ONCE+r'(?:就好|就行|即可)')
 _FORMAT = re.compile(r'(?:(?:只|按原样|原样)?写'+_ONCE+r'(?:即可|就好)?|'
                      r'保留原格式|(?:连)?(?:字段名|标题|引号)(?:也)?(?:不用|不要)写|'
                      r'(?:别|不要|不)(?:写别的|写其他内容|加标题|加引号|加字段名|加换行|换行|添加其他内容|加(?:任何)?其他内容))')
-_STOP = re.compile(r'(?:否则|要不然|(?:若|如果|如)?(?:有冲突|不一致|不同|不相同|不匹配|对不上|不满足|有(?:任何|一处)?(?:不同|差异|不一致|出入|差别))(?:时)?)(?:文件)?(?:则|就)?'
-                   r'(?:停止(?:交付)?|算了|到此为止|先搁着|(?:不用|不要|不|别)(?:写入|写|保存|生成|创建|新建|输出|建|落盘)(?:文件|新文件)?了?)')
 _IF = re.compile(r'^(?:只有当|仅当|仅在|只在|如果|只有|若|当|前提是|条件是|必须是|要是)')
-_TEST = re.compile(r'(?P<quantifier>全部|全都|都|均|全)?(?:完全|严格|逐字|一模)?(?:相同|一致|相等|一样|相符|吻合|一字不差|毫无差异|对得上|相同无误)'
-                   r'(?:时|后|的情况下|的话|为前提|的前提下)?$')
+_TEST = re.compile(r'(?P<quantifier>全部|全都|都|均|全)?(?P<strength>(?:严格|逐字)?(?:完全)?)'
+                   r'(?P<equality>相同|一致|相等|一样|相符|吻合|一模一样|一字不差|毫无差异|对得上|相同无误)'
+                   r'(?P<ending>时|后|的情况下|的话|为前提|的前提下)?$')
 _COUNT = re.compile(r'^(?:这|所有|各|每)?([二两三四五六2-6])(?:份|个|边|处)(?:文件|原件|来源|材料|记录|文档)?(?:中|里)?的?')
 _NUM = dict(zip('二两三四五六',[2,2,3,4,5,6]))
 # A collective expression is not the name of a column. Preserve quoted
 # labels even when they contain a word that normally denotes a whole set.
-_COLLECTIVE = re.compile(r'(?:[一二两三四五六七八九十百\d]+(?:者|份|边|个|处|方)|'
+_COLLECTIVE = re.compile(r'(?:[一二两三四五六七八九十百\d]+(?:者|份|边|个|处|方|组|次|遍|行|回)|'
                          r'双方|前者|后者|所有|全部|各自|上述|其他|其余|每一?份)')
 _EACH = re.compile(r'^(?:每份|每个|所有|各份|各个|各|全部)(?:文件|记录|原件|材料|文档|来源)(?:里|中)?的?|^(?:每份|各份)(?:写的|的)')
 _NAME_REFERENCE = r'(?:该|这个|那个|此|同一|一致的|相同的|共同的)?(?:字段的?)?(?:原值|原始值|值|字段值)'
@@ -79,10 +79,6 @@ _COUNT_REFERENCE = re.compile(r'([二两三四五六2-6])者(?:的?'+_NAME_REFER
 _COLLECTIVE_SCOPE = re.compile(r'^(?:每份|各份|每一份)(?:文件|记录|原件|材料|文档|来源)?(?:里|中)?的?')
 _VALUE_DESCRIPTION = re.compile(r'(?:写|填|记录|填写|标注)(?:得|的(?:值|原值|内容)?)')
 _VALUE_LABEL = re.compile(r'(?P<label>'+_LABEL+r')\s*的?(?:取值|原值|原始值|值)')
-# A conflict clause only adds a veto. It never supplies the positive gate.
-_MISMATCH = (r'(?:(?:只要|若|如果|哪怕)?(?:有(?:任何|一处|一个)?(?:不同|差异|出入|冲突|不一致)|'
-             r'(?:只有|有)?(?:一份|一处|一个字)(?:不一样|不同|不一致)|不同|不相同|不一致|对不上))')
-_NO_WRITE = re.compile(r'(?:就|也|则)?(?:什么都)?(?:到此为止|停止|(?:别|不用|不|不要)(?:动|写|建|新建|创建)(?:文件)?了?)')
 _BLOCK = re.compile(
     r'禁|忽略|未授权|无权|限制|不|勿|别|无须|无需|排除|跳过|拒绝|仅用|只用|'
     r'只读|只允许|仅限|先问|等我|确认后|审批|同意|授权|如果|除非|否则|'
@@ -179,7 +175,8 @@ def possible(goal):
     if (re.search(r'(?:核对|比对|检查)(?:字段|项目|项)\s*[：:]',goal)
             and re.search(r'(?:处理|条件|前提)\s*[：:]',goal) and re.search(_VALUE,goal)):
         return True
-    if (_STOP.search(goal)
+    if (re.search(r'否则|要不然|不(?:完全|逐字)?(?:相同|一致|一样|匹配)|不同|对不上|(?:有|发现)(?:任何|一处)?(?:冲突|差异|出入|差别)',goal)
+            or _WAIT.search(goal) or _PENDING.search(goal)
             or re.search(r'(?:仅当|只有|仅在|只在|要是|前提是|条件是)[^。；;\n]{0,300}(?:才|则|方可|就)',goal)):
         return True
     if re.search(r'(?:差异|相差|误差|偏差|相近|差值|大致|大约|近似|为空|缺项|缺失|空白|只要|至少|至多|一旦|不少于|不超过|允许相差)'
@@ -212,8 +209,12 @@ def _literal(token):
 
 def _components(part):
     """Separate only fully bounded questions, section headers and output clauses."""
+    from agreement_parts import polite_selection,body_clause
     if heading:=re.fullmatch(r'#{1,3}\s+('+_INSPECT+r'.+)',part):
         part=heading[1]
+    if polite_selection(part):
+        yield part
+        return
     if part.endswith(('吗？','吗?')):
         from agreement_parts import _QUESTION
         if _QUESTION.fullmatch(part):
@@ -233,7 +234,7 @@ def _components(part):
     # at a complete destination and the right side must be a raw copy.
     for sep in re.finditer(r'\s*并(?:且)?\s*',part):
         left,right=part[:sep.start()],part[sep.end():]
-        if _RAW.fullmatch(right) and _DEST.fullmatch(left):
+        if _DEST.fullmatch(left) and body_clause(right):
             part,body=left,right
             break
     if heading:
@@ -251,11 +252,11 @@ def _components(part):
 
 
 def _clauses(goal):
-    from agreement_parts import caption,source_blocks
+    from agreement_parts import caption,source_blocks,join_veto
     # Adjacent names in a labelled list can be comma separated. Do not turn
     # an instruction that happens to end with a filename into a new input.
     parts=[]
-    for chunk in re.split(r'[。；;\r\n]+|(?<=吗？)|(?<=吗\?)',_list_commas(source_blocks(goal.strip()))):
+    for chunk in re.split(r'[。；;\r\n]+|(?<=[吗么][？?])',_list_commas(source_blocks(goal.strip()))):
         chunk=chunk.rstrip().removesuffix('.')
         line=[]
         for raw in re.split('[，,]',chunk):
@@ -270,7 +271,7 @@ def _clauses(goal):
                 line[-1]+='、'+part
             else:
                 line.append(part)
-        parts.extend(line)
+        parts.extend(join_veto(line))
     for part in parts:
         # Split a postcondition only at the end of an explicit destination.
         pair=re.split(r'(?<=\.txt)(?:的)?(?=前提是|条件是)|(?<=\.md)(?:的)?(?=前提是|条件是)|'
@@ -284,7 +285,8 @@ _REFERENCE = re.compile(r'(?:这|那|该|此)(?:个|一)?(?:项|栏|列|字段|�
 _PRECHECK = re.compile(r'(?:先别|先不要)(?:创建|新建|建)(?:新)?文件')
 _POSTCHECK = re.compile(r'^确认.{0,120}(?:相同|一致|一样)后$')
 _REQUIRE_ONE = re.compile(r'(?:每份|每个)(?:原件|文件|记录)?都?(?:得|要|必须)(?:有且只有|只有|恰好有)(?:一个值|一项|一条记录)')
-_OTHERWISE = re.compile(r'(.+?)(?:只要|如果|若)?有(?:任何|一处|一个)(?:不同|差异|出入|不一致)$')
+_PENDING = re.compile(r'(?:再)?决定是否(?:新建|创建)\s*('+_QUOTED_FILE+r')',re.I)
+_WAIT = re.compile(r'(?:还没|没|尚未)(?:核对|比较|比对|检查)完(?:前|之前)?(?:不要|别|不得)(?:写入|写|新建|创建)(?:文件)?')
 _DECLARATION = re.compile(r'(?:要|需|需要)?(?:核对|检查|比对|比较|比|查)(?:的)?(?:字段|项目|一项|项)?(?:是(?!否|不是)|为|[:：])\s*(.+)')
 _DECLARED_LIST = re.compile(r'(?:请)?(?:查看|看|读取|查阅|核对|检查|核对范围|来源|材料|原件)(?:如下)?\s*'
                             r'((?:这)?[二两三四五六2-6](?:个|份)(?:文件|记录|材料|原件|文档)?)?[：:]\s*(.+)')
@@ -317,7 +319,7 @@ class _Request:
         if token[:1] in _QUOTES:
             token=re.sub(r'\s*字段$','',token)
         elif (_COLLECTIVE.search(token) or _QUALIFIED_LABEL.search(token) or re.search(_COMPARE+r'吧?$',token)
-              or re.search(r'(?:后|以后|之后|获准|大概|大约|完全|严格|逐字|疑似|可能|看起来)$',token)):
+              or re.search(r'(?:后|以后|之后|获准|大概|大约|完全|严格|逐字|疑似|可能|看起来|好像|看上去|似乎|约莫|仿佛)$',token)):
             raise Unclear(_FIELD)
         name=_literal(token)
         # A final 别 in a field such as 级别 is a noun suffix. Preserve it
@@ -479,6 +481,10 @@ class _Request:
         self.target=_literal(token)
 
     def destination(self,part):
+        if m:=_PENDING.fullmatch(part):
+            self.bind_target(m,1)
+            self.once('pending')
+            return ''
         if m:=_REQUEST_FILE.fullmatch(part) or _CREATE_NAME.fullmatch(part):
             self.bind_target(m,1)
             self.once('output')
@@ -514,13 +520,17 @@ class _Request:
             else:
                 self.value(move['value'],bool(move['only'] or move['alone']))
             before=move['condition'].strip()
-        return _THEN.sub('',before).strip()
+        then=_THEN.search(before)
+        if then:
+            before=before[:then.start()].strip()
+            if 'equality' in self.seen or _TEST.search(before):
+                self.seen.add('conditional-action')
+        return before
 
     def compare(self,part,test):
-        from agreement_parts import check_quantity,qualifier
+        from agreement_parts import check_quantity,qualifier,unframe
         prefix=part[:test.start()].strip()
-        if part.endswith('为前提') and prefix.startswith('以'):
-            prefix=prefix[1:].strip()
+        prefix=unframe(prefix,test)
         intro=_IF.match(prefix)
         if intro and intro[0] in ('只有当','当'):
             # A bare 当 can be part of the field. Require a boundary or an
@@ -543,15 +553,6 @@ class _Request:
             if not _POSTCHECK.fullmatch(part):raise Unclear(_HINT)
             self.once('verified')
         check_quantity(prefix)
-        if prefix.endswith(('必须','需要')):
-            stem=prefix[:-2].strip()
-            if self.value_subject(stem) or qualifier(self,prefix):return
-            if stem and stem!=self.label and stem[-1] not in _QUOTES.values():
-                raise Unclear(_FIELD)
-            prefix=stem
-        # Retain the last character of labels such as "摘要". A standalone
-        # modal is unambiguous only when the field is already specified.
-        if self.label and prefix==self.label+'要':prefix=self.label
         if self.value_subject(prefix):return
         if qualifier(self,prefix):return
         reference=_EACH.sub('',_COUNT.sub('',prefix,count=1),count=1)
@@ -562,8 +563,11 @@ class _Request:
         self.subject(prefix,True,question=question)
 
     def consume(self,part):
-        from agreement_parts import detail,selection,declaration
-        stripped=re.sub(r'^(?:请帮我|请|帮我|麻烦你|麻烦|我想|想要|想)\s*','',part)
+        from agreement_parts import detail,selection,declaration,veto,polite_selection
+        if polite:=polite_selection(part):
+            self.subject(polite['selection'],False)
+            return
+        stripped=re.sub(r'^(?:请帮我|请|帮我|帮忙|麻烦你|麻烦|我想|想要|想)\s*','',part)
         if stripped!=part and _LIST.fullmatch(stripped) and not _SOURCE.match(stripped):
             raise Unclear(_SOURCES)
         # A polite prefix may itself begin the sole bare field (请款单).
@@ -577,18 +581,7 @@ class _Request:
             self.once('current')
             self.field_name(focus[1])
             return
-        if 'conflict' in self.seen and 'veto' not in self.seen:
-            if not _STOP.fullmatch('有不同'+part) and not _NO_WRITE.fullmatch(part):raise Unclear(_HINT)
-            self.once('veto')
-            return
-        if conflict:=re.fullmatch(_MISMATCH+r'(.*)',part):
-            if 'veto' in self.seen:raise Unclear(_HINT)
-            self.once('conflict')
-            if conflict[1]:
-                if not (_NO_WRITE.fullmatch(conflict[1]) or _STOP.fullmatch(part)):raise Unclear(_HINT)
-                self.once('veto')
-            return
-        if declaration(self,part) or selection(self,part) or detail(self,part):
+        if veto(self,part) or declaration(self,part) or selection(self,part) or detail(self,part):
             return
         # In "把甲.txt …" the 把 may instead begin the first title.
         # Do not bind a shorter file or a spurious field ending in a verb.
@@ -600,10 +593,9 @@ class _Request:
             return
         if 'defer' in self.seen and 'verified' in self.seen and re.match(r'^再'+_CREATE,part):
             self.once('after')
-        if other:=_OTHERWISE.fullmatch(part):
-            if 'veto' in self.seen:raise Unclear(_HINT)
-            self.once('conflict')
-            self.subject(other[1],True)
+        if _WAIT.fullmatch(part):
+            if 'output' in self.seen or 'equality' in self.seen:raise Unclear(_HINT)
+            self.once('wait')
             return
         if _REQUIRE_ONE.fullmatch(part):
             self.once('unique')
@@ -623,9 +615,6 @@ class _Request:
             part=prior
         part=re.sub(r'^(?:动笔前|写入前|新建前|开始前)(?:先)?(?='+_COMPARE+r')','',part)
         part=re.sub(r'^(?:先)?(?:逐字)?('+_COMPARE+r')(?:其中的|里面的)',r'\1',part)
-        if _STOP.fullmatch(part):
-            self.once('veto')
-            return
         if _FORMAT.fullmatch(part):
             self.once(part)
             return
@@ -640,12 +629,6 @@ class _Request:
                 raise Unclear(_EQUAL)
             self.once('output')
             self.compare(condition,test)
-            return
-        if m:=_RAW.fullmatch(part):
-            self.value(m['value'],True)
-            return
-        if m:=_ONCE_ONLY.fullmatch(part):
-            self.value(m[1],True)
             return
         if _COUNT.match(part) and part.endswith(('一个都不能差','一份都不能少')):
             if self.quantity(part) not in ('一个都不能差','一份都不能少'):raise Unclear(_EQUAL)
@@ -663,7 +646,8 @@ class _Request:
         from attachments57 import _safe, _key
         if {'current','bare-intro'}.issubset(self.seen):
             raise Unclear(_SOURCES)
-        if 'conflict' in self.seen and 'veto' not in self.seen:raise Unclear(_HINT)
+        if self.seen.intersection(('wait','pending')) and 'conditional-action' not in self.seen:
+            raise Unclear(_OUTPUT)
         if self.veto_label and self.veto_label!=self.label:raise Unclear(_FIELD)
         if 'defer' in self.seen and not {'verified','after','output'}.issubset(self.seen):
             raise Unclear(_HINT)

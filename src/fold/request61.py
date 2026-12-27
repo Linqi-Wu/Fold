@@ -192,23 +192,41 @@ def restricted(text):
 
 
 def _counted_agreement(text, words, prior):
-    """A single count can refer to the explicit sources in this very request."""
-    count = re.fullmatch(r'这([两二三四五六2-6])(?:份|个文件|个文档)', prior[0])
-    if (not count or _PRIOR.search(words, prior.end()) or
-            re.search(r'上次|上轮|上一轮|上一版|刚才|刚刚|先前|之前|以前|此前|前面|上面|早先|过去|上回|前一轮', text)):
+    """A count or an explicit conflict veto can refer to the named set."""
+    markers = [prior[0], *(m[0] for m in _PRIOR.finditer(words,prior.end()))]
+    if len(markers)>2 or re.search(r'上次|上轮|上一轮|上一版|刚才|刚刚|先前|之前|以前|此前|前面|上面|早先|过去|上回|前一轮', text):
         return False
-    n = int(count[1].translate(str.maketrans('两二三四五六', '223456')))
+    n = len(_NAMED.findall(text))-1
+    veto = None
+    counted = False
+    for marker in markers:
+        count = re.fullmatch(r'这([两二三四五六2-6])(?:份|个文件|个文档)', marker)
+        if count and not counted:
+            counted = True
+            if n != int(count[1].translate(str.maketrans('两二三四五六', '223456'))):
+                return False
+        elif marker in ('任一份','任意一份') and not veto:
+            veto = marker
+        else:
+            return False
     # Count the destination separately. Never infer a missing name or remove
     # a clause before asking the same parser that will validate the plan.
-    if len(_NAMED.findall(text)) != n + 1:
+    if not 2 <= n <= 6:
         return False
     from project56 import agreement
     spec = agreement(text)
     if not spec:
         return False
     sources = spec['sources']
-    if any(prior[0] in v for v in [*sources, spec['target'], *spec['fields']]):
+    if any(m in v for v in [*sources, spec['target'], *spec['fields']] for m in markers):
         return False
+    if veto:
+        # Never turn permission to pick an arbitrary input into an all-files read.
+        from agreement import _clauses
+        from agreement_parts import _VETO
+        if text.count(veto) != 1 or not any(
+                veto in part and _VETO.fullmatch(part) for part in _clauses(text)):
+            return False
     return len(sources) == n == len({unicodedata.normalize('NFKC', v).casefold() for v in sources})
 
 

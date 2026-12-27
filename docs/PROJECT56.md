@@ -61,7 +61,17 @@ For Chinese requests with quoted names, you can put the field before the files o
 
 In an ordinary Smart chat, **Edit original request** can restore an incomplete conditional request to an empty composer. Review and send it yourself. A new plan still requires approval. This action is local to the current chat and workspace and excludes attached, queued and temporary requests.
 
+### 不一致时停止 / Stop on a mismatch
+
+可以把停止条件另写一句，例如“任一份不一致都不新建。”同时写明允许新建的条件和正文要求。数量必须与点名的原件相符。不要让折页自行挑选其中一份。已有目标文件不会被覆盖。
+
+In a Chinese comparison you can give the conflict rule in its own sentence. Include the positive condition and the exact output requirement as well. Name every input, keep the stated count consistent and choose a destination that does not exist.
+
 ### 本机模型整理
+
+本机模型可明确放弃整理。若给出建议，折页会独立核对文件名、顺序、字段，以及原话中分别说明相等条件和写入动作的两段文字。任何一项不符都不会填入草稿。
+
+The local planner can decline. For a proposed draft, Fold checks the names, order, field and separate evidence for equality and writing. This step uses a [structured response from the local server](https://github.com/ggml-org/llama.cpp/blob/999c3ff8f/tools/server/README.md). An unsupported server or a failed check leaves the original request available for editing.
 
 如果没有生成草稿，先查看消息下方的原因。模型不可用时先检查连接，文件角色或原文依据不符时请把来源、核对字段和目标分开写。点击「编辑原请求」可将原话填入空白输入框。已有草稿时先保留自己的修改。折页不会代你重试、发送或审批。
 

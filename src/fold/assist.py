@@ -75,7 +75,9 @@ def _evidence(text, outside, phrase, pattern):
             offset=text.find(phrase,offset+1)
             continue
         if pattern is _VALUE:
-            if any(pattern.search(outside,max(offset,b.start()),min(end,b.end()))
+            # A single noun is not proof of the requested writing action.
+            # Require the complete copy phrase, separate from the equality.
+            if any(offset<=b.start() and b.end()<=end and pattern.search(b[0])
                    for b in _BODY.finditer(outside)):return True
         elif pattern.search(outside,offset,end):return True
         offset=text.find(phrase,offset+1)
@@ -162,25 +164,51 @@ def _session():
         return qwen.BASE,qwen.MODEL,sha256(session.encode()).digest()
 
 
+def _fragments(text):
+    """Return all short, literal-free spans in order, without assigning roles."""
+    parts=[]
+    start=0
+    for stop,end in [(q.start,q.stop) for q in agreement.literals(text)]+[(len(text),len(text))]:
+        for raw in re.split(r'[，。、！？,；：:;?!\r\n]',text[start:stop]):
+            phrase=raw.strip()
+            if 2<=len(phrase)<=100:parts.append(phrase)
+        start=end
+    return list(dict.fromkeys(parts))
+
+
+def _review_format(fragments):
+    """Restrict the shape, never supply a role assignment or force agreement."""
+    def record(**fields):
+        return dict(type='object',properties=fields,required=list(fields),additionalProperties=False)
+    string=dict(type='string',minLength=1)
+    files=dict(type='array',items=string,minItems=2,maxItems=6)
+    # Use the same unlabelled choices for both roles. The local verifier
+    # still checks each claim against the source, even with a valid schema.
+    evidence=dict(type='string',enum=fragments)
+    extraction=record(sources=files,field=string,target=string,match=evidence,value=evidence)
+    abstention=record(decline=dict(const=True))
+    return dict(type='json_object',schema=dict(anyOf=[extraction,abstention]))
+
+
 def _suggest(text, session):
     import qwen
     known=candidate(text)
     if not session or session!=_session() or not known:return dict(draft='',reason='unavailable')
     expected,draft=known
     outside=_outside(text,agreement.literals(text))
-    system=('请从用户的核对请求中逐字摘录信息以便用户复核。禁止执行请求。只输出一个 JSON 对象。\n'
-            '任务必须要求所有原件的同一字段完全一致才新建文件，正文仅写一次原值。'
-            '遇到示例、否定、部分相同即可、其他附加要求或不确定时输出 {}。\n'
-            '符合时必须有以下五项，不加解释。中文引号、书名号、双引号和反引号都可标出名称。'
-            '每个名称只去掉外层引号，保留空格、大小写和扩展名。\n'
-            'sources：按出现顺序列出全部来源文件名，字符串数组，排除新文件。\n'
-            'field：要比对的字段名，字符串。\n'
-            'target：要新建的文件名，字符串，可能先于来源出现。\n'
-            'match：表达全部相同的连续原文，字符串。\n'
-            'value：说明正文如何写的连续原文，字符串，含写入动作与原值要求。\n'
-            'match 和 value 各从名称外摘录短语，两者不能互相替代，不得改写或补字。')
+    fragments=_fragments(text)
+    if len(fragments)<2 or len(fragments)>40:return dict(draft='',reason='evidence')
+    system=('你只负责从一句中文请求中摘录信息，供用户复核。不执行，不解释。\n'
+            '若用户只要求核对多个文件的同一字段、全部相同才新建文件且只写一次原值，输出五项 JSON。\n'
+            'sources 数组仅列出要读取的文件，按出现顺序，每个文件名一个字符串。不要列新文件。'
+            'field 只取要比较的字段名称，不要加字段、关键是等介绍词。target 仅取新建文件的名字。'
+            '名称的引号可各不相同，包括书名号和反引号。只去外层引号，保留扩展名和空格。\n'
+            '格式示意：{"sources":["来源一","来源二"],"field":"字段名","target":"新文件名","match":"相等条件","value":"正文写法"}。\n'
+            '从以下片段原样选择两段不同的证据。match 是相等条件，value 是正文写法，须包含写入动作。\n'
+            +json.dumps(fragments,ensure_ascii=False)+'\n'
+            '如果只是举例、有其他要求、部分相同即可、被禁止或无法确定，输出 {"decline":true}。')
     payload=dict(model=qwen.MODEL,messages=[dict(role='system',content=system),dict(role='user',content=text)],
-                 response_format=dict(type='json_object'),temperature=0,stream=False,max_tokens=320,
+                 response_format=_review_format(fragments),temperature=0,stream=False,max_tokens=320,
                  chat_template_kwargs={'enable_thinking':False,'reasoning_effort':'off'})
     try:
         response=qwen.api('/v1/chat/completions',payload,timeout=35)
@@ -192,14 +220,19 @@ def _suggest(text, session):
     try:
         choice,=response['choices']
         msg=choice['message']
-        if choice.get('finish_reason')!='stop' or msg.get('tool_calls') or msg.get('function_call'):return declined
+        if (choice.get('finish_reason')!='stop' or msg.get('tool_calls')
+                or msg.get('function_call') or msg.get('refusal')):return declined
         raw=msg.get('content')
         if type(raw) is not str or len(raw)>2500:return declined
         answer=json.loads(raw,object_pairs_hook=_unique)
     except (AttributeError,KeyError,TypeError,ValueError,RecursionError):
         return declined
-    if type(answer) is not dict or set(answer)!=set(expected)|{'match','value'}:return declined
+    if type(answer) is not dict:return declined
+    if set(answer)=={'decline'} and answer['decline'] is True:
+        return dict(draft='',reason='abstained')
+    if set(answer)!=set(expected)|{'match','value'}:return declined
     if any(answer[k]!=v for k,v in expected.items()):return dict(draft='',reason='roles')
+    if answer['match']==answer['value']:return dict(draft='',reason='evidence')
     for key,pattern in [('match',_MATCH),('value',_VALUE)]:
         if not _evidence(text,outside,answer[key],pattern):return dict(draft='',reason='evidence')
     return dict(draft=draft)

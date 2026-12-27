@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.ico binary
+*.svg text eol=lf
+*.py text eol=lf
+*.cs text eol=lf
+*.js text eol=lf
+*.lock text eol=lf
+# Keep the exact bytes of the frozen module for the core inventory.
+src/fold/routing52.py -text

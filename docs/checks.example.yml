@@ -1,0 +1,46 @@
+name: Fold source checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workbook:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Synthetic calculations and distributed receipt checks
+        run: |
+          python -I -S -B -X utf8 scripts/cloud53.py
+          python -I -S -B -X utf8 tests/test_grid54.py
+          python -I -S -B -X utf8 scripts/core54.py --app src/fold
+  source:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install locked Python environment
+        run: python -m pip install --only-binary=:all: -r requirements-build.txt
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem -LiteralPath src/fold -Filter '*.js') {
+            node --check $file.FullName
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Test and build reviewed source archive
+        shell: pwsh
+        run: python -X utf8 -B scripts/build.py --out "$env:RUNNER_TEMP/Fold-40-source"

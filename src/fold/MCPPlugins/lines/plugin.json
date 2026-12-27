@@ -1,0 +1,1 @@
+{"id":"lines","title":"文本整理","version":"1.0.0","summary":"独立旧版协议示例，可统计字数、按行去重。所有调用都需确认。","entry":"server.py"}

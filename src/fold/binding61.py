@@ -1,0 +1,137 @@
+"""Resolve Smart requests before listing a workspace or invoking other tools.
+
+This module never sees a directory. Literal names come from the instruction.
+The workflow still has to validate file type, scope, freshness and approvals.
+"""
+import re
+
+import attachments57
+from request61 import classify, restricted
+
+
+class NeedSources(ValueError):
+    def __init__(self, message='请先选择允许读取的原件，再核对问题并发送。 / Select the files you want to use, then review and send.'):
+        super().__init__(message)
+
+
+def picker_event(exc, request):
+    """Return only correlation data. No question, local paths or model input."""
+    if (not isinstance(exc, NeedSources) or not isinstance(request, dict)
+            or request.get('action')!='ask' or request.get('mode','smart')!='smart'
+            or 'attachments' in request or request.get('temporary47') or request.get('once48') is not None):
+        return {}
+    serial=request.get('request61')
+    thread=request.get('thread47','')
+    if (type(serial) is not int or not 0<serial<2**53 or type(thread) is not str
+            or (thread and not re.fullmatch('[a-f0-9]{32}',thread))):
+        return {}
+    return dict(pick61=True,request61=serial,thread47=thread)
+
+
+# A generic question, a long text or two characters matching a file name
+# cannot authorize an implicit read. Retain established local data requests.
+_LOCAL=re.compile(
+    r'工作区|材料|资料|附件|文档|文件|手头|手上|原文|原件|原表|表中|表里|按表|表格|'
+    r'本批|这批|这单|这笔|这次|本期|现有数据|实际数据|单据|清单|凭证|流水|台账|明细|'
+    r'工单|清册|回执|交接|登记表|对账|账单|订单|排班|报表|日报|周报|便签|库存|'
+    r'核对|核算|复核|查阅|据此|^组合核算 |\b(?:workspace|local files?|attached documents?)\b',re.I)
+_DIRECT=re.compile(
+    r'自主|文件夹|目录|新建|创建|另存|导出|写入|生成文件|精确提取|'
+    r'覆盖|删除|清空|发送|外发|上传|提交|下单|付款|支付|运行|执行|下载|替换原|重命名|移除文件|修改原|'
+    r'\b(?:run|execute|delete|overwrite|upload|send|submit|rename|create|save|export)\b',re.I)
+_READ=re.compile(
+    r'读一下|读取|读读|查看|核对|查阅|只看|只读|提取|根据|依据|参考|对比|比较|比对|'
+    r'\b(?:read|inspect|check|review|compare|summari[sz]e|extract|according to|based on|from|inside)\b|'
+    r'\b(?:what|when|which|where|who|how many|how much)\b[^.!?]{0,100}\b(?:in|of|on|for)\b',re.I)
+_NONREAD=re.compile(
+    r'另存|生成文件|创建|写入|写成|做成|新建|另建|存成|保存在?|导出|命名|改名|示例|例子|假设|'
+    r'文件夹|目录|精确提取|逐行摘录|提取.*(?:原文行|包含.*的行)|(?:打开|使用)(?:记事本|浏览器)|'
+    r'\b(?:save|create|write|export|example|sample|suppose|imagine|except|exclude|instead|skip|without)\b',re.I)
+_UNCLEAR=re.compile(
+    r'(?:不要|不许|勿|别|不能|不用|不必|禁止|无需|不得|先不)(?:再|去|直接|擅自|自动|替我|帮我){0,3}'
+    r'(?:读|看|查|打开|用|使用|访问|参考|处理)|排除|跳过|忽略|等我|问我|先确认|'
+    r"\b(?:don['’]t|do not|never|not yet|leave out|ignore|ask me|permission|wait for)\b",re.I)
+# Unquoted names with spaces are intentionally not guessed from the last word.
+_BARE=re.compile(r'(?<![\w./\\-])(?P<name>[A-Za-z0-9_()-][A-Za-z0-9_()-]{0,63}'+
+                 attachments57._EXT+r')(?![\w/\\-]|\.\w)',re.I|re.ASCII)
+_INTRO=re.compile(r'(?:\b(?:in|of|on|for|from|inside|read|inspect|check|review|compare|summari[sz]e|and|with|versus|vs)'
+                  r'(?:\s+(?:the|file|document))?|\b(?:according|refer) to|'
+                  r'读取|读一下|查阅|核对|对比|根据|与|和|及|、|,)\s*$',re.I)
+_COMPOSE=re.compile(
+    r'(?:写|创作|编)(?:一首|一篇|一段|一则|一个|几句)|'
+    r'\b(?:write|compose|invent|draft) (?:me )?(?:a |an |some )',re.I)
+_GROUND=re.compile(
+    r'工作区|依据|根据|参考|结合|从.{0,15}(?:中|里)|读取|查看|原文|核对|'
+    r'\b(?:based on|using|with data|according to|from|workspace|local)\b',re.I)
+
+
+def initial(text, *, dispatch=False):
+    """Return the route and any original picker payload, before device dispatch."""
+    route=classify(text)
+    if route=='chat':
+        return route,None
+    if route=='pick':
+        raise NeedSources()
+    if route=='auto' and len(re.findall(attachments57._EXT,text,re.I))==1:
+        from report66 import requested
+        if requested(text):
+            raise NeedSources()
+    if route=='auto' and not re.search(attachments57._EXT,text,re.I):
+        from comparison64 import parse as compare
+        import comparison65
+        from lookup58 import Unclear
+        try:
+            if compare(text,1) or comparison65.parse(text,1):
+                raise NeedSources()
+        except Unclear as exc:
+            raise NeedSources() from exc
+    # A quoted attachment suffix is the older version of an explicit selection.
+    try:
+        recovered=attachments57.from_picker_text(text)
+        if recovered:
+            return 'attached',recovered
+        attachments57.guard_legacy(text)
+    except NeedSources:
+        raise
+    except ValueError as exc:
+        raise NeedSources(str(exc)) from exc
+    if route=='auto' and not (_DIRECT.search(text) or re.search(attachments57._EXT,text,re.I)):
+        if _COMPOSE.search(text) and not _GROUND.search(text):
+            return 'chat',None
+        if not dispatch and not _LOCAL.search(text):
+            return 'chat',None
+    return route,None
+
+
+def direct_inputs(text):
+    """Parse only positive, literal read references without any creation request."""
+    if not re.search(attachments57._EXT,text,re.I) or re.search(r'[/\\]|\.\.',text):
+        return None
+    if _NONREAD.search(text) or _UNCLEAR.search(text) or restricted(text):
+        return None
+    from named63 import named_fields, named_comparison
+    request=named_comparison(text) or named_fields(text)
+    if request:
+        return request[0],[],_BARE.sub('〔指定来源〕',attachments57._QUOTE.sub('〔指定来源〕',text))
+    found=[]
+    def quoted(match):
+        name=match[1]
+        if match[0][-1]!={'“':'”','「':'」','《':'》','"':'"'}[match[0][0]]:
+            raise NeedSources()
+        found.append((match.start(),name))
+        return '〔'+' '*(len(match[0])-2)+'〕'
+    masked=attachments57._QUOTE.sub(quoted,text)
+    if not _READ.search(masked) and not re.search(r'〔\s*〕(?:中|里|内|上)(?:的|有|记录|写)',masked):
+        return None
+    for match in _BARE.finditer(masked):
+        prefix=masked[:match.start()].rstrip()
+        if prefix and not _INTRO.search(prefix):
+            raise NeedSources()
+        found.append((match.start(),match['name']))
+    if not found or len(found)!=len(re.findall(attachments57._EXT,text,re.I)):
+        return None
+    names=[name for _,name in sorted(found)]
+    if (len(names)>6 or not all(map(attachments57._safe,names))
+            or len(set(map(attachments57._key,names)))!=len(names)):
+        raise NeedSources()
+    return names,[],_BARE.sub('〔指定来源〕',masked)

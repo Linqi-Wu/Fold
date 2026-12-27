@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>/*FOLD_STYLES*/</style>
+</head>
+<body>
+<aside>
+  <header><!--FOLD_MARK--><b id="brand"></b><small>macOS</small></header>
+  <section>
+    <h2 id="device"></h2>
+    <p id="hw">…</p>
+    <p id="memory"></p>
+    <button class="link" id="inspect"></button>
+    <p id="location" hidden></p>
+  </section>
+  <section>
+    <h2 id="models"></h2>
+    <p id="profile" hidden></p>
+    <div class="role"><strong id="planner"></strong><span id="pname">—</span></div>
+    <div class="role"><strong id="vision"></strong><span id="vname">—</span></div>
+    <p id="volume"></p>
+    <button id="start" class="solid" disabled></button>
+    <button id="stop" disabled></button>
+    <p id="terms"></p>
+    <details id="apiPanel">
+      <summary id="apiTitle"></summary>
+      <p id="apiInfo"></p>
+      <label for="plannerURL" id="pLabel"></label>
+      <input id="plannerURL" autocomplete="off" placeholder="http://127.0.0.1:8080/v1" maxlength="64">
+      <input id="plannerID" autocomplete="off" placeholder="Model ID" aria-label="Planner ID" maxlength="160">
+      <label for="visionURL" id="vLabel"></label>
+      <input id="visionURL" autocomplete="off" placeholder="http://127.0.0.1:8081/v1" maxlength="64">
+      <input id="visionID" autocomplete="off" placeholder="Model ID" aria-label="Vision ID" maxlength="160">
+      <button id="connect"></button>
+    </details>
+  </section>
+  <div class="foot"><p id="ax"></p><small id="local"></small></div>
+</aside>
+<main>
+  <div class="top"><strong id="space"></strong><span id="badge"></span></div>
+  <div class="content">
+    <h1 id="welcome"></h1>
+    <p id="hint"></p>
+    <div id="entry"><textarea id="goal" rows="3" maxlength="600"></textarea>
+      <div class="row"><span id="count">0 / 600</span><button class="solid" id="draft" disabled></button></div>
+    </div>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <progress id="bar" max="100" hidden></progress>
+    <div id="journey" hidden>
+      <span id="step1"></span><span id="step2"></span><span id="step3"></span>
+    </div>
+    <details id="checks">
+      <summary id="checkTitle"></summary>
+      <p id="checkNote"></p>
+      <pre id="report"></pre>
+    </details>
+    <section id="review" hidden>
+      <canvas id="card" width="640" height="384"></canvas>
+      <details><summary id="expand"></summary><pre id="full"></pre></details>
+      <div class="actions"><button id="locate"></button><button id="save" class="solid" disabled></button></div>
+    </section>
+    <section id="files" hidden>
+      <h2 id="filename"></h2>
+      <div class="actions"><button id="finder"></button><button id="edit"></button><button id="verify"></button></div>
+    </section>
+  </div>
+</main>
+<script>/*FOLD_SCRIPT*/</script>
+</body></html>

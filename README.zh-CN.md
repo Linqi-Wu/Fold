@@ -1,0 +1,66 @@
+# 折页 / Fold
+
+**v1.0.0-alpha.1** · Windows 源码预览 · [English](README.md)
+
+折页用本地规划模型拆解任务，用视觉模型定位界面控件。请在空白工作区使用虚构文件试跑，先核对计划和授权范围，再检查结果。
+
+[从源码构建](docs/BUILD.md) · [离线试用](docs/ALPHA.md) · [安全与反馈](SECURITY.md) · [第三方组件](THIRD_PARTY_NOTICES.md)
+
+本次 Alpha 使用冻结的 v0.99 程序，应用和构建产物保留原版本号。第二台 Windows x64 电脑的实测结果待回传。本次仅发布源码，模型需单独获取，安装包需自行构建。[持续集成示例](docs/checks.example.yml)默认未启用。
+
+## 本版内容
+
+Windows v0.99 发布候选版支持[项目协作](docs/PROJECT99.md)，可分析 Python 模块依赖、测试跨文件调用并导出 Git 补丁。
+
+- **原件与证据**  [在选择文件时刷新列表](docs/PICKER83.md) · [在同一对话补文件名](docs/MISSING82.md) · [核对两条记录](docs/COMPARE81.md) · [找出两段原文的差异](docs/DIFF80.md) · [核对两段原文](docs/COMPARE79.md) · [核对报告缺少文件名时追问](docs/NAMING78.md) · [多文件核对结果保存为 Markdown 表格](docs/TABLE77.md) · [沿用来源后另存最新核对](docs/REUSE76.md) · [只补充新文件名](docs/RENAME75.md) · [确认单条记录](docs/RECORD74.md) · [重新核验核对报告](docs/REPORTCHECK73.md) · [重新核验已交付的原文](docs/RECHECK72.md) · [补充新文件名](docs/FILENAME71.md) · [配置模型前新建文本文件](docs/LOCAL70.md) · [追问要保存的正文](docs/SUPPLY69.md) · [按给定文字新建文件](docs/TEXT68.md) · [追问保存上轮核对结果](docs/SAVE67.md) · [把核对结果保存为新文件](docs/REPORT66.md) · [逐项核对多份原件](docs/MULTI65.md) · [跨文件原值比较](docs/COMPARE64.md) · [直接点名原件查证](docs/NAMED63.md) · [选定原件后逐项查证](docs/FIELDS62.md) · [单条记录确认与续跑](docs/RECORD60.md) · [多份原件的自然语言查证](docs/LOOKUP58.md) · [多文件提取与逐列溯源](docs/PROJECT56.md)
+- **选取文件与追问**  [智能分流与来源确认](docs/ROUTING61.md) · [沿用来源追问](docs/FOLLOWUP59.md) · [工作区附件选择](docs/ATTACHMENTS57.md)
+- **任务交付**  [任务理解与交付核验](docs/EXECUTION55.md) · [智能分流与明细复算](docs/ROUTING52.md) · [陌生任务处理](docs/GENERAL49.md)
+- **表格与计算**  [表格计算与写入前重放](docs/WORKBOOK53.md) · [跨表与时钟核对](docs/TRANSFER51.md) · [交付核验与表格复算](docs/DELIVERY50.md)
+- **对话与观察**  [对话记忆](docs/MEMORY48.md) · [历史对话](docs/HISTORY47.md) · [文件、来源与代码变更](docs/PANELS47.md) · [窗口观察](docs/SCENE46.md)
+- **测试与版本**  [分布式评测与版本校验](docs/GRID54.md) · [工作区范围与盲测说明](docs/BLIND40.md) · [精确提取与受控评测](docs/EVALUATION39.md)
+
+[Mac 兼容性预览](docs/MACOS.md) · [Mac 构建说明](docs/MAC_BUILD.md)
+
+v0.37 为 Mac 增加双模型轮换加载、可选的本机接口与兼容性报告。Windows 与 macOS 共用推荐、下载校验、推理参数和接口验证。第 36 版已在 Intel Catalina 上进入主界面。第 37 版仍待 Apple 正式签名、公证与真机复测，任务范围为便笺、访达和文本编辑。本源码的 Windows 构建目标为 v0.99。
+
+[运行 22 项本机公测验收](docs/CONFORMANCE.md)
+
+[English](README.md) · [使用说明](src/fold/Deployment/独立版使用说明.md) · [构建说明](docs/BUILD.md) · [隐私与权限](SECURITY.md) · [MIT 许可](LICENSE)
+
+折页是面向 Windows 的本地桌面助手。规划模型理解需求、选择工具和生成步骤，视觉模型根据画面定位控件。折页优先使用软件接口和 Windows 控件，在关键步骤请求授权，并读取结果进行核验。
+
+**v0.99 为本地公测候选。** 源码包不含权重、安装包、个人文件和 Python 运行时。请先使用模拟材料验证实际效果。
+
+## 开始使用
+
+**[分架构安装与硬件检测](docs/HARDWARE.md)** · 构建安装包时，按系统类型选择 Fold-Setup-v0.99-x64.exe 或 Fold-Setup-v0.99-ARM64.exe。Windows 11 ARM64 需支持运行 x64 应用。首次打开后选择「一键下载并启用」，两个模型都通过校验后才保存设置。仍可免模型试用或手动配置。
+
+**[首次试用与问题反馈](docs/ALPHA.md)** · 暂时没有模型也可选「免模型试用」，先离线生成并核验一份示例表格。
+
+1. 按[构建说明](docs/BUILD.md)生成本机安装包。首次打开时，折页按 Windows 显示语言选择简体中文或英文。左下角可切换语言和恢复跟随系统，设置会跨重启保留。
+2. 在「模型与资源」选择规划模型和视觉模型。可以沿用 Qwen4 与 Holo3.1，也可以组合其他本机 GGUF 和兼容的本机接口。视觉模型需要匹配的投影文件或图片能力。
+3. 点击「检查配置」，确认后「应用并保存」。将一份模拟表格放入工作区，点击「汇总表格」，核对输入和目标文件名后再批准。
+4. 桌面任务需要核对应用和窗口全名。避免使用含隐私、输入即提交或会触发交易的界面。发现目标变化请停止。
+
+## 主要能力
+
+- 多步规划、审批、文档汇总、断点恢复和任务调度
+- 窗口与视觉操作、示教、技能复用、跨应用组合和适配
+- 本地 MCP 工具、独立评测和异常处理
+- 模型发现、硬件适配、公开 GGUF 搜索、断点续传与校验
+- 黑白控制中心、后台模式、中英文界面与手动覆盖
+
+切换界面语言会保留用户文字、模型回复和文件名。部分固定指令、模板、报告及后端错误仍为中文。第三方软件可能主动改变焦点或提交内容，插件以当前用户身份运行。请查阅[权限边界](SECURITY.md)和[第三方说明](THIRD_PARTY_NOTICES.md)。
+
+## 开发与检查
+
+使用 Windows x64 和 CPython 3.12 x64。在仓库根目录执行以下命令。
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-build.txt
+.\.venv\Scripts\python.exe -B scripts\test.py
+.\.venv\Scripts\python.exe -B scripts\build.py --out ..\Fold-local
+~~~
+
+默认构建只生成经过清单、依赖及测试检查的源码压缩包与摘要。安装器需要另行提供推理引擎和 SDK。可继续阅读[工程结构](docs/ARCHITECTURE.md)和[贡献指南](CONTRIBUTING.md)。

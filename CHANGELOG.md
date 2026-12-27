@@ -1,0 +1,369 @@
+# Changelog / 更新记录
+
+## v1.0.0-alpha.1 · Windows source preview
+
+- First public source preview of the frozen v0.99 desktop application. No feature changes. The CI file is provided as an inactive example.
+- 首次公开冻结的 v0.99 Windows 应用源码。应用功能保持不变，持续集成配置以未启用的示例提供。
+
+## v0.99 · Windows RC
+
+- 新增小型 Python 项目分析、下游影响提示、跨目录函数协作与联合测试。支持 Git 索引对照和确认导出本地补丁。保留多文件加密恢复及双模型配置。
+- Inspect local Python imports and downstream effects, test linked functions across folders, compare working bytes with the Git index and export a patch after confirmation. The existing dual-model configuration and protected multi-file recovery remain available.
+
+## v0.98 · Windows
+
+- 代码协作支持同一目录下 2 到 4 个 Python 文件。逐个核对差异、运行独立和联合用例后，可确认整组写回。新增加密回退副本及重启后的手动恢复。
+- Review a batch of 2–4 Python functions in separate files. Compare individual and combined examples before confirming writes. Inspect the encrypted local undo copy after restart.
+
+## v0.97 · Windows
+
+- 普通文字对话等待回复时可以排队追问、新开对话或撤回待发消息。最多保留八条，按顺序仅作本地文字问答。临时对话、文件、工具、待审批操作与一次性记忆不排队。紧急停止或工作区切换时撤回待发内容，关闭折页不会保存队列。
+- 修正点击输入框时焦点留在其他窗口、停止后一直显示理解中，以及发现智能体时无法区分客户端和接入方式的问题。
+- Queue up to eight text follow-ups or start a new conversation during a reply. Pending messages stay in memory and can be withdrawn. They run one at a time without tools. Stopping or switching workspaces clears pending messages.
+- Restore click-to-type after startup, clear rejected requests and distinguish local detection from Codex registration.
+
+## v0.96 · Windows
+
+- Add Codex function edits, local before/after tests, confirmed writes and session undo.
+- 新增代码协作，支持单函数差异、同题对照测试、确认写回和会话内回退。
+
+## v0.95.1 · Windows
+
+- Register Codex, refine a draft, and save and verify a new local text file from Collaboration.
+- 协作台支持单独登记 Codex、逐次确认修改请求、保存并校验工作区文本文件。
+
+## v0.95 · Windows
+
+- Add optional Codex drafting and Cursor review with per-send previews and separate permissions.
+- 新增协作台，支持 Codex 起草和 Cursor 复核，逐次预览并单独授权。
+
+## v0.94 · Windows
+
+- Add local private agent records, per-note sharing, optional replies, masked previews and revocation.
+- 新增助手私有记录、逐条项目共享、留言权限、脱敏预览和撤销。
+
+## v0.93 · Windows
+
+- Add per-chat memory layers, project groups, note expiration and local recall preview.
+- 支持逐层开关、命名项目、技能经验便签、到期排除和本地引用预览。
+
+## v0.92 · Windows
+
+- Add Permissions with scoped rules, preview and confirmation, access checks, redacted activity, revocation and emergency stop. External accounts remain disconnected.
+- 权限中心支持按助手和目标授权、试算、查看记录、撤销和紧急停止。外部账号仍未连接。
+
+## v0.91 · Windows
+
+- Agent center shows both local model roles and five external assistants. Add, change or remove a preference without connecting an account or granting access.
+- 智能体中心统一显示本地双模型与五个外部助手。添加、修改或移除接入偏好时，不会连接账号或授予权限。
+
+## v0.90 · Windows
+
+- Discover local agent clients on request. Shared hosts count once. No account or task access is granted.
+- 在模型与资源页和首次设置页只读发现本机智能体，同一桌面端只计一次。检测不会授予账号或任务权限。
+
+## v0.89 · Windows
+
+- Fixed five help links in standalone builds. Developer-only guides now point to the source archive.
+- 修复独立版里五处失效的帮助链接。仅随源码提供的文档现已标明查找位置。
+
+## v0.88 · Windows
+
+- Show the next action for attached files before sending in Smart chat.
+- 在智能对话中选择附件后，发送前即可查看下一步操作。
+
+## v0.87 · Windows
+
+- Get local format guidance after a failed file comparison. Rereading requires a separate click.
+- 文件核对失败时可单独点击重新读取，检查格式并获得修正提示。
+
+## v0.86 · Windows
+
+- Preview a comparison in Smart chat before reading two selected records. Keep the original draft and attachments.
+- 在智能对话中手动选择两份记录并询问是否一致或具体差异。发送后先预览，确认后才核对。保留原始草稿和附件。
+
+## v0.85 · Windows
+
+- Ask whether two files differ for counts, or how they differ for locations. Show the local workspace path on request.
+- 核对两个文件时可以按需查看工作区位置。问“有没有差别”只给结论和数量，问“差在哪儿”可定位具体字段和行号。
+
+## v0.84 · Windows
+
+- Compare two selected local text records on demand without models or chat history. Return counts or field names and line locations.
+- 手动选择两份本地文本记录并确认读取，即可核对数量或定位差异。无需模型，不保存到聊天历史。
+
+## v0.83 · Windows
+
+- Refresh the file picker in place. Keep the name list separate from task selection and preview updates.
+- 选择文件时可直接刷新列表。查看任务或预览计划不再为更新界面重复扫描工作区。
+
+## v0.82 · Windows
+
+- Ask for a missing filename when the user supplied a quoted body and an explicit file type. Require a new approval before writing.
+- 给出引号内原文和文件类型后，可在同一对话补文件名。预览后单独批准，保留原文，不覆盖同名文件。
+
+## v0.81 · Windows
+
+- Compare two records directly from the welcome screen and ask whether they match to see counts without field names or values.
+- 欢迎页可直接核对两条记录。问「这两条记录一致吗？」只看结论与数量，按需再查差异明细。
+
+## v0.80 · Windows
+
+- Find differences across two records, distinguish changed and missing fields and trace them to their original lines.
+- 免模型核对时可以直接查找差异，区分原值不同和单侧缺少字段，保留对应行号。
+
+## v0.79 · Windows
+
+- Compare two pasted records during setup or from Models & resources. Check values and line numbers locally without chat history or inference.
+- 在免模型试用和模型与资源页核对两条记录，显示原文与行号，不写入对话历史。
+
+## v0.78 · Windows
+
+- Supply a missing comparison report name in the same chat. Review the selected files and approve before creating a new file.
+- 核对报告缺少文件名时，可以在原对话补名。重新核对所选原件，单独批准后才新建文件。
+
+## v0.77 · Windows
+
+- Request a Markdown table for an approved comparison report. Keep literal values, field verdicts and physical line citations.
+- 核对多份原件时，可明确要求新建 Markdown 表格。保留各项原值、结论及原文行号。
+
+## v0.76 · Windows
+
+- Save the latest comparison after an explicit reuse of verified files. Review the retained selection and approve a separate report.
+- 明确沿用来源后，可以单独请求另存最新核对。审批前会显示保留的文件数量。
+
+## v0.75 · Windows
+
+- Let users supply a fresh comparison report name after a collision. Bind approval and historical verification to the exact comparison and prompt.
+- 另存核对结果时若文件名已占用，可以补充一个新名字。审批和交付核验会检查原始核对及重名记录。
+
+## v0.74 · Windows
+
+- Resolve a repeated unused field in one selected source during a comparison. Require fresh approval before creating the report.
+- 新建核对报告时允许用户确认单条记录。重复的未查询字段不参与计算，确认后须重新审批。
+
+## v0.73 · Windows
+
+- Recheck an approved comparison report, including reports saved in a follow-up. Current inputs stay closed.
+- 从原对话重新核验已审批的核对报告，支持追问保存的报告，不重新读取来源文件。
+
+## v0.72 · Windows
+
+- Recheck a completed TXT or Markdown delivery on demand from its original chat. Show the check time and keep the original record intact.
+- 在原对话中按需重新核验已交付的 TXT 或 Markdown 原文，标明核验时间，保留交付记录。
+
+## v0.71 · Windows
+
+- When a filename is taken, accept one new name in the same chat and ask for approval again. Keep the original file intact.
+- 新建原文遇到重名时，在当前会话补充一个新名字，重新审批后新建文件并回读。
+
+## v0.70 · Windows
+
+- Let first-time users review and approve one new text file before model setup. Restrict this path to local text and fresh approvals.
+- 独立版首次配置时可先预览并批准新建文本文件，限定原样正文和当前会话的审批。
+
+## v0.69 · Windows
+
+- Ask for the exact body when a user refers to prior prose. Require a fresh preview and approval in the same conversation.
+- 用户指代上一段话时先询问正文，补充后重新预览并单独审批。
+
+## v0.68 · Windows
+
+- Prevent output-only requests from implicitly reading workspace records. Preview exact text before creating a new file.
+- 仅给出目标不再自动选取原件。可预览用户给定的正文并批准新建文本文件。
+
+## v0.67 · Windows
+
+- Save the last verified comparison from the same conversation with separate approval.
+- 支持追问保存刚才的核对结果。审核时重新确认上轮原件，单独批准新建。
+
+## v0.66 · Windows
+
+- Save a verified comparison as one new text or Markdown file after approval.
+- 确认原件和文件名后，新建单项或逐项核对报告并回读。
+
+## v0.65 · Windows
+
+- Compare fields independently across text records. Recheck citations before storing an answer.
+- 逐项核对多份原件，保存答复前再次核验证据行号。
+
+## v0.64 · Windows
+
+- Compare one field across text records, report exact differences and cite the source lines.
+- 逐份比较同一字段，保留原值并标出来源行。
+
+## v0.63 · Windows
+
+- Verify values against named text records or a uniquely resolved source in Smart mode.
+- 明确点名文件或只有一份可用原件时，按原文查证并标出行号。
+
+## v0.62 · Windows
+
+- Check an exact field in a selected text record and cite the source line. Recover the question after an unsuccessful attachment request.
+- 选定原件后核对字段并标注原文行号，附件请求失败时可恢复问题。
+
+## v0.61 · Windows
+
+- Route general questions to chat and ask for sources before reading ambiguous file references.
+- 普通问题直接对话。来源不明确时保留草稿，请用户选择文件。
+
+## v0.60 · Windows
+
+- Resume a read-only lookup after confirming that a repeated, unused label belongs to a single record.
+- 未提问的字段重复时，可核对原文、确认只有一条记录，继续只读查询。
+
+## v0.59 · Windows
+
+- Recheck a field using explicitly reselected sources from the last verified read-only task in this chat.
+- 可在同一对话中沿用上轮已核实的来源，按选择顺序复查原文字段及行号。
+
+## v0.58 · Windows
+
+- Verify everyday read-only questions about individual text records and show the source line for each field.
+- 直接用中英文询问多份文本记录。对明确的逐项问题核对原值与物理行号。
+
+## v0.57 · Windows
+
+- Keep workspace attachments separate from instructions and verify the selected inputs before reading files or routing to a model.
+- 将工作区附件与要求分开保存。预览前核对选定文件，拒绝范围有冲突的请求。
+
+## v0.56 · Windows
+
+- Extract one row per explicitly named text file in mention order. Verify each field against its original line and request a new approval after resolving a conflict.
+- 按提及顺序从多个文本文件逐列提取原值。核对每列的原文行号，遇到冲突后重新审批。
+
+## v0.55 · Windows
+
+- Bind explicit output requirements to approved workspace tasks, compile supported table requests and verify repaired drafts and final deliveries.
+- 在审批时记录明确交付要求。支持列名驱动的精确表格计算，正文写入前可重新起草一次，交付前再次核验。
+
+## v0.54 · Windows
+
+- Distribute synthetic calculations across isolated workers and reconcile the original results against one frozen manifest.
+- Check the shared Windows payload before release and support offline daily-core migration with backup and rollback.
+- 支持跨主机分片、回执校验与缺项统计。统一日用和独立版的共用文件清单，迁移前校验并备份，支持回滚。
+
+## v0.53 · Windows
+
+- Separate worksheet calculations from model replies. Check two plans before writing and add portable Python regression tests.
+- 改进来源、交付目标和条件识别。独立生成两份表格计划，程序计算并在写入前重放。新增可离线运行的跨平台回归。
+
+## v0.52 · Windows
+
+- Restrict contextual routing to local, approved workflows and check supported numeric workbooks against their sources.
+- 改进本地任务分流、否定动作判断和受支持表格的独立复算。
+
+## v0.51 · Windows
+
+- Compare source rows by key, check signed differences and clock offsets, validate explicit output columns and locate conflicting cells.
+- 核对跨表标识、带方向的差额、钟差和指定表头，澄清时指出核算冲突的位置。
+
+## v0.50 · Windows
+
+- Check named outputs at planning and completion, distinguish content filters from file permissions and recompute supported tables before writing.
+- 在计划与完成时核对交付文件，分开判断内容筛选与文件授权，写入前复算支持的表格。
+
+## v0.49 · Windows
+
+- Bind named sources and targets before inference, separate review from drafting hints, and check explicit structure before writing.
+- 先绑定用户指定的来源与目标，按任务条件复核正文，保存前检查段落、字段和表头。
+
+## v0.48 · Windows
+
+- Align the two Windows cores. Add bounded long-chat recall, inspectable sources, workspace notes, one-time quotes and controls to correct, pause or exclude memory.
+- 两个 Windows 版本共用任务与问答核心。支持长对话回看、来源追溯、确认便签、单次引用、修正、暂停和排除。
+
+## 0.1.0-alpha.14 · Build 47 · Windows
+
+- Save and resume local chats, search and pin conversations, and use temporary chat. Each conversation links to workspace tasks, source excerpts and read-only Git snapshots.
+- 支持历史对话、全文搜索、置顶、临时问答，以及与对话关联的文件、任务来源和只读 Git 快照。
+
+## 0.1.0-alpha.13 · Build 46 · Windows
+
+- Added independent local OCR, region checks for stale decisions, bounded label history and separate labeling of rule-based hints.
+- 新增本机文字核对、过时建议拦截、短期画面记忆与重复提示过滤，标出建议的依据与来源。
+
+## 0.1.0-alpha.12 · Build 45 · Windows
+
+- Added opt-in, single-window advice with local vision and planning, change detection, dated notes, pause, stop and expiry.
+- 新增只读窗口观察，确认后由本机双模型结合变化给出带时间的建议，支持暂停、停止和自动到期。
+
+## 0.1.0-alpha.11.1 · Build 44.1 · Windows
+
+- Separated quoted destinations and source references. Narrowed read-only handling of negated purchases and physical coverage. Added independent extraction of literal cost, group and timing conditions and multi-field row validation.
+- 修正带引号的产物名称识别，区分只读比价、物理尺寸和真正的操作请求。增加组合条件提取和行内多字段校验。修订版使用已知样例复测，盲测记录仍对应第 44 版。
+
+## 0.1.0-alpha.11 · Build 44 · Windows
+
+- Added bounded subset optimization, ties and feasibility checks. Smart writes recheck approval and compare the rendered document with the reviewed content before creation and on resume.
+- 增加有限组合求解、并列和无解检查。智能工作区新建文件前及恢复时，会再次核对批准范围、材料和实际待写文件。
+
+## 0.1.0-alpha.10.1 · Build 43.1 · Windows
+
+- Added bounded integer selection, integer scaling checks and single-wrap counter tables. Extended checks for stock direction and status exclusions.
+- 增加有限库存组合、整数等比缩放和单次回绕计数表复核，补充入出库方向和状态筛选。对已公开样例的回归结果单独记录。
+
+## 0.1.0-alpha.10 · Build 43 · Windows
+
+- Bind quoted inputs and output separately. Check peak usage, running balances and integer allocations. Reopen incomplete work for clarification with fresh approval.
+- 智能选择可区分指定来源与新文件，复算时段峰值、流水和整数分配。在原任务补充条件后，写入前要重新审批。
+
+## 0.1.0-alpha.9 · Build 42 · Windows
+
+- Check explicit arithmetic, time spans, bounded output requirements and numeric workbooks. Pause unresolved creation requests before writing.
+- 智能模式增加算式与时段核算、成品格式校验和工作簿复算。信息不足或结果冲突时暂停写入，提示补充条件。
+
+## 0.1.0-alpha.8 · Build 41 · Windows
+
+- Follow-up build adds dimension checks and reversible conversions for explicitly named spreadsheet fields, plus weighted-mean and character-count evidence.
+- 追加修复为指定列的单位换算增加量纲检查与反向核验，补充加权均值和字符计数工具。
+
+- Smart local tasks now have a review milestone, bounded arithmetic tools, an independent model review pass for free text, and validation before committing a result.
+- 智能模式把本地证据、受限计算、内容复核与写入分开。明确拒绝外部动作的查询可在只读范围内分析，程序继续禁止执行这些动作。
+
+## 0.1.0-alpha.7 · Build 40 · Windows workspace reasoning
+
+- Smart mode can use a small local working set without requiring the user to quote every source. The local GGUF pair remains configurable. File creation still requires an exact destination and approval.
+- Windows 智能模式新增受限工作区读取、时间交集与数值核算、原文核对、条件澄清和盲测回放。仅需聊天时请使用本地问答。
+
+## 0.1.0-alpha.6 · Build 39 · Windows extraction and evaluation
+
+- Adds the Chinese exact extraction command to Smart and Basic plan modes. Existing approval, source checks and exclusive creation remain in place.
+- Windows 增加单来源精确提取与 100 项受控任务评测。另有 6 项独立挑战和 9 项控制中心检查，分开计分。
+
+## 0.1.0-alpha.5 · Build 38 · Windows on-demand inference
+
+- Windows supports one CPU model at a time for the pinned 1.5B and 2B pair. The default resident presets and local API settings remain available.
+- Windows 首次安装新增轻量双模型轮换。每次启动重新校验权重，验证工具调用和图片定位，每次请求后释放模型进程。
+
+## 0.1.0-alpha.4 · Build 35 · Universal setup
+
+- One Windows x64 package with CUDA detection, an independent CPU runtime, pinned model files, resumable downloads and paired capability checks.
+- 首次启动按设备推荐双模型。确认一次后自动下载、校验、加载和测试，失败时保留已校验的文件。
+
+## 0.1.0-alpha.3 · Build 34 · Local test candidate
+
+- Check 14 tasks, 2 recovery scenarios and 6 safeguards in the bilingual benchmark view.
+- Recognize common money formats, Excel export requests and inclusive thresholds. Verify single identifier lookups using the linked page.
+- 新增双语公测验收和逐项记录，改进金额识别、导出指令、门槛判断与本地网页唯一编号核验。
+
+## 0.1.0-alpha.2 · Build 33 · Local test candidate
+
+- CPU and CUDA packages, paired memory and commit checks, profile previews and a CPU fallback preset.
+- Retry setup or install into an unused sibling directory without modifying the old installation.
+- 分离 CPU 与 CUDA 安装包，增加双模型硬件预算、兼容参数与保留旧目录的安装恢复。
+
+## 0.1.0-alpha.1 · Build 32 · Local test candidate
+
+- Bilingual first-run checks, paired model suggestions, an offline workbook exercise and separate tool and image checks.
+- Optional local diagnostics preview and a first-run feedback template. No automatic submission.
+- 中英文首次引导、双模型配置建议、免模型 Excel 示例、双端能力验证及可选本地诊断摘要。
+
+## Build 31 · Local release candidate
+
+- English and Simplified Chinese interface, Windows display-language detection, persistent override and localized setup and tray.
+- Source-only archive, reviewed path list, Windows CI definition, locked Python inventory and bilingual documentation.
+- Offline tests now use isolated state and bundled synthetic tasks.
+- Preserves the dual-role model hub, desktop controls, approvals and background execution from build 30.
+
+第 31 版新增中英文界面与系统自动适配，整理源码、测试和本地构建，保留双模型架构。当前为本地验收版本，尚未公开发布。

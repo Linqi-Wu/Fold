@@ -1,0 +1,118 @@
+"""Read-only interpretation of a request. No filesystem probes or model calls here."""
+import re
+from agent import require
+from planning import FILE_EXT
+from semantic43 import QUOTED
+
+# A name can be a requested deliverable even without a literal "create" verb.
+# Require a role label or an unambiguous request, not just a filename or suffix.
+DELIVER = re.compile(
+    r'(?:交付物|交付文件|输出文件|结果文件|最终文件|成品文件|新文件|成品|输出目标)(?:名)?(?:就|定|为|叫|是|用|[：: ])*$'
+    r'|(?:汇总|整理|汇编|汇集|归纳|合并|转换|转存|归并|编制|编写|制作|拟定|准备|提供|交付)'
+    r'(?:为|成|到|至|出|进|一[份张个页]|份|张|个|新的?|文件|名为|叫|的|[：: ]){1,6}$'
+    r'|(?:我(?:想要|需要|要)|请给我|只要|帮我做|麻烦给我)(?:一[份张个页]|份|张|个)(?:新的?|名为|叫|的|[：: ]){0,4}$')
+OUTPUT_AFTER = re.compile(r'(?:作为|用作|是)(?:本次|最后的|最终的)?(?:新文件名|输出文件|成品文件|交付物|结果文件)')
+INPUT_AFTER = re.compile(r'里的?|中|上|内|为(?:准|据|基础)|(?:是|作为|用作|为)(?:唯一|指定|本次)?(?:材料|来源|原件|依据|输入|参考)')
+INPUT_BEFORE = re.compile(r'(?:来源|原件|输入|素材|参照|结合|参考|依据|比照|以|把|将|用|从|据|查阅|读取)(?:文件|材料|是|为|有|[：: ]){0,4}$')
+RELATED = re.compile(r'(?:关联|联结|连接|匹配)(?:到|上|右表|表格)?$')
+
+
+def related_input(sources, name, left, right):
+    """Recognize a second named table used as a lookup by an existing source."""
+    return bool(name.lower().endswith('.xlsx') and any(f.lower().endswith('.xlsx') for f in sources)
+        and RELATED.search(left) and not re.search(
+        r'不|别|无需|无须|禁止|排除|忽略|勿|除了|除外|拒绝|跳过|示例|举例|假设|能否|是否', left)
+        and re.match(r'^(?:的|中|里|内|上|按|以|用|[。，、；,;]|$)', right))
+PRIOR_OUTPUT = re.compile(
+    r'(?:依据|按照?|参考|根据|核对|使用|读取|参照|来自|查看|查阅|结合|对照|比较|检查|原有|现有|旧|上一版|上次|之前)'
+    r'(?:的|这份|已有|现有|以前|上次|最新|本次|那份|上一版){0,3}'
+    r'(?:交付物|交付文件|输出文件|结果文件|最终文件|成品文件|新文件|成品)(?:名)?[：: ]*$')
+EVIDENCE = re.compile(r'工作区|手头|附件|现有(?:的)?(?:表|文件|资料|数据|记录)|原(?:文|表|件|始数据|始记录)|'
+                      r'(?:根据|参照|查阅|依据|结合|使用|按照?|核对|读取)(?:这[份张些批]|已有|给定|提供的|现有|所有|本地|的){0,3}(?:表|资料|数据|材料|明细|文件|单据|清单|记录|台账)')
+# Unquoted names are accepted only immediately after a fixed role cue, with
+# a delimited end. Never hunt for a matching filename by suffix on disk.
+LITERAL = re.compile(
+    r'(?P<cue>参照|根据|依据|对照|结合|核对|查阅|读取|参考|来源(?:是|为|[：:])|'
+    r'另存为|保存为|生成|新建|创建|整理成|汇总为|合并为|命名为|交付物(?:为|是|[：:])|输出文件(?:为|是|[：:]))'
+    r'[ \t]*(?P<name>[\w（）()\-]{1,64}?'+FILE_EXT+r')(?=核对|统计|计算|整理|作为|用作|[，,。；;：:、！？\s]|$)',re.I)
+
+def literals(goal):
+    """Project only complete, explicit roles for parsing. Keep the original goal for every action."""
+    if len(QUOTED.findall(goal))==len(re.findall(FILE_EXT,goal,re.I)):
+        return goal
+    def quote(m):
+        if re.search(r'^一[张个份]|创建|新建|根据|整理|另存|写成|生成|汇总|保存|交付|命名|输出|原件|重命名|不要|禁止',m['name']):
+            return m[0]
+        return m['cue']+'「'+m['name']+'」'
+    return LITERAL.sub(quote,goal)
+
+
+def additional_output(left,right):
+    return bool((DELIVER.search(left) and not INPUT_AFTER.match(right))
+                or OUTPUT_AFTER.match(right))
+
+
+def tentative(goal,name):
+    """A feasibility question or a future intention doesn't authorize a write."""
+    if not name or goal.count(name)!=1:return False
+    left,right=goal.split(name)
+    return bool(re.search(r'(?:是否需要|是否可以|该不该|能不能|是不是要|是否应该|打算|考虑|将来|以后再|有必要)'
+                          r'[^，。；,;！？\n]{0,24}$',left)
+                or re.match(r'[」”》"]?\s*(?:[？?]|是否(?:可行|合适|可以|必要)|可不可行|合适吗|有必要吗|的可能性)',right))
+
+
+# Only a complete, field-level rule can be set aside during permission checks.
+# Conditions on authorization, evidence sufficiency or the file itself never qualify.
+FIELD_RULE = re.compile(
+    r'(?:^|(?<=[，,。；;：:\n]))\s*(?:如果|假如|若|只有)'
+    r'(?P<condition>[^，,。；;：:\n]{1,26}?)(?:[，,]\s*)?(?:就|则|才)?'
+    r'(?P<action>留空|填空|跳过该行|不计入|计入|纳入|统计|'
+    r'(?:填|填入|记为|标为|标记为)(?:0|零|空白|空值|无|待核|未知|[「“"][^」”"\n]{1,12}[」”"])|'
+    r'(?:保留|选取|取|只取|仅保留|只保留)(?:日期|时间|编号|数值|金额|数量)?'
+    r'(?:最[早晚新旧大小]|第[一二三]|最后一)(?:的)?(?:那|一)?(?:行|条|项|个|值)?|'
+    r'按[^，,。；;：:\n]{1,16}(?:排序|排列|升序|降序))'
+    r'(?=[，,。；;！？\n]|$)')
+FILE_GATE = re.compile(r'确认|批准|允许|授权|审批|同意|签字|签齐|齐全|完整|充分|充足|许可|审核|文件|材料|证据|'
+                       r'问我|保存|输出|写|建|导出|另存|落盘|生成|能否|暂停|否则|除非|通过|操作|交付|执行|提交|发送|[.「“"]')
+FIELD_CONTEXT = re.compile(r'该行|整行|该列|单元格|字段|记录|值|重复|并列|相同|空白|缺失|无数据|空组|数量|单价|金额|编号|名称|日期|时间|'
+                           r'状态|类别|为零|为0|有效|作废|已签收|已完成|未完成|匹配|这一项|该项')
+
+def field_rules(goal):
+    for m in FIELD_RULE.finditer(goal):
+        if goal[m.end():m.end()+1] in ('，',',') and re.match(
+                r'[^。；;！？\n]*(?:继续|出具|交付|创建|新建|写|保存|生成|输出|导出|另存|文件|批准|许可|授权|先问|落实|执行|再做|再建|才做|才建|\.)',goal[m.end():]):
+            continue
+        if FIELD_CONTEXT.search(m['condition']) and not FILE_GATE.search(m['condition']):
+            yield m
+
+
+def permission_view(goal):
+    """Remove only the conditional introducer. All negations and actions stay visible."""
+    spans=list(field_rules(goal))
+    for m in reversed(spans):
+        goal=goal[:m.start()]+'内容规则'+goal[m.start('condition'):]
+    return goal
+
+
+def record(goal, sources, target):
+    """Store an explanation alongside the plan. The original ticket still controls every write."""
+    from routing52 import NEGATED
+    from semantic43 import MARK
+    from general49 import named
+    # A later clarification changes content, never the initial file authority.
+    goal=goal.split(MARK,1)[0]
+    roles=named(goal)
+    named_sources=roles[0] if roles else [name for name in QUOTED.findall(goal) if name in sources]
+    if not roles and not named_sources and not target:
+        from binding61 import direct_inputs
+        literal=direct_inputs(goal)
+        if literal:named_sources=literal[0]
+    if named_sources:
+        require(set(sources)==set(named_sources),'仅允许核对用户指定的来源文件。')
+    if roles and roles[1] and target:
+        require(roles[1]==[target],'交付目标与原要求不符。')
+    require(not target or target not in sources,'不能把来源文件作为新建目标。')
+    return dict(sources=list(sources),source_mode='named' if named_sources else 'workspace',
+                target=target,approval='create_only' if target else 'read_only',
+                prohibited=[m[0] for m in NEGATED.finditer(goal)],
+                field_rules=[m[0].strip() for m in field_rules(goal)])

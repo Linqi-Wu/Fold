@@ -1,0 +1,1 @@
+{"id":"numbers","title":"数字与装箱","version":"1.0.0","summary":"求和、统计和装箱换算。仅处理传入的数字，不读取文件。","entry":"server.py"}

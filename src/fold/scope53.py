@@ -49,14 +49,22 @@ def literals(goal):
 
 # Literal references can be adjacent to Chinese particles. Parse every extension
 # before touching the directory. Never infer a name from the directory contents.
-_READ_ROLE = (r'读取|读一下|查看|请看|查阅|核对|比对|对比|比较|检查|参照|参考|根据|依据|结合|'
+_READ_ROLE = (r'读取|读一下|阅读|查看|请看|查阅|核对|比对|对比|比较|检查|参照|参考|根据|依据|结合|'
               r'使用|对照|分析|汇总|提取|统计|合并|查找|翻阅|来自|从|读|以|按|源文件|输入文件|'
               r'来源(?:为|是)?|原件(?:为|是)?|材料(?:为|是)?|文件(?:为|是)?')
-_CREATE_ROLE = (r'另存为|存为|保存为|写入|写到|写进|写至|生成|创建|新建|导出为|导出到|'
+_CREATE_ROLE = (r'另存为|存为|保存为|保存到|保存至|写入|写到|写进|写至|生成|创建|新建|导出为|导出到|'
                 r'汇总为|汇总到|输出到|输出为|整理为|整理成|命名为|交付物为|输出文件为|结果文件为')
+# Only consume descriptive nouns at a real boundary. A bare stem can itself
+# start with "文本" or "表", so these prefixes alone cannot select a target.
+_OBJECT = (r'(?:一份|一个|一张)?(?:新的?|全新的?)?\s*'
+           r'(?:(?:文本|Excel|excel|工作簿|表格|Markdown|文档)\s*)?(?:文件|表格|表|文档)?')
+_LABELLED = (r'(?:(?:'+_CREATE_ROLE+r')\s*'+_OBJECT+r'(?:命名为|名为|名叫|取名为)|'
+             r'(?:'+_CREATE_ROLE+r')\s*'+_OBJECT+r'(?=$|[\s：:「“《"\x60])|'
+             r'(?:输出文件名|结果文件名|交付文件名)(?:为|是|(?=\s*[:：])))')
+_INLINE = re.compile(r'(?<!\x60)\x60([\w（）() \-]{1,64}?'+FILE_EXT+r')\x60(?!\x60)',re.I)
 _JOIN_ROLE = r'以及|还有|与|和|及|、|跟'
 _REF = re.compile(
-    r'(?P<cue>'+_CREATE_ROLE+'|'+_READ_ROLE+'|'+_JOIN_ROLE+r')\s*[：:]?\s*'
+    r'(?P<cue>'+_LABELLED+'|'+_CREATE_ROLE+'|'+_READ_ROLE+'|'+_JOIN_ROLE+r')\s*[：:]?\s*'
     r'(?P<name>[\w（）()\-]{1,64}?'+FILE_EXT+r')'
     r'(?=$|[。！？，、；：,;:!? \t\n]|中|内|里|上|的|为准|为依据|以及|和|与|及|跟|并|之后|核对|计算|统计|提取|列出|判断|给出|回答|找出|整理|生成|新建|写入|只|做|比较|对比|是否)',re.I)
 _DENIED = re.compile(r'示例|举例|比如|例如|假设|假如|若要|是否可以|能否读取|不要读|禁止读|别读|'
@@ -78,9 +86,15 @@ def explicit_roles(goal):
     if not 1<=count<=7:return
     # Keep literal prose and examples opaque. Existing quoted references may be
     # joined to bare names, but no extension may be silently dropped.
+    inline=list(_INLINE.finditer(goal))
+    if '\x60' in goal:
+        if goal.count('\x60')!=2*len(inline) or re.search('翻译|示范|解释|执行|脚本|命令|代码|示意|引用|转述|教程',goal):return
+        if not re.match(r'^(?:请|请你|帮我|麻烦|仅|只|先|直接|\s){0,5}(?:'+_READ_ROLE+r')',goal):return
     masked=QUOTED.sub(lambda m:'#'*len(m[0]),goal)
+    masked=_INLINE.sub(lambda m:'#'*len(m[0]),masked)
     if re.search(r'["“「《‘『][^"”」》’』\n]*'+FILE_EXT,masked,re.I):return
     refs=[(m.start(),m.end(),m[1],None) for m in QUOTED.finditer(goal)]
+    refs.extend((m.start(),m.end(),m[1],'inline') for m in inline)
     for m in _REF.finditer(masked):
         if (_AMBIGUOUS.search(m['name']) or re.search(_CREATE_ROLE+r'|写成|存到|整理成|制成|做成|放进|记到',m['name'])):return
         if m['cue'].startswith(('文件','材料','来源','原件','输入文件','源文件')):
@@ -96,7 +110,7 @@ def explicit_roles(goal):
         if cue is None and goal[end-1]!={'“':'”','「':'」','《':'》','"':'"'}[goal[start]]:return
         left=goal[last:start].strip()
         if re.search(r'(?:不|别|勿|未|禁止|避免|无需|不用|跳过|忽略|排除|除外|拒绝|不能|无须|不得|不可|不许|不要|不应|请勿|不准)[^，,。;；]{0,12}$',left):return
-        if re.search(r'(?:'+_CREATE_ROLE+r')\s*[：:]?\s*$',left):
+        if re.search(r'(?:'+_CREATE_ROLE+'|'+_LABELLED+r')\s*[：:]?\s*$',goal[last:start],re.I):
             outputs.append(name)
         elif (re.search(r'(?:'+_READ_ROLE+r')\s*[：:]?\s*$',left)
               or (inputs and not outputs and re.fullmatch(_JOIN_ROLE,left))):
@@ -122,7 +136,7 @@ def tentative(goal,name):
     left,right=goal.split(name)
     return bool(re.search(r'(?:是否需要|是否可以|该不该|能不能|是不是要|是否应该|打算|考虑|将来|以后再|有必要)'
                           r'[^，。；,;！？\n]{0,24}$',left)
-                or re.match(r'[」”》"]?\s*(?:[？?]|是否(?:可行|合适|可以|必要)|可不可行|合适吗|有必要吗|的可能性)',right))
+                or re.match(r'[」”》"\x60]?\s*(?:[？?]|是否(?:可行|合适|可以|必要)|可不可行|合适吗|有必要吗|的可能性)',right))
 
 
 # Only a complete, field-level rule can be set aside during permission checks.

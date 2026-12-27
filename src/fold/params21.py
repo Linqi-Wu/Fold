@@ -6,7 +6,7 @@ from agent import require,safe,validate
 from action_engine import allowed
 from route_skills import label
 from pipeline import compute,headings,pack,short,SHEET,REPORT,PACK
-from office_tools import read_bytes,inspect_bytes,sheet_bytes,word_bytes
+from office_tools import read_bytes,inspect_bytes,sheet_bytes,sheet_matches,word_bytes
 from office_flow import read_sheet
 from server import RUN
 
@@ -105,9 +105,9 @@ def report(plan,p,table,observations):
     for r in observations:
         rows.extend([[r['role']+' · '+r['app']+' · '+v['name'],v['value']] for v in r['values']])
     body='\n'.join(['工作日报']+['　'.join(map(str,row)) for row in rows])
-    book,expected=sheet_bytes(json.dumps(rows,ensure_ascii=False))
+    book,_=sheet_bytes(json.dumps(rows,ensure_ascii=False))
     doc=word_bytes(body)
-    require(inspect_bytes(book,'.xlsx')['sheets'][0]['rows']==expected and
+    require(sheet_matches(book,rows) and
             inspect_bytes(doc,'.docx')['text']==body,'工作簿或正文回读不符')
     data={SHEET:book,REPORT:doc}
     data[PACK]=pack(data)

@@ -80,7 +80,13 @@ def contract(goal,steps):
                 or (workspace and scope53.additional_output(left,view[m.end():].lstrip()))):
             if not OPPOSE.search(left):asked.append(m[1])
     if not asked and workspace:
-        asked=[x.strip() for x in destinations(goal,TARGET) if x.strip() not in references]
+        roles=scope53.explicit_roles(goal)
+        if roles and roles[1]:
+            # The legacy fallback can include “新文件” in the filename. Only a
+            # complete, explicitly scoped request can supply an alternative.
+            asked=roles[1]
+        else:
+            asked=[x.strip() for x in destinations(goal,TARGET) if x.strip() not in references]
     if asked:
         require(all(k in paths for k in asked),'未创建文件。请明确要新建的文件名和条件，或改为仅回答。')
     for p in paths:

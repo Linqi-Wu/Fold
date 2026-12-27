@@ -134,17 +134,37 @@ def pdf_bytes(content):
         doc.ln(4 if i==0 else 1)
     return bytes(doc.output())
 
+def sheet_matches(data,expected):
+    """Check the workbook cells, not a stringified preview. Never coerce IDs or booleans."""
+    from openpyxl import load_workbook
+    from quality42 import reconcile
+    preview=inspect_bytes(data,'.xlsx')
+    if len(preview['sheets'])!=1 or preview['sheets'][0]['clipped']:return False
+    wb=load_workbook(io.BytesIO(data),read_only=True,data_only=False,keep_links=False)
+    try:
+        if len(wb.sheetnames)!=1 or wb.worksheets[0].sheet_state!='visible':return False
+        sheet=wb.worksheets[0]
+        rows=[]
+        for cells in sheet.iter_rows(max_row=sheet.max_row or 100,max_col=sheet.max_column or 24):
+            if any(c.data_type in ('f','e') for c in cells):return False
+            rows.append([c.value for c in cells])
+        # Empty inline text has no value after OOXML decoding.
+        return reconcile([[None if x=='' else x for x in row] for row in expected],rows)
+    finally:wb.close()
+
 def prepare_document(p,content):
     ext=p.suffix.lower()
     check(ext in FORMATS and not p.exists(),'文档类型错误或目标已存在')
     content=content.replace('\r\n','\n')
     check(0<len(content.strip()) and len(content)<=6000,'请输入 1 至 6000 字内容')
-    if ext=='.xlsx':data,wanted=sheet_bytes(content)
+    if ext=='.xlsx':
+        data,_=sheet_bytes(content)
+        check(sheet_matches(data,json.loads(content)),'单元格回读不一致，未创建')
+        return data
     elif ext=='.docx':data=word_bytes(content)
     else:data=pdf_bytes(content)
     preview=inspect_bytes(data,ext)
-    if ext=='.xlsx':check(preview['sheets'][0]['rows']==wanted,'单元格回读不一致，未创建')
-    elif ext=='.docx':check(preview['text']==content,'Word 回读不一致，未创建')
+    if ext=='.docx':check(preview['text']==content,'Word 回读不一致，未创建')
     else:
         compact=lambda s:re.sub(r'\s+','',s)
         check(compact(preview['text'])==compact(content),'PDF 文字回读不一致，未创建')

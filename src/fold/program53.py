@@ -119,7 +119,9 @@ def check_sorted_values(goal, rows):
     numbers=[Decimal(str(v)) for v in values]
     if numbers!=sorted(numbers,reverse=match[2] in ('降序','从大到小','由高到低')):
         raise NeedsInput('实际数值顺序与指定排序不符，未写入。')
-    if (re.search(r'数|金额|单价|价格|合计|总计|重量|时长|成本|得分|分值|余额|库存',label)
+    compared=re.search(r'(?:筛选出?|只保留|仅保留|只取|仅取)\s*[「“"]?'+re.escape(label)+
+                       r'[」”"]?\s*(?:不?[大小]于(?:等于)?|>=?|<=?|≥|≤)\s*-?\d',goal)
+    if ((compared or re.search(r'数|金额|单价|价格|合计|总计|重量|时长|成本|得分|分值|余额|库存',label))
             and any(type(v) is str for v in values)):
         raise NeedsInput('数值排序列含文本，请核对单元格类型。')
 

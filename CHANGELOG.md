@@ -1,5 +1,10 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.3 · Windows test candidate
+
+- 对工作簿按单元格类型和数值核验，保留文本编号，拦截意外工作表、公式和数值变化。改进新文件名、带反引号的文件名和保护原件指令的识别。
+- Validate Excel values and cell types at creation and preflight. Preserve text identifiers and reject extra worksheets, formulas or altered values. Recognize explicit output labels and inline filenames in scoped Chinese requests.
+
 ## v1.0.0-alpha.2 · Windows test candidate
 
 - Parse explicit Chinese source lists and a named destination together. Keep approval, input hashes and final file readback in the existing workflow.

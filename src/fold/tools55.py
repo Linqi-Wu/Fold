@@ -96,12 +96,16 @@ def _check_keys(plan, columns, numeric):
 
 def _natural(part, columns):
     """Accept a complete bare clause only when its labels have one interpretation."""
+    destination=re.fullmatch(r'(?:写入|写到|保存到|导出到|输出到|生成|新建|创建)'
+        r'(?:一个|一张|一份)?(?:新的?|全新的?)?\s*(?:Excel\s*文件|工作簿|表格|表|文件)'
+        r'(?:\s+|\s*[:：]\s*|\s*(?:命名为|名为)\s*|(?=「))('+_FILE+r')',part,re.I)
+    if destination:return '新建'+destination[1]
     if "「" in part:return part
     file_clause = re.fullmatch(r'(读取|使用|根据|依据|从|新建|生成|保存为|另存为|创建)\s+('+_FILE+r')',part,re.I)
     if file_clause:return ''.join(file_clause.groups())
     if any(not re.fullmatch(_NAME,k) for k in columns):return part
     projection = re.fullmatch(
-        r'(?:只保留|仅保留|保留列|输出列|输出字段|表头|列名|列顺序)(?:依次)?(?:为|是|：|:)?\s*'
+        r'(?:只保留|仅保留|保留列|保留(?=[\w（）() -]+、)|输出列|输出字段|表头|列名|列顺序)(?:依次)?(?:为|是|：|:)?\s*'
         r'([\w（）() -]+(?:、[\w（）() -]+){0,23})',part)
     if projection:
         options=set()

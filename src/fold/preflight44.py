@@ -1,11 +1,9 @@
 """Revalidate rendered Smart artifacts locally before create, including resumed intents."""
-import io
 import json
 from hashlib import sha256
 from agent import require, safe
-from office_tools import inspect_bytes
+from office_tools import inspect_bytes, sheet_matches
 from planning import dumps, TEXT
-from quality42 import reconcile
 import approvals
 import operations41 as ops
 import reason41
@@ -15,25 +13,12 @@ import program53
 def matches(data,kind,content):
     if kind in TEXT:
         return content.replace('\r\n','\n').encode()==data
+    if kind=='.xlsx':return sheet_matches(data,json.loads(content))
     preview=inspect_bytes(data,kind)
     if preview.get('clipped'):return False
     if kind=='.docx':return preview['text']==content
     if kind=='.pdf':return ''.join(content.split())==''.join(preview['text'].split())
-    require(kind=='.xlsx' and len(preview['sheets'])==1 and not preview['sheets'][0]['clipped'],
-            '表格须为一个可完整核对的工作表。')
-    from openpyxl import load_workbook
-    wb=load_workbook(io.BytesIO(data),read_only=True,data_only=False,keep_links=False)
-    try:
-        sheet,=wb.worksheets
-        if len(wb.sheetnames)!=1 or sheet.sheet_state!='visible':return False
-        rows=[]
-        for cells in sheet.iter_rows(max_row=sheet.max_row or 100,max_col=sheet.max_column or 24):
-            if any(c.data_type in ('f','e') for c in cells):return False
-            rows.append([c.value for c in cells])
-        # OOXML encodes an empty inline string as an empty cell.
-        expected=[[None if x=='' else x for x in row] for row in json.loads(content)]
-        return reconcile(expected,rows)
-    finally:wb.close()
+    return False
 
 
 def verify(w,n,i,p,data,*,commit=False):

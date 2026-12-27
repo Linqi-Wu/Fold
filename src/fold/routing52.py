@@ -14,7 +14,7 @@ NEGATED = re.compile(
     r'(?<![不没非])(?:不必|不要|不得|不需(?:要)?|禁止|不许|别|无需|切勿|不用|勿|不能|不准)'
     r'(?:再|去|帮我|替我|直接|实际|真实|真的|对外|擅自|自动|自行|任何|进行|发起|做|的){0,5}'
     +SIDE_EFFECT+r'(?:(?:或者|以及|、|或|和|及)'+SIDE_EFFECT+r'){0,5}'
-    r'(?=原稿|原件|原文件|原始文件|任何|材料|源文件|原表|文件|目录|到|给|给我|[，。！？；、,;\s]|$)')
+    r'(?=原稿|原件|原文件|原始文件|输入文件|任何|材料|源文件|原表|文件|目录|到|给|给我|[，。！？；、,;\s]|$)')
 # Local office nouns and references to past events. Positive requests, unknown
 # verbs, scripts, double negations and permissions in quotations remain blocked.
 MENTIONS = re.compile(

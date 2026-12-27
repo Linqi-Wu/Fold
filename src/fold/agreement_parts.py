@@ -76,7 +76,7 @@ _CAPTION = re.compile(
     r'(?P<intro>'+_INTRO+r')?(?:以下|下列)?'+_SET+
     r'\s*(?:(?:分别)?(?:是|为)|如下)?\s*[:：]?\s*')
 _EXPLICIT = re.compile(r'(?:我?(?:想|要|需要)?(?:核对|比较|比对|看|关心|关注)的是|'
-                       r'(?:核对|比较|比对)?字段(?:名)?(?:是|为|[:：]))\s*(?P<label>.+)')
+                       r'(?P<declaration>(?:核对|比较|比对)?字段名?(?:是|为|[:：])))\s*(?P<label>.+)')
 _WITH_FIELD = re.compile(a._INSPECT+r'\s*'+_SET+r'\s*'+_LOCATION+
                          r'\s*(?P<label>[^：:]+?)\s*[:：]\s*')
 _EXAMINE = re.compile(r'(?:先)?(?:帮我|帮忙)?(?:看一下|看看|查阅|查看|读一下|读|读取)'
@@ -89,38 +89,46 @@ _POST = re.compile(r'(?:按照?|根据)(?:以下|下列|如下)?条件\s*'
 # of an equality. Keep literal boundaries even when a count, column marker
 # or value description separates the two operands.
 _SET_OF_FILES = _LIST+r'(?:这?'+_NUMBER+_DOCUMENT+r'?\s*)?'
-_COLUMN = _FIELD+r'(?:(?:这?一?[项栏列]|字段)\s*)?'
-_COUNTED_COLUMN = re.compile(
-    r'(?:'+a._INSPECT+r'|查一下)'+_SET+a._PLACE+r'?的'+_COLUMN+
-    r'(?P<question>有没有(?:出入|差异|差别))?')
+# A bare label needs an explicit syntactic slot. Do not make the filename
+# grammar less strict or split an arbitrary noun at a final 项, 栏, 列 or 值.
+_BARE = r'[A-Za-z\u3400-\u9fff][\w-]{0,39}?'
+_MARKER = r'(?:[这那]一?[项栏列]|[这那]个字段|字段)'
+_COLUMN = (r'\s*(?P<label>'+a._LABEL+'|'+_BARE+r')\s*'
+           r'(?:(?:(?<=[」”》’"\x60])一?[项栏列]|'+_MARKER+r')\s*)?')
+_READING = r'(?:所?(?:填写|标注|记录|写|填)的|的|(?<=[」”》’"\x60栏项列里中内上]))(?:原始值|原值|取值|值)'
+_PROPERTY = _COLUMN+r'(?:'+_READING+r')?'
+_ASK_COLUMN = re.compile(_PROPERTY)
+_DIFFERENCE_QUERY = re.compile(r'(?:有没有|有无)(?:出入|差异|差别)$')
+_SCOPED_PROPERTY = r'(?:以下|下列)?'+_SET+a._PLACE+r'?的'+_PROPERTY
+_COUNTED_COLUMN = re.compile(r'(?:'+a._INSPECT+r'|查一下)'+_SCOPED_PROPERTY)
 _COUNT_ONLY = re.compile(r'(?:本次|这次)?(?:共有|有|共)'+_NUMBER+_FILE_KIND)
 _FILE_SET = re.compile(r'(?:要|需要)?(?:看|读|读取|'+a._COMPARE+r')的(?:就)?是\s*'+_SET_OF_FILES,re.I)
 _INDEXED = re.compile(r'(?:来源|源文件|输入文件|原件)\s*([1-6])\s*[:：]\s*('+a._QUOTED_FILE+r')',re.I)
-_FOCUS = re.compile(r'(?:(?:我)?(?:只|仅)(?:关心|核对|比较|比对)(?:的是)?|帮忙'+a._INSPECT+r')'+_COLUMN)
+_FOCUS = re.compile(r'(?:(?:我)?(?:只|仅)(?:关心|'+a._INSPECT+r')(?:的是)?|帮忙'+a._INSPECT+r')'+_PROPERTY)
 _PRESERVE = re.compile(r'(?:原件|原文件|源文件)(?:都)?(?:请)?(?:保留|保持原样|不要改动|别动)|'
                        r'(?:不要|别|不)(?:改动?|动|修改)(?:原件|原文件|源文件)')
-_READING = r'(?:所?(?:填写|标注|记录|写|填)的|的)?(?:原始值|原值|取值|值)'
-_PROPERTY = _COLUMN+r'(?:'+_READING+r')?'
-_DIRECT = _SET_OF_FILES+r'(?:'+a._PLACE+r'的?|的)\s*'+_PROPERTY
+_DIRECT = (_SET_OF_FILES+a._PLACE+r'?(?:所?(?:填写|标注|记录|写|填)的|的|(?<=[里中内上面]))\s*'+_PROPERTY)
 _IN_FILES = _SET_OF_FILES+a._PLACE
-_IN_SET = r'这?'+_NUMBER+_DOCUMENT+a._PLACE
+_IN_SET = r'这?'+_NUMBER+_DOCUMENT+r'?'+a._PLACE
 _LOCATED = (_DIRECT,
             *(_COLUMN+r'在'+location+r'(?:'+_READING+r')?' for location in (_IN_FILES,_IN_SET)),
             *(_COLUMN+_READING+r'在'+location for location in (_IN_FILES,_IN_SET)))
 _PREDICATES = tuple(re.compile(p,re.I) for p in _LOCATED)
-_FETCH = a._SEQUENCE+r'(?:提取|取出|取|读取|查看|'+a._COMPARE+r')\s*'+_PROPERTY
+_FETCH_VERB = r'(?:提取|取出|取|读取|查看|'+a._COMPARE+r')'
+_FETCH = a._SEQUENCE+_FETCH_VERB+r'\s*'+_PROPERTY
 _FROM = r'(?:先)?(?:从|在)'+_IN_FILES
-_OPERATIONS = tuple(re.compile(p,re.I) for p in (
+_OPERATIONS = (_COUNTED_COLUMN,_FOCUS)+tuple(re.compile(p,re.I) for p in (
     r'(?:要|需要)?'+a._COMPARE+r'的是\s*'+_DIRECT,
     *(a._INSPECT+r'\s*'+p for p in _LOCATED),
     *(r'(?:先)?(?:把|将)'+p+r'\s*'+_ACTION for p in (*_LOCATED,_PROPERTY)),
     _FROM+r'\s*'+_FETCH,
     a._READ+_SET_OF_FILES+r'(?:并且?|再)\s*'+_FETCH,
-    _FETCH,
+    _FETCH+r'吧?',
 ))
 _ASK_INPUTS = re.compile(r'(?:'+a._INSPECT+r'|'+a._READ+r'(?:一下)?|'+_ACTION+r')'+_SET_OF_FILES,re.I)
-_ASK_COLUMN = re.compile(_PROPERTY)
-_COURTESY = re.compile(r'^(?:能|可以|请|麻烦你)?(?:帮忙|帮我)?\s*')
+_ASK_SUBJECTS = (*_OPERATIONS,*_PREDICATES,re.compile(_SCOPED_PROPERTY),_ASK_COLUMN)
+_COURTESY = re.compile(r'^(?:你能|能|可以|请|麻烦你?)?(?:帮忙|帮我)?\s*'
+                        r'(?=[「《“"‘\x60]|把|将|从|在|查一下|'+a._INSPECT+r'|'+a._READ+r'|'+_ACTION+r')')
 _QUERY = re.compile(r'(?:是不是|是否)$')
 _LOCATION_HEAD = re.compile(r'(?:请帮我|请|帮我|帮忙|麻烦你|麻烦)?\s*'+_FROM,re.I)
 _LOCATION_TAIL = re.compile(_FETCH)
@@ -147,9 +155,16 @@ def join_location(parts):
 
 def bind_operand(request, match):
     roles=match.groupdict()
+    if match.re is _FOCUS:request.once('single-column')
     if roles.get('number'):request.expect_count(roles['number'])
     if roles.get('names'):request.sources(roles['names'])
-    if roles.get('label'):request.field_name(roles['label'])
+    if roles.get('label'):request.field_name(roles['label'],parsed=True)
+
+
+def column_name(token):
+    """Consume a whole column phrase at most once, never a literal suffix."""
+    if prop:=_ASK_COLUMN.fullmatch(token):return prop['label']
+    return token
 
 
 def ask_operand(part):
@@ -158,33 +173,62 @@ def ask_operand(part):
     A question can bind just the files, just the field, or both. Its
     predicate is consumed here and never reaches the positive gate parser.
     """
-    if not part.endswith(('？','?')):return
+    punctuated=part.endswith(('？','?'))
+    if not punctuated and not (_DIFFERENCE_QUERY.search(part) or part.endswith(('吗','么'))
+                               or (tail:=a._TEST.search(part)) and _QUERY.search(part[:tail.start()].strip())):
+        return
     if match:=_QUESTION.fullmatch(part) or _ASK_SET.fullmatch(part):return match
-    text=_COURTESY.sub('',part[:-1],count=1)
+    original=part[:-1] if punctuated else part
+    text=_COURTESY.sub('',original,count=1)
+    courtesy=text!=original
     polite=text.endswith(('吗','么'))
-    if polite:text=text[:-1].removesuffix('好')
+    if polite:
+        text=text[:-1]
+        if text.endswith('好') and text[-2:-1] in a._QUOTES.values():text=text[:-1]
     test=a._TEST.search(text)
-    if test:
+    ambiguous=False
+    if question:=_DIFFERENCE_QUERY.search(text):
+        text=text[:question.start()].strip()
+        patterns=_ASK_SUBJECTS
+    elif test:
         if test['ending']:return
         text=text[:test.start()].strip()
         if not polite and not _QUERY.search(text):return
+        ambiguous=(test['strength'] or test['quantifier']) and not _QUERY.search(text)
         text=_QUERY.sub('',text).strip()
-        patterns=(*_PREDICATES,_ASK_COLUMN,*_OPERATIONS)
+        patterns=_ASK_SUBJECTS
     elif polite:
         patterns=(_ASK_INPUTS,*_OPERATIONS)
     else:
         return
-    return next((m for p in patterns if (m:=p.fullmatch(text))),None)
+    match=next((m for p in patterns if (m:=p.fullmatch(text))),None)
+    # In a bare question both "verb + noun" and the full compound may
+    # designate a column. A courtesy phrase, delimiter or explicit action
+    # construction (e.g. a reduplicated verb) identifies the verb role.
+    if match and not courtesy and match.groupdict().get('label') and match['label'][0] not in a._QUOTES:
+        intro=text[:match.start('label')]
+        if (re.fullmatch(_FETCH_VERB,intro) and not intro.endswith('一下')
+                and not re.fullmatch(r'(.)一?\1',intro)):
+            raise a.Unclear(a._FIELD)
+    if match and ambiguous and text.endswith(match['label']) and match['label'][0] not in a._QUOTES:
+        raise a.Unclear(a._FIELD)
+    return match
 
 
-def operand(request, text, *, predicate=False):
+def operand(request, text, *, predicate=False, quantifier=None):
     """Bind after full consumption. Neither use supplies permission to write."""
-    if not any(ch in a._QUOTES for ch in text):return False
     if predicate:
         if modal:=_MODAL.search(text):
+            if modal[0] in ('要','得') and text[modal.start()-1:modal.start()] not in a._QUOTES.values():
+                return False
             text=text[:modal.start()].strip()
+    elif a._TEST.search(text) or ('.' not in text and a._DECLARATION.fullmatch(text)):
+        return False
     for pattern in (_PREDICATES if predicate else _OPERATIONS):
         if not (match:=pattern.fullmatch(text)):continue
+        if (quantifier in ('都','均','全') and match['label'][0] not in a._QUOTES
+                and text.endswith(match['label'])):
+            raise a.Unclear(a._FIELD)
         bind_operand(request,match)
         return True
     return False
@@ -263,18 +307,9 @@ def declaration(request, text):
         request.once('file-count')
         request.expect_count(counted['number'])
         return True
-    if column:=_COUNTED_COLUMN.fullmatch(text):
-        if column['number']:request.expect_count(column['number'])
-        request.field_name(column['label'])
-        if column['question']:request.once('question')
-        return True
     if group:=_FILE_SET.fullmatch(text):
         if group['number']:request.expect_count(group['number'])
         request.sources(group['names'])
-        return True
-    if focus:=_FOCUS.fullmatch(text):
-        request.once('single-column')
-        request.field_name(focus['label'])
         return True
     if re.fullmatch(r'其他(?:栏|列|字段)(?:不用管|无需核对)',text):
         request.once('other-columns')
@@ -293,7 +328,7 @@ def declaration(request, text):
     # Labels have a separate declaration syntax. Never interpret the tail
     # of a filename or a second action as an independent field.
     if '.' not in text and (field:=_EXPLICIT.fullmatch(text)):
-        request.field_name(field['label'])
+        request.field_name(field['label'],declared=bool(field['declaration']))
         return True
     header=caption(text) or _EXAMINE.match(text)
     if not header:return False
@@ -312,10 +347,6 @@ def declaration(request, text):
 
 def selection(request, text):
     """Read both operands of a comparison at their original boundaries."""
-    if question:=re.fullmatch(a._INSPECT+_FIELD+r'有没有(?:出入|差异|差别)',text):
-        request.field_name(question['label'])
-        request.once('question')
-        return True
     if 'current' in request.seen and request.label and re.fullmatch(r'(?:不用管|无需核对)其他字段',text):
         request.once('single-field')
         return True
@@ -367,7 +398,10 @@ def qualifier(request,prefix,*,negative=False):
         if inverted or not re.fullmatch(r'[A-Za-z\u3400-\u9fff]\w{0,39}',value):
             raise a.Unclear(a._FIELD)
         label=value
-    elif not inverted and tail==request.label:
+    elif not inverted and request.label and (
+            value==request.label or re.fullmatch(re.escape(request.label)+r'的?(?:原值|原始值|取值)',value)
+            or value==request.label+'的值'):
+        if modal and modal[0] in ('要','得'):raise a.Unclear(a._FIELD)
         if scope and scope[0].endswith(('中','里','内','上')):
             raise a.Unclear(a._FIELD)
     else:

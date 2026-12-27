@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.20 · Windows test candidate
+
+- 短公告保留文种，部分未指定细节的邀请函、邀请邮件使用可填写草稿。要求保留空格时，折页保留模型返回的首尾空格。历史被裁剪后，不再将追问当作新对话套用短通知模板。
+- 文件核对可从更多自然问句中区分字段与提问用语。请在批准前检查字段，特别是名称本身含有“字段”“这一栏”等字样时。
+- Short announcements retain their requested heading. Simple invitations can use fill-in drafts. Follow-ups no longer trigger a new-chat draft when older messages fall outside the context budget.
+- Smart can separate some unquoted field names from the surrounding question. Check each proposed field before approving a plan.
+
 ## v1.0.0-alpha.19 · Windows test candidate
 
 - 对话开头只说活动名称和延期、改期或取消时，部分中文通知会单独列出撰写依据。若草稿夹带未提供的细节，折页会改用简短通知。多轮对话和自定格式仍由模型处理，请检查成稿。

@@ -457,6 +457,8 @@ class Archive:
         def resolve(goal,system,window):
             result=self.memory.plan(sid,goal,system,window,token)
             refs.extend(result.pop('refs'))
+            # Omitted turns (budget, recall settings) still make this a follow-up.
+            result['freshThread']=not sid and not origin and token is None
             return result
         c.recall48=resolve
         try:

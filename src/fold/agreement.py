@@ -95,10 +95,13 @@ _PREFIX = re.compile(r'^(?:例如|举例|假设|比如|示例|例子|请|以及|
 # Bare declarations must denote one field. Never let a condition or a
 # transformation become a lookup key, even if a document contains that key.
 _QUALIFIED_LABEL = re.compile(
+    r'有没有|有无|是不是|有出入|有差别|相似|(?:[吗么吧呢的]|里面|的是)$|'
+    r'(?<=\w)(?:加|跟|先|要等|取整|用拼音|取首|取尾)|另写|附上|还得|去空格|'
+    r'[一二两三四五六七八九十\d]+[项栏列]|^(?:该|此|这个|那个|这|那|同一|当前|取值)$|'
     r'但|暂缓|暂时|暂停|点头|同意后|等到|通过后|首尾|末尾|首位|末位|前缀|后缀|省去|空白|'
     r'且|并|须|需|批准|许可|获准|签字|签名后|盖章|同意|经.+后|之后|之前|'
     r'开头|结尾|脱敏|外加|以外|额外|还要|应当|应为|允许|开具|只要|包含|限定|'
-    r'改成|改为|转为|改写|变成|抄送|联系|删掉|清空|除去|去除|去掉|略去|'
+    r'改成|改为|转为|转成|换成|改写|变成|抄送|联系|删掉|清空|除去|去除|去掉|略去|'
     r'^(?:上次|上轮|上回|刚才|之前|上一个|上一轮|字段名$|文件名$|先|把|将|待|等我|取得|要等|需要|必须|只有|当且仅当)')
 _HINT = '条件不完整或有其他要求。请分开说明来源、核对字段、一致条件和新文件名。 / Review sources, field, condition and destination.'
 _SOURCES = '请明确列出 2 至 6 份不同的 TXT 或 Markdown 原件。 / Name two to six distinct TXT or Markdown sources.'
@@ -281,7 +284,7 @@ _POSTCHECK = re.compile(r'^确认.{0,120}(?:相同|一致|一样)后$')
 _REQUIRE_ONE = re.compile(r'(?:每份|每个)(?:原件|文件|记录)?都?(?:得|要|必须)(?:有且只有|只有|恰好有)(?:一个值|一项|一条记录)')
 _PENDING = re.compile(r'(?:再)?决定是否(?:新建|创建)\s*('+_QUOTED_FILE+r')',re.I)
 _WAIT = re.compile(r'(?:还没|没|尚未)(?:核对|比较|比对|检查)完(?:前|之前)?(?:不要|别|不得)(?:写入|写|新建|创建)(?:文件)?')
-_DECLARATION = re.compile(r'(?:要|需|需要)?(?:核对|检查|比对|比较|比|查)(?:的)?(?:字段|项目|一项|项)?(?:是(?!否|不是)|为|[:：])\s*(.+)')
+_DECLARATION = re.compile(r'(?:要|需|需要)?(?:核对|检查|比对|比较|比|查)(?:的)?(?:字段名?|项目|一项|项)?(?:是(?!否|不是)|为|[:：])\s*(.+)')
 _DECLARED_LIST = re.compile(r'(?:请)?(?:查看|看|读取|查阅|核对|检查|核对范围|来源|材料|原件)(?:如下)?\s*'
                             r'((?:这)?[二两三四五六2-6](?:个|份)(?:文件|记录|材料|原件|文档)?)?[：:]\s*(.+)')
 
@@ -299,26 +302,39 @@ class _Request:
         if key in self.seen:raise Unclear(_HINT)
         self.seen.add(key)
 
-    def field_name(self,text):
+    def field_name(self,text,*,parsed=False,declared=False):
         token=text.strip()
         if not token:raise Unclear(_FIELD)
         # Bind a quoted label separately from an explicit extraction verb.
         if selected:=re.fullmatch(r'('+_LABEL+r')\s*(?:这?一?[栏列项])?(?:提取|取出|取)'+_VALUE,token):
             token=selected[1]
-        if self.label and _REFERENCE.fullmatch(token):return
+        if _REFERENCE.fullmatch(token):
+            if self.label:return
+            raise Unclear(_FIELD)
         if re.search(r'[」”’"》\x60]\s*(?:这|那)?一?[栏列项]$',token):
             token=_COLUMN.sub('',token).strip()
-        token=re.sub(r'^字段(?:名为|为|[:：]|\s+)\s*','',token)
+        if not declared:token=re.sub(r'^字段(?:名为|为|[:：]|\s+)\s*','',token)
         token=re.sub(r'^(?:字段名?|栏位|列名)\s*(?=[「“《"‘\x60])','',token)
         if token[:1] in _QUOTES:
             token=re.sub(r'\s*字段$','',token)
-        elif (_COLLECTIVE.search(token) or _QUALIFIED_LABEL.search(token) or re.search(_COMPARE+r'吧?$',token)
-              or re.search(r'(?:后|以后|之后|获准|大概|大约|完全|严格|逐字|疑似|可能|看起来|好像|看上去|似乎|约莫|仿佛)$',token)):
-            raise Unclear(_FIELD)
+        else:
+            from agreement_parts import column_name
+            if not parsed and not declared:token=column_name(token)
+            # A single column suffix inside a declared name is data. Check
+            # the stem for restrictions without changing the actual key.
+            checked=re.sub(r'(?<=\w)[这那]一[栏项列]$','',token) if declared else token
+            if (_COLLECTIVE.search(token) or _QUALIFIED_LABEL.search(checked)
+                    or re.fullmatch(_NAME_REFERENCE,token) or re.search(_COMPARE+r'吧?$',token)
+                    or re.search(r'(?:后|以后|之后|获准|大概|大约|完全|严格|逐字|疑似|可能|看起来|好像|看上去|似乎|约莫|仿佛)$',token)):
+                raise Unclear(_FIELD)
         name=_literal(token)
         # A final 别 in a field such as 级别 is a noun suffix. Preserve it
         # in the actual lookup and still check the rest for restrictions.
         checked=re.sub(r'(?<=[\u3400-\u9fff])别$', '',name)
+        # Inside a quoted label the initial comparison word can be part of
+        # a noun. Never apply this exception to paths or nested instructions.
+        if token[:1] in _QUOTES:
+            checked=re.sub(r'^(?:核对|比较)(?=\w)','',checked)
         if (not re.fullmatch(r'[A-Za-z\u3400-\u9fff][\w -]{0,39}',name) or name!=name.strip()
                 or _BLOCK.search(checked) or _AMBIGUOUS.search(name) or self.label and self.label!=name
                 or name in ('字段','该字段','这个字段','此字段','原值','字段值')):
@@ -398,7 +414,7 @@ class _Request:
             if not group or self.input_list(group):raise Unclear(_SOURCES)
             return
         if decl:=_DECLARATION.fullmatch(text):
-            self.field_name(decl[1])
+            self.field_name(decl[1],declared=True)
             return
         # A delimiter protects the first character of a bare filename.
         prefix=re.match(_READ+r'(?=\s|[「“《"\x60‘])\s*',text) or _SOURCE.match(text)
@@ -433,7 +449,7 @@ class _Request:
             if not tail:
                 if not prefix and not testing and not self.count:raise Unclear(_SOURCES)
                 return
-            link=re.fullmatch(r'(?:中|里|上|内)?的\s*(.+)|(?:中|里|上|内)\s*(.+)|'
+            link=re.fullmatch(_PLACE+r'?(?:所?(?:记录|填写|写|填|标注))?的\s*(.+)|'+_PLACE+r'\s*(.+)|'
                               r'(?:都|均|各自)(?:写了|记录了|有|列有|包含)\s*(.+)',tail)
             if not link:raise Unclear(_FIELD)
             text=link[1] or link[2] or link[3]
@@ -568,7 +584,7 @@ class _Request:
             if not _POSTCHECK.fullmatch(part):raise Unclear(_HINT)
             self.once('verified')
         check_quantity(prefix)
-        if operand(self,prefix,predicate=True):return
+        if operand(self,prefix,predicate=True,quantifier=test['quantifier']):return
         if self.value_subject(prefix):return
         if qualifier(self,prefix):return
         reference=_EACH.sub('',_COUNT.sub('',prefix,count=1),count=1)
@@ -586,12 +602,12 @@ class _Request:
         if polite:=polite_selection(part):
             self.subject(polite['selection'],False)
             return
+        from agreement_parts import ask_operand,bind_operand
+        if question:=ask_operand(part):
+            self.once('question' if question.groupdict().get('label') else 'source-question')
+            bind_operand(self,question)
+            return
         if part.endswith(('？','?')):
-            from agreement_parts import ask_operand,bind_operand
-            if question:=ask_operand(part):
-                self.once('question' if question.groupdict().get('label') else 'source-question')
-                bind_operand(self,question)
-                return
             # Older bare-label questions require an explicit interrogative.
             test=_TEST.search(part[:-2])
             if not (part[-2:] in ('吗？','吗?') and test and part[:test.start()].endswith(('是不是','是否'))):

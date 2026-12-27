@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.12 · Windows test candidate
+
+- 核对多份文件时，可把文件和字段放在动作之前，后续再用数量和代词指明原值。只提问或只要求停写，均不足以新建文件。条件、字段或名称有歧义时请加引号并重新说明。
+- 识别本次核对与保存上次结果的区别。当前任务有读取限制或原件数量不符时，提示检查对应信息。
+- Chinese file comparisons now resolve quoted operands and subsequent references to the same field or set of files. A question or veto alone cannot authorize creation.
+- Current comparisons and requests to save earlier results now receive separate guidance. Check access restrictions and the source count when prompted.
+
 ## v1.0.0-alpha.11 · Windows test candidate
 
 - 折页就绪后，常见的中英文功能询问直接显示当前模式的用法。普通问答仍由本机模型处理。

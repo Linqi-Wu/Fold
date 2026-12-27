@@ -6,6 +6,14 @@
 
 > 读取东库.txt、西库.md，核对箱号，仅当完全相同时，写入新文件 复核结果.txt，只写原值。
 
+可以先说要对照的文件和字段，再说明新建要求。请把条件与操作放在同一条请求中。
+
+> 帮我把“东库.txt”和“西库.md”里的“箱号”对照一下。两边填的要完全一样才建一个新文件“复核结果.txt”，里面只放一次原值。
+
+例如，两份箱号都是 008 时，审批后新文件只包含 008。若一份是 8，另一份是 008，原值不同，折页会停下并说明冲突。如果计划里显示的来源或字段与要求有出入，请勿批准。
+
+For Chinese comparisons, quote each filename and the field. A reference such as “both values” must match the source count. For example, 008 and 8 disagree. Check the proposed sources, field and destination before approving.
+
 也可以分行列出要求。文件名或字段名容易与指令混淆时，用引号标明完整名称。
 
 > 核对项：箱号

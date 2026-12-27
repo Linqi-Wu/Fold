@@ -38,7 +38,8 @@ _CHECK_GROUP = re.compile(_INSPECT+r'\s*'+_GROUP+r'\s*'+_PLACE+r'?的\s*(?P<labe
 _CHECK_LABEL = re.compile(_INSPECT+r'\s*(?P<label>'+_LABEL+r')')
 _SOURCE = re.compile(r'(?:(?:请|帮我)?(?:先|分别)?(?:只|仅)?(?:读取|根据|依据|对照|查看|使用|从|在|参考|查阅|看一下|核查|取自|查一下|比照|查对|'
                      +_COMPARE+r')|(?:来源|输入文件|原件|材料|文件)(?:是|为|用|[：:]))\s*')
-_CREATE = r'(?:新建|创建|另存为|保存为|写入|写到|生成|存为|输出到|写进|建立|输出为|填入|存入|写至|保存到|另建|建(?=个新文件|一份新文件)|(?:抄|写)(?:一次|一遍)?到|抄入)'
+_CREATE = (r'(?:新建|创建|另存为|保存为|写入|写到|生成|存为|输出到|写进|建立|输出为|填入|存入|写至|保存到|另建|'
+           r'建(?=(?:一个|个|一份)新文件(?:\s|[「“"《‘\x60]))|(?:抄|写)(?:一次|一遍)?到|抄入)')
 _NAMING = r'(?:一份|一个)?(?:名为|叫做?|名称为|命名为|取名为)(?=\s|[「“"《‘\x60])'
 _DEST = re.compile(r'(?P<before>.*?)(?P<verb>'+_CREATE+r')\s*(?:'+_NAMING+r'|'
                    r'(?:新建的|新的|个|一个|一份)?新文件(?=\s|[「“"《‘\x60])|新建的|新的(?=[「“"《‘\x60]))?'
@@ -127,7 +128,11 @@ def possible(goal):
     if re.search(r'(?:差异|相差|误差|偏差|相近|差值|大致|大约|近似|为空|缺项|缺失|空白|只要|至少|至多|一旦|不少于|不超过|允许相差)'
                  r'[^。；;\n]{0,60}(?:即可|才|则|就|方可|可以|便|时)',goal):
         return True
-    if (_RAW.search(goal) or '原值' in goal or '原样' in goal) and correction(goal)[1]=='equality':
+    # All supported content expressions need the same positive gate. A
+    # question and a request to transcribe a value cannot become free writing.
+    if correction(goal)[1]=='equality':
+        return True
+    if re.search(r'(?:对得上|一样|相同|一致)吗[？?]',goal):
         return True
     equals=r'(?:相同|一致|一样|相符|相等|匹配|等同|吻合|一字不差|无差异|无误|无冲突|没差别|对得上|对不上|相似|近似|(?:无|没有|没)出入)'
     # Recognize a gated operation even when the requested comparison is
@@ -153,6 +158,10 @@ def _components(part):
     if heading:=re.fullmatch(r'#{1,3}\s+('+_INSPECT+r'.+)',part):
         part=heading[1]
     if part.endswith(('吗？','吗?')):
+        from agreement_parts import _QUESTION
+        if _QUESTION.fullmatch(part):
+            yield part
+            return
         question=part[:-2]
         test=_TEST.search(question)
         if not test or not question[:test.start()].endswith(('是不是','是否')):
@@ -227,6 +236,7 @@ class _Request:
     names: list = field(default_factory=list)
     target: str = ''
     label: str = ''
+    veto_label: str = ''
     count: int = 0
     seen: set = field(default_factory=set)
 
@@ -247,7 +257,8 @@ class _Request:
         token=re.sub(r'^(?:字段名?|栏位|列名)\s*(?=[「“《"‘\x60])','',token)
         if token[:1] in _QUOTES:
             token=re.sub(r'\s*字段$','',token)
-        elif _COLLECTIVE.search(token) or re.search(_COMPARE+r'吧?$',token):
+        elif (_COLLECTIVE.search(token) or re.search(_COMPARE+r'吧?$',token)
+              or re.search(r'(?:后|以后|之后|获准|大概|大约|完全|严格|逐字|疑似|可能|看起来)$',token)):
             raise Unclear(_FIELD)
         name=_literal(token)
         if (not re.fullmatch(r'[A-Za-z\u3400-\u9fff][\w -]{0,39}',name) or name!=name.strip()
@@ -398,15 +409,20 @@ class _Request:
                 raise Unclear(_BODY)
         if only:self.seen.add('raw')
 
+    def bind_target(self,match,group):
+        self.once('target')
+        token=match[group]
+        if token[0] in _QUOTES or match.string[:match.start(group)].endswith((' ','：',':')):
+            self.seen.add('delimited')
+        self.target=_literal(token)
+
     def destination(self,part):
         if m:=_REQUEST_FILE.fullmatch(part) or _CREATE_NAME.fullmatch(part):
-            self.once('target')
+            self.bind_target(m,1)
             self.once('output')
-            self.target=_literal(m[1])
             return ''
         if m:=_NAMED.fullmatch(part):
-            self.once('target')
-            self.target=_literal(m[1])
+            self.bind_target(m,1)
             return ''
         if 'equality' in self.seen:
             part=re.sub(r'^满足(?:这个|该|上述)条件(?:后|时)?(?=(?:就|才|再)'+_CREATE+')','',part)
@@ -414,9 +430,8 @@ class _Request:
             if not _TRANSFER.fullmatch(located['before']):raise Unclear(_OUTPUT)
             part=part[:-1]
         if out:=_DEST.fullmatch(part):
-            self.once('target')
-            if out['name'].startswith('新文件'):raise Unclear(_OUTPUT)
-            self.target=_literal(out['name'])
+            if re.match(r'(?:一个|个|一份)?新文件',out['name']):raise Unclear(_OUTPUT)
+            self.bind_target(out,'name')
         elif out:=_IMPLIED.fullmatch(part):
             # A final "only then create it" may qualify an earlier destination.
             # It cannot add a second imperative, target or alternative operation.
@@ -440,6 +455,7 @@ class _Request:
         return _THEN.sub('',before).strip()
 
     def compare(self,part,test):
+        from agreement_parts import check_quantity,qualifier
         prefix=part[:test.start()].strip()
         if part.endswith('为前提') and prefix.startswith('以'):
             prefix=prefix[1:].strip()
@@ -464,9 +480,10 @@ class _Request:
         if 'defer' in self.seen:
             if not _POSTCHECK.fullmatch(part):raise Unclear(_HINT)
             self.once('verified')
+        check_quantity(prefix)
         if prefix.endswith(('必须','需要')):
             stem=prefix[:-2].strip()
-            if self.value_subject(stem):return
+            if self.value_subject(stem) or qualifier(self,prefix):return
             if stem and stem!=self.label and stem[-1] not in _QUOTES.values():
                 raise Unclear(_FIELD)
             prefix=stem
@@ -474,6 +491,7 @@ class _Request:
         # modal is unambiguous only when the field is already specified.
         if self.label and prefix==self.label+'要':prefix=self.label
         if self.value_subject(prefix):return
+        if qualifier(self,prefix):return
         reference=_EACH.sub('',_COUNT.sub('',prefix,count=1),count=1)
         if (test['quantifier'] in ('都','均','全') and reference
                 and not re.fullmatch(_NAME_REFERENCE,reference)
@@ -482,6 +500,7 @@ class _Request:
         self.subject(prefix,True,question=question)
 
     def consume(self,part):
+        from agreement_parts import detail,selection
         stripped=re.sub(r'^(?:请帮我|请|帮我|麻烦你|麻烦|我想|想要|想)\s*','',part)
         if stripped!=part and _LIST.fullmatch(stripped) and not _SOURCE.match(stripped):
             raise Unclear(_SOURCES)
@@ -507,6 +526,12 @@ class _Request:
                 if not (_NO_WRITE.fullmatch(conflict[1]) or _STOP.fullmatch(part)):raise Unclear(_HINT)
                 self.once('veto')
             return
+        if selection(self,part) or detail(self,part):
+            return
+        # In "把甲.txt …" the 把 may instead begin the first title.
+        # Do not bind a shorter file or a spurious field ending in a verb.
+        if part.startswith(('把','将')) and _LIST.fullmatch(part):
+            raise Unclear(_SOURCES)
         if _PRECHECK.fullmatch(part):
             if self.names or self.label or self.seen:raise Unclear(_HINT)
             self.once('defer')
@@ -577,12 +602,19 @@ class _Request:
         if {'current','bare-intro'}.issubset(self.seen):
             raise Unclear(_SOURCES)
         if 'conflict' in self.seen and 'veto' not in self.seen:raise Unclear(_HINT)
+        if self.veto_label and self.veto_label!=self.label:raise Unclear(_FIELD)
         if 'defer' in self.seen and not {'verified','after','output'}.issubset(self.seen):
             raise Unclear(_HINT)
         if not self.names or (self.count and self.count!=len(self.names)):
             raise Unclear(_SOURCES)
         paths=self.names+([self.target] if self.target else [])
-        if any(not _safe(n) or _BLOCK.search(n) for n in paths):
+        # Only a separately delimited destination may use 核对 as a noun
+        # suffix. Never shorten its path or relax the policy on inputs.
+        def prohibited(name):
+            if name==self.target and 'delimited' in self.seen:
+                name=re.sub(r'(?<=\w)核对(?=\.(?:txt|md)$)','',name,flags=re.I)
+            return _BLOCK.search(name)
+        if any(not _safe(n) or prohibited(n) for n in paths):
             raise Unclear(_HINT)
         if len({_key(n) for n in paths})!=len(paths):
             raise Unclear(_SOURCES)

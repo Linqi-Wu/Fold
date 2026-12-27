@@ -73,6 +73,51 @@ class SavePreviousComparison(TestCase):
                        'Do the files have the same Code? Save the comparison as "Result.md".',
                        '这两份材料的编号相同吗？将核对结果另存为“核对结果.md”。')
 
+    def test_current_field_declaration_can_follow_names_or_a_polite_prefix(self):
+        import project56
+        output = '两份原值完全一致才新建 工号.txt 并只写一次原值。'
+        for first in ('请帮我本次只核对工号，范围是 旧档.md、新档.txt。',
+                      '读取 旧档.md、新档.txt。\n这次仅核对工号。'):
+            with self.subTest(first=first):
+                self.assertIsNone(parse(first + output))
+                self.assertEqual(project56.agreement(first + output),
+                                 dict(sources=['旧档.md', '新档.txt'], fields=['工号'],
+                                      target='工号.txt', agreement=True, separator='|'))
+
+    def test_current_copy_errors_do_not_ask_to_save_an_old_result(self):
+        from binding61 import EditAgreement
+        goal = '本次只核对工号，范围是 旧档.md、新档.txt。两份原值完全一致才新建 工号.txt 并只写一次原值。'
+        for body, hint, gap in ((goal.replace('两份', '四份'), '原件', None),
+                                (goal.replace('并只写一次原值', ''), '原值', 'body'),
+                                (goal.replace('两份原值完全一致才', ''), '一致', 'equality'),
+                                (goal.replace('完全一致', '不同'), '条件', None),
+                                (goal.replace('工号.txt', '旧档.MD'), '原件', None)):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(EditAgreement, hint) as error:
+                    parse(body)
+                self.assertEqual(error.exception.gap, gap)
+                self.assertNotIn('上次', str(error.exception))
+
+    def test_denied_access_stops_before_offering_a_current_copy(self):
+        from binding61 import picker_event
+        goal = '这次核对工号，范围是 旧档.md、新档.txt。两份原值相同才新建 工号.txt，只写原值。'
+        for body in ('禁止访问任何文件。' + goal, goal + '先别读文件，等我授权。'):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(ValueError, '读取') as error:
+                    parse(body)
+                self.assertNotIn('上次', str(error.exception))
+                self.assertEqual(picker_event(error.exception, dict(action='ask', request61=1)), {})
+
+    def test_history_cannot_be_mixed_with_a_current_conditional_copy(self):
+        goal = '本次核对工号，范围是 旧档.md、新档.txt。两份原值相同才新建 工号.txt，只写原值。'
+        for body in ('再保存上次核对结果。' + goal, goal + '也把上一轮的结果另存一份。',
+                     '请' + goal.replace('工号，', '先前的工号，'),
+                     goal + '也用上轮的材料。', goal + '把它保存为“副本.md”。',
+                     goal.replace('工号，', '上次的结果，'), goal + 'Save the previous report.'):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(ValueError, '上次核对结果'):
+                    parse(body)
+
     def test_ordinary_new_files_use_existing_planner(self):
         self.unrelated('新建“文章.txt”，内容是会议提醒。', '生成一份报告，保存为“会议纪要.md”。',
                        '新建「上次核对结果.md」。', '新建文件「核对结果.txt」。',

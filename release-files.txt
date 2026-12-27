@@ -132,6 +132,7 @@ src/fold/agents90.py
 src/fold/agents91.js
 src/fold/agents91.py
 src/fold/agreement.py
+src/fold/agreement_parts.py
 src/fold/allow70.py
 src/fold/amount34.py
 src/fold/approvals.py
@@ -330,6 +331,7 @@ tests/test_agents91.py
 tests/test_allow70.py
 tests/test_alpha10.py
 tests/test_alpha11.py
+tests/test_alpha12.py
 tests/test_alpha2.py
 tests/test_alpha3.py
 tests/test_alpha4.py

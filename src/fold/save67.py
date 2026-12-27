@@ -42,6 +42,8 @@ _BAD_NAME = ('请只给一个新 TXT 或 Markdown 文件名，不含目录或其
              ' / Specify one new .txt or .md name, without a path or another action.')
 _AMBIGUOUS = ('请单独说明要保存上次核对结果，并指定一个新文件名。'
               ' / Ask to save the last comparison separately and name one new file.')
+_RESTRICTED = ('请确认可读取的来源，检查请求中的限制。'
+               ' / Review access restrictions before reading.')
 
 
 def _destination(remainder):
@@ -69,12 +71,16 @@ _WRITE = re.compile(
     r'保存|另存|存为|存成|存到|存下|导出|写入|写到|写成|输出到|输出为|覆盖(?!率|面积|范围)|追加|'
     r'\b(?:save|export|write|store|overwrite|append)\b', re.I)
 _CREATE = re.compile(r'新建|创建|生成|\b(?:create|generate|make)\b', re.I)
+_Z_HISTORY = rf'(?:{_Z_PRIOR}|之前|先前|前次|前面|上上次|上上轮|前[两一二三四五六\d][次轮])'
+_E_HISTORY = rf"(?:{_E_PRIOR}|earlier|yesterday['’]s)"
+_HISTORY = re.compile(rf'{_Z_HISTORY}|\b{_E_HISTORY}\b', re.I)
 _REFERENCE = re.compile(
-    rf'(?:{_Z_PRIOR}|之前|先前|前次|前面|上上次|上上轮|前[两一二三四五六\d][次轮]|刚|这次|本次).{{0,18}}'
+    rf'(?:{_Z_HISTORY}|刚|这次|本次).{{0,18}}'
     rf'(?:{_Z_COMPARE}|结果|结论|报告|答案|回答|回复)|'
-    rf"\b(?:{_E_PRIOR}|earlier|this|that|those|yesterday['’]s)\b.{{0,44}}"
+    rf'\b(?:{_E_HISTORY}|this|that|those)\b.{{0,44}}'
     rf'\b(?:{_E_COMPARE}s?|results?|answer|reply|report|output)\b|'
     rf'\b{_E_COMPARE}(?: results?)? (?:that )?(?:we|you) just\b', re.I)
+_CURRENT_FIELD = re.compile(r'(?:本次|这次)(?:只|仅)?核对')
 _WEAK = re.compile(
     rf'(?:(?:把|将)?(?:这个|那个|这份|那份|该)?{_Z_COMPARE}(?:的)?(?:结果|结论|报告)|'
     rf'(?:(?:把|将)(?:它|该结果|这个结果|那个结果)|{_Z_SAVE}(?:它|该结果|这个结果|那个结果))|'
@@ -103,14 +109,25 @@ def parse(body: str) -> str | None:
     view = ' '.join(unicodedata.normalize('NFKC', body).split())
     view = _QUOTED_FILE.sub('[]', ''.join(c for c in view if c.isprintable()))
     write = _WRITE.search(view)
-    if (write or _CREATE.search(view)) and _REFERENCE.search(view):
-        # A fully self-contained comparison can begin with a current-turn
-        # field declaration. It must not inherit a previous result or scope.
-        current = re.match(r'^(?:本次|这次)(?:只|仅)?核对', text)
-        if current and not _REFERENCE.search(view[current.end():]) and not _WEAK.search(view):
-            from project56 import agreement
-            if agreement(text):
-                return None
+    if (write or _CREATE.search(view)) and (reference := _REFERENCE.search(view)):
+        # The only reference may be a current field declaration, even after
+        # the source list. Validate the entire original request, including
+        # restrictions, before deferring to the conditional-copy planner.
+        current = _CURRENT_FIELD.match(view, reference.start())
+        if (not current or _HISTORY.search(view) or _REFERENCE.search(view, current.end())
+                or _WEAK.search(view)):
+            raise ValueError(_AMBIGUOUS)
+        from attachments57 import _EXT
+        from binding61 import EditAgreement, restricted
+        from project56 import agreement
+        if restricted(text):
+            raise ValueError(_RESTRICTED)
+        if agreement(text):
+            return None
+        # File mentions only select a diagnostic. They never bind a source.
+        if len(re.findall(_EXT, text, re.I)) >= 2:
+            from agreement import correction
+            raise EditAgreement(*correction(text))
         raise ValueError(_AMBIGUOUS)
     if write and not _CURRENT.search(view) and _WEAK.search(view):
         raise ValueError(_AMBIGUOUS)

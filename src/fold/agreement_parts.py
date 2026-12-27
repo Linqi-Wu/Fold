@@ -158,7 +158,8 @@ _SCOPED_PROPERTY = r'(?:以下|下列)?'+_SET+a._PLACE+r'?的'+_PROPERTY
 _COUNTED_COLUMN = re.compile(r'(?:'+a._INSPECT+r'|查一下)'+_SCOPED_PROPERTY)
 _COUNT_ONLY = re.compile(r'(?:本次|这次)?(?:共有|有|共)'+_NUMBER+_FILE_KIND)
 _FILE_SET = re.compile(r'(?:要|需要)?(?:看|读|读取|'+a._COMPARE+r')的(?:就)?是\s*'+_SET_OF_FILES,re.I)
-_INDEXED = re.compile(r'(?:来源|源文件|输入文件|原件)\s*([1-6])\s*[:：]\s*('+a._QUOTED_FILE+r')',re.I)
+_ORDINAL = {c:i for digits in ('一二三四五六','123456') for i,c in enumerate(digits,1)}
+_INDEXED = re.compile(r'(?:来源|源文件|输入文件|原件)\s*([一二三四五六1-6])\s*[:：]\s*('+a._QUOTED_FILE+r')',re.I)
 _FOCUS = re.compile(r'(?:(?:我)?(?:只|仅)(?:关心|'+a._INSPECT+r')(?:的是)?|帮忙'+a._INSPECT+r')'+_PROPERTY)
 _PRESERVE = re.compile(r'(?:原件|原文件|源文件)(?:都)?(?:请)?(?:保留|保持原样|不要改动|别动)|'
                        r'(?:不要|别|不)(?:改动?|动|修改)(?:原件|原文件|源文件)')
@@ -289,7 +290,27 @@ def operand(request, text, *, predicate=False, quantifier=None):
     return False
 
 
+_TOPIC = r'(?:(?:本次|这次)?(?:需要|要)?'+a._COMPARE+r'的|(?:本次|这次)(?:使用|用))'
+_SOURCE_HEADERS = tuple(re.compile(pattern+r'\s*') for pattern in (
+    _TOPIC+r'(?:这?'+_NUMBER+r')?'+_FILE_KIND+r'(?:分别)?(?:是|为|[:：])',
+    _FILE_KIND+r'\s*(?:共计?|有|共有)\s*'+_NUMBER+r'\s*[:：]',
+    r'(?:请)?(?:从|在)(?:以下|下列|下面)这?'+_NUMBER+_FILE_KIND+a._PLACE+
+    a._INSPECT+_FIELD+r'[:：]',
+    r'(?:请)?(?:读取|查看|核对|使用)?(?:下面|以下|下列)这?'+_NUMBER+_FILE_KIND+r'[:：]',
+    r'(?:输入|资料)\s*[:：]',
+))
+
+
+def source_header(text):
+    """A header introduces a whole quoted list, not a filename prefix."""
+    for rule in _SOURCE_HEADERS:
+        header=rule.match(text)
+        if header and (header.end()==len(text) or text[header.end()] in a._QUOTES):
+            return header
+
+
 def caption(text):
+    if header:=source_header(text):return header
     match=_WITH_FIELD.match(text)
     if match:return match
     match=_CAPTION.match(text)
@@ -332,17 +353,20 @@ def source_blocks(goal):
         marker=None
         while index<len(lines):
             token=lines[index].strip()
-            bullet=re.match(r'(?:(?P<number>[1-6])(?P<punct>[.、)])|(?P<bullet>[-*•]))\s+',token)
+            bullet=re.match(r'(?:(?P<number>[一二三四五六1-6])(?P<punct>[.、)])|(?P<bullet>[-*•]))'
+                            r'(?:\s+|(?=[「“《‘"\x60]))',token)
             item=token[bullet.end():] if bullet else token
             if not a._FILE.fullmatch(item):break
-            if bullet and bullet['number'] and int(bullet['number'])!=len(items)+1:
+            if bullet and bullet['number'] and _ORDINAL[bullet['number']]!=len(items)+1:
                 raise a.Unclear(a._SOURCES)
             current=(bullet['punct'] or bullet['bullet']) if bullet else ''
             if marker is not None and marker!=current:raise a.Unclear(a._SOURCES)
             marker=current
             items.append(item)
             index+=1
-        if items and not 2<=len(items)<=6:raise a.Unclear(a._SOURCES)
+        if items and (not 2<=len(items)<=6 or
+                      (source_header(line.strip()) and not all(re.fullmatch(a._QUOTED_FILE,x,re.I) for x in items))):
+            raise a.Unclear(a._SOURCES)
         result.append(line+'、'.join(items))
     return '\n'.join(result)
 
@@ -354,7 +378,7 @@ def declaration(request, text):
         request.once('personal-use')
         return True
     if item:=_INDEXED.fullmatch(text):
-        request.numbered_source(int(item[1]),item[2])
+        request.numbered_source(_ORDINAL[item[1]],item[2])
         return True
     # Bind cardinality even when it precedes the list or qualifies a field
     # declared in a different sentence. A count is not a grant to open files.
@@ -394,15 +418,35 @@ def declaration(request, text):
     if (header.groupdict().get('intro') and header[0][-1] not in '：:'
             and not header[0][-1].isspace() and files['names'][0] not in a._QUOTES):
         raise a.Unclear(a._SOURCES)
+    if source_header(text) and not re.fullmatch(a._GROUP,files['names'],re.I):
+        raise a.Unclear(a._SOURCES)
     if number:=header.groupdict().get('number'):request.expect_count(number)
     if label:=header.groupdict().get('label'):request.field_name(label)
     request.sources(files['names'])
     return True
 
 
+_SAME_SET = r'(?:它们|(?:这些|上述|以上|每份|各份|所有)'+_DOCUMENT+r')'
+_SET_FIELD = re.compile(a._INSPECT+_SAME_SET+a._PLACE+r'?的'+_FIELD+r'(?:这一[栏项列]|的原值)?')
+_SET_VALUE = re.compile(_SAME_SET+a._PLACE+r'?的(?:字段)?(?:原值|原始值)')
+
+
+def refer_to_inputs(request,*,before_target=False):
+    # A plural reference can only point back to a complete named set.
+    # Lock its size so that later numbered entries cannot silently extend it.
+    if not 2<=len(request.names)<=6 or (not before_target and (request.target or 'output' in request.seen)):
+        raise a.Unclear(a._SOURCES)
+    request.expect_count(str(len(request.names)))
+    request.seen.add('same-inputs')
+
+
 def selection(request, text):
     """Read both operands of a comparison at their original boundaries."""
     if paired_fields(request,text):return True
+    if repeated:=_SET_FIELD.fullmatch(text):
+        refer_to_inputs(request)
+        request.field_name(repeated['label'])
+        return True
     if 'current' in request.seen and request.label and re.fullmatch(r'(?:不用管|无需核对)其他字段',text):
         request.once('single-field')
         return True
@@ -444,8 +488,11 @@ def unframe(prefix,test):
     return prefix
 
 
-def qualifier(request,prefix,*,negative=False):
+def qualifier(request,prefix,*,negative=False,before_target=False):
     """Check the subject of a comparison, separately from its polarity."""
+    if not negative and _SET_VALUE.fullmatch(prefix) and prefix.startswith(('它们','这些','上述','以上')):
+        refer_to_inputs(request,before_target=before_target)
+        return True
     inverted=_INVERTED.fullmatch(prefix)
     text=inverted['scope'] if inverted else prefix
     scope=_SCOPE.match(text) or _ALL.match(text)
@@ -533,8 +580,8 @@ def detail(request, part):
     return True
 
 
-_ACCESS_VERB = (r'(?:分别|逐一|逐份)?(?:读|看|翻阅|查看|查阅|提取|取出|从|在|对照|'+a._COMPARE+r')')
-_ACCESS = re.compile(r'(?:(?:请|帮我|帮忙|麻烦你?|我想|想要|想))*先?'+_ACCESS_VERB)
+_ACCESS_VERB = (r'(?:分别|逐一|逐份)?(?:读|看|翻阅|查看|查阅|提取|取出|从|在|对照|使用|用|'+a._COMPARE+r')')
+_ACCESS = re.compile(r'(?:这次|本次)?(?:请|帮我|帮忙|麻烦你?|我想|想要|想)*(?:先|需要|要)?'+_ACCESS_VERB)
 _AFTER = re.compile(r'(?:再|才|然后|接着)(?:请|帮我|帮忙|麻烦你?)?'+_ACCESS_VERB)
 _GATE = re.compile(a._TEST.pattern.removesuffix('$'))
 
@@ -554,15 +601,18 @@ def delayed_access(text):
             compact=''.join(view.split())
             if _AFTER.match(re.sub(r'^(?:请|帮我|帮忙|麻烦你?|我想|想要|想)+','',compact)):
                 return True
-            if pending and _ACCESS.match(compact) and re.search(r'\.(?:txt|md)',part,re.I):
+            if pending and _ACCESS.match(compact) and (re.search(r'\.(?:txt|md)',part,re.I)
+                    or caption(part) or _SET_FIELD.fullmatch(part)):
                 return True
         # An unqualified, independent source statement can follow a complete
         # creation rule. A read between an if and its consequence cannot.
-        if (_GATE.search(view) and not _VETO.fullmatch(part) and not _BRANCH.fullmatch(part)
+        if ((gate:=_GATE.search(view)) and not _VETO.fullmatch(part) and not _BRANCH.fullmatch(part)
                 and not view.endswith(('？','?','吗'))):
             gated=True
-            pending=bool(re.match(r'^(?:如果|只有|若|当|仅当|仅在|只在|要是)',view)
-                         and not re.search(a._CREATE,view))
+            clause=_RULE_HEAD.sub('',view,count=1)
+            pending=bool((re.match(r'^(?:如果|只有|若|当|仅当|仅在|只在|要是)',clause)
+                          or gate['ending'] in ('时','后','的话','的情况下','的前提下'))
+                         and not re.search(a._CREATE,clause))
         elif pending and re.search(a._CREATE,view):
             pending=False
     return False
@@ -595,8 +645,12 @@ _BOUND = re.compile(r'(?:(?:只有当|仅当|只有|若|如果|当)\s*)?'
 def _mark(req,part):
     """Bind one complete statement. No guessing of bare operands."""
     if item:=_INDEXED.fullmatch(part):
-        req.numbered_source(int(item[1]),item[2])
+        req.numbered_source(_ORDINAL[item[1]],item[2])
         return 'source'
+    if header:=source_header(part):
+        if not re.fullmatch(a._GROUP,part[header.end():],re.I):raise a.Unclear(a._SOURCES)
+        if declaration(req,part):return 'source+field' if header.groupdict().get('label') else 'source'
+    if _SET_FIELD.fullmatch(part) and selection(req,part):return 'field'
     if group:=_INPUTS.fullmatch(part):
         if group['number']:req.expect_count(group['number'])
         req.sources(group['names'])

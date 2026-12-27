@@ -80,7 +80,7 @@ _REFERENCE = re.compile(
     rf'\b(?:{_E_HISTORY}|this|that|those)\b.{{0,44}}'
     rf'\b(?:{_E_COMPARE}s?|results?|answer|reply|report|output)\b|'
     rf'\b{_E_COMPARE}(?: results?)? (?:that )?(?:we|you) just\b', re.I)
-_CURRENT_FIELD = re.compile(r'(?:本次|这次)(?:只|仅)?核对')
+_CURRENT_FIELD = re.compile(r'(?:本次|这次)(?:(?:只|仅)?核对|(?:需要|要)核对的(?=这?[二两三四五六2-6][份个]))')
 _WEAK = re.compile(
     rf'(?:(?:把|将)?(?:这个|那个|这份|那份|该)?{_Z_COMPARE}(?:的)?(?:结果|结论|报告)|'
     rf'(?:(?:把|将)(?:它|该结果|这个结果|那个结果)|{_Z_SAVE}(?:它|该结果|这个结果|那个结果))|'

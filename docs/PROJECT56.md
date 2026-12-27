@@ -2,6 +2,22 @@
 
 ## 当多份原件一致时才写入
 
+### 编号示例 / Numbered inputs
+
+在新对话里一次发送以下内容。原件数量必须和清单一致。序号从一开始，逐行递增，标记保持一致。
+
+```text
+原件共两份：
+一、「领用单.md」
+二、「发放单.txt」
+请核对这些文件里的「物品编号」。
+两份原值完全一致才新建「编号条.txt」。正文只写一次原值。否则不建。
+```
+
+先列出全部原件，再用「这些文件」或「它们」指代整组。请把新文件名放在指代之后。如果还有上轮材料、只允许读取部分文件或必须先确认，折页会停止或要求重新确认。请在批准前核对完整范围。
+
+Send all lines together in a fresh chat. Number the originals consecutively from one. Put the full list before the collective reference, and name the new file afterwards. Check the proposed sources and destination before approval.
+
 ### 分行示例 / Multiline example
 
 在空白新对话中，下面几行可以作为同一条请求发送。文件名、字段名使用成对的引号。可以先写目标文件，也可以先列出原件。

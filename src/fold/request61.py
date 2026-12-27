@@ -177,7 +177,28 @@ _LIST_LIMIT = re.compile(
     r'\b(?:only (?:read|use|access)|(?:read|use) only|off limits|no access|not authori[sz]ed)\b')
 _LAYOUT_ONLY = re.compile(
     r'(?:只|仅)用(?:半角逗号|中文逗号|逗号|制表符|竖线|竖杠|顿号)(?:分隔|隔开)|'
-    r'不用(?:加|添加|写|输出|保留)?(?:标题|表头|列名)(?=[，。；,; ]|$)')
+    r'不用(?:加|添加|写|输出|保留)?(?:标题|表头|列名|换行符?)(?=[，。；,; \r\n]|$)')
+
+
+def access_view(text):
+    """Disambiguate 分别读取 from 别读取 for policy checks only.
+
+    Match the complete named list against the exact comparison first.
+    Never mask a restriction on just one file or return this view as a goal.
+    """
+    if type(text) is not str or '分别' not in text or len(text)>1600:return text
+    import agreement
+    from project56 import agreement as complete
+    spec=complete(text)
+    if not spec:return text
+    command=re.compile(r'(?:^|(?<=[，,；;。\r\n]))\s*(?:请|帮我|请帮我|麻烦你?)?先?'
+                       r'(?P<each>分别)(?:读(?:取)?|查看|查阅|看)\s*'+agreement._GROUP,re.I)
+    matches=list(command.finditer(text))
+    if len(matches)!=1:return text
+    match=matches[0]
+    names=[agreement._literal(item) for item in agreement._ENTRY.findall(match['names'])]
+    if names!=spec['sources']:return text
+    return text[:match.start('each')]+'逐份'+text[match.end('each'):]
 
 
 def limited_list(text):
@@ -187,7 +208,7 @@ def limited_list(text):
 
 
 def restricted(text):
-    view = ' '.join(text.casefold().split())
+    view = ' '.join(access_view(text).casefold().split())
     return bool(_ASK.search(view) or _EXCLUDE.search(view) or limited_list(view))
 
 
@@ -209,6 +230,9 @@ def _counted_agreement(text, words, prior):
                 return False
         elif marker in ('任一份','任意一份') and not veto:
             veto = marker
+        elif marker in ('这些文件','这些材料'):
+            # The exact parser must also bind this plural reference below.
+            continue
         else:
             return False
     # Validate the complete original request, including every restriction.
@@ -217,6 +241,9 @@ def _counted_agreement(text, words, prior):
     if not spec:
         return False
     sources = spec['sources']
+    if any(m in ('这些文件','这些材料') for m in markers):
+        from agreement import _collect
+        if 'same-inputs' not in _collect(text).seen:return False
     if any(m in v for v in [*sources, spec['target'], *spec['fields']] for m in markers):
         return False
     if veto:
@@ -243,7 +270,7 @@ def classify(text: str) -> str:
         r'(?:文件|材料|资料|文档|工作区|附件)?[，,。；; ]+|'
         r"^(?:please )?(?:do not|don['’]t|without) (?:read|open|access|use)(?:ing)? (?:any |my |the )?(?:files?|documents?|workspace)[,.; ]+",
         '', s)
-    if restricted(view):
+    if restricted(text if view==s else view):
         return 'pick'
     if re.fullmatch(r'(?:请问|请教一下|请教)?(?:一般)?(?:如何|怎么|怎样)(?:给|为)?'
                     r'(?:多|几|两|[一二三四五六\d])?(?:份|个)?(?:文档|文件|表格|报表|资料)'

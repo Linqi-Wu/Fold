@@ -33,8 +33,12 @@ def request(m):
             from agreement import literals, Unclear
             try:quoted=literals(m['text'])
             except Unclear:quoted=[]
-            if len(quoted)>=4 and project56.agreement(m['text'].strip()):
-                return None
+            if len(quoted)>=3 and (spec:=project56.agreement(m['text'].strip())):
+                # A bare field is possible. Check the literal identities
+                # instead of relying on a fourth pair of quotation marks.
+                names=[item.value for item in quoted]
+                if len(names)>=4 or sorted(names)==sorted([*spec['sources'],spec['target']]):
+                    return None
             binding61.check_quoted(m['text'].strip())
         raise
     if not literal:

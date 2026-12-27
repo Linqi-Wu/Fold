@@ -400,6 +400,7 @@ tests/test_grid54.py
 tests/test_guidance.py
 tests/test_guides89.py
 tests/test_initiative18.py
+tests/test_inputs24.py
 tests/test_intent55.py
 tests/test_language31.py
 tests/test_layers93.py
@@ -442,6 +443,7 @@ tests/test_roles23.py
 tests/test_routing52.py
 tests/test_save67.py
 tests/test_scope20.py
+tests/test_scope24.py
 tests/test_scope53.py
 tests/test_sharing94.py
 tests/test_sheet53.py

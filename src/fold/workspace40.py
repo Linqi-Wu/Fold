@@ -24,10 +24,11 @@ def select(root, goal, *, natural=False):
     import qwen
     if qwen.profile.get('mode')=='api' or re.search(r'[:][/][/]|[/\\]|(?:\.\.)|^精确提取|文件夹',goal):
         return None
-    if routing52.NO_ACCESS.search(goal) or re.search('(?:不|勿|别|禁止|不要|无需|不用)(?:再|去)?(?:读取|读文件|使用工作区|看材料)',goal):
+    from request61 import access_view,limited_list
+    wording=access_view(goal)
+    if routing52.NO_ACCESS.search(wording) or re.search('(?:不|勿|别|禁止|不要|无需|不用)(?:再|去)?(?:读取|读文件|使用工作区|看材料)',wording):
         return None
-    from request61 import limited_list
-    if limited_list(goal.casefold()):
+    if limited_list(wording.casefold()):
         from binding61 import NeedSources
         raise NeedSources()
     from general49 import named

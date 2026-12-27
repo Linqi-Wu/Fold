@@ -561,7 +561,7 @@ class _Request:
                 self.seen.add('conditional-action')
         return before
 
-    def compare(self,part,test):
+    def compare(self,part,test,*,before_target=False):
         from agreement_parts import check_quantity,qualifier,unframe,operand
         prefix=part[:test.start()].strip()
         prefix=unframe(prefix,test)
@@ -591,7 +591,7 @@ class _Request:
         check_quantity(prefix)
         if operand(self,prefix,predicate=True,quantifier=test['quantifier']):return
         if self.value_subject(prefix):return
-        if qualifier(self,prefix):return
+        if qualifier(self,prefix,before_target=before_target):return
         reference=_EACH.sub('',_COUNT.sub('',prefix,count=1),count=1)
         if (test['quantifier'] in ('都','均','全') and reference
                 and not re.fullmatch(_NAME_REFERENCE,reference)
@@ -698,11 +698,12 @@ class _Request:
         if _COUNT.match(part) and part.endswith(('一个都不能差','一份都不能少')):
             if self.quantity(part) not in ('一个都不能差','一份都不能少'):raise Unclear(_EQUAL)
             return
+        before_target=not self.target and 'output' not in self.seen
         part=self.destination(part)
         if not part:return
         if test:=_TEST.search(part):
             if ambiguous_prefix:raise Unclear(_FIELD)
-            self.compare(part,test)
+            self.compare(part,test,before_target=before_target)
         else:
             self.subject(part,False)
 

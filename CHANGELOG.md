@@ -1,5 +1,13 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.24 · Windows test candidate
+
+- 在中文核对请求中按顺序识别编号清单。已列清原件时，可以用「这些文件」或「它们」指代整组。重复、缺项、数目冲突和历史引用仍需确认。
+- 修复部分「分别读取」被误解为「别读取」，以及「不用换行」触发重新选文件的问题。需要满足条件后才可读取的原件不会被提前加入这类计划。
+- 部分完整核对请求以本次任务或新文件名开头时，可以直接进入正常计划流程。核对不等于授权写入。
+
+Chinese comparisons can refer back to explicitly numbered inputs. Fold checks source counts and handles some false file-selection prompts while retaining access restrictions and separate creation approval.
+
 ## v1.0.0-alpha.23 · Windows test candidate
 
 - 支持在同一条中文请求中分行列出原件、字段、新建条件、正文和不一致时的处理方式。其余要求明确时，可单独标出一处未理解的原文。

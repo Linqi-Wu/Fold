@@ -159,12 +159,18 @@ def _counted_edit(text):
     view=_QUOTED_NAME.sub('""',' '.join(text.casefold().split()))
     if _EXAMPLE.search(view) or re.search(r'附件|附档|\b(?:attachment|attached)\b',view):return
     markers=_PRIOR.findall(view)
-    if not markers or not all(re.fullmatch(r'这[两二三四五六2-6](?:份|个文件|个文档)',m)
+    if not markers or not all(re.fullmatch(r'这(?:[两二三四五六2-6](?:份|个文件|个文档)|些文件|些材料)',m)
                               for m in markers):return
     try:literals(text)
     except Unclear:return
     hint,gap=correction(text)
     if gap or hint==_COUNT_MISMATCH:raise EditAgreement(hint,gap)
+    if any(m.startswith('这些') for m in markers):
+        from agreement_parts import frame
+        evidence=frame(text)
+        if evidence and evidence.unresolved and 'same-inputs' in evidence.request.seen:
+            _locate_unclear(text)
+        return
     # A fully quoted set plus a count can have an unrelated unresolved
     # clause. Point to that clause instead of asking for the same files.
     # inspection() supplies evidence only. This branch cannot return a plan.
@@ -256,7 +262,8 @@ def initial(text, *, dispatch=False, clarify=False):
         recovered=attachments57.from_picker_text(text)
         if recovered:
             return 'attached',recovered
-        attachments57.guard_legacy(text)
+        from request61 import access_view
+        attachments57.guard_legacy(access_view(text))
     except NeedSources:
         raise
     except ValueError as exc:

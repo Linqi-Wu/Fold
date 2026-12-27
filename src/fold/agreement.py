@@ -43,6 +43,7 @@ _CREATE = (r'(?:新建|创建|另存为|保存为|写入|写到|生成|存为|�
            r'建(?=(?:一个|个|一份)新文件(?:\s|[「“"《‘\x60]))|(?:抄|写)(?:一次|一遍)?到|抄入)')
 _NAMING = r'(?:一份|一个)?(?:名为|叫做?|名称为|命名为|取名为)(?=\s|[「“"《‘\x60])'
 _DEST = re.compile(r'(?P<before>.*?)(?P<verb>'+_CREATE+r')\s*(?:'+_NAMING+r'|'
+                   r'(?:一个|一份)(?=\s*[「“"《‘\x60])|'
                    r'(?:新建的|新的|个|一个|一份)?新文件(?=\s|[「“"《‘\x60])|新建的|新的(?=[「“"《‘\x60]))?'
                    r'\s*(?P<name>'+_REF+r')(?:的(?:新)?文件)?$',re.I)
 # "叫做法.md" could name either 做法.md or 法.md. Require a boundary
@@ -75,6 +76,13 @@ _COLLECTIVE = re.compile(r'(?:[一二两三四五六七八九十百\d]+(?:者|�
                          r'双方|前者|后者|所有|全部|各自|上述|其他|其余|每一?份)')
 _EACH = re.compile(r'^(?:每份|每个|所有|各份|各个|各|全部)(?:文件|记录|原件|材料|文档|来源)(?:里|中)?的?|^(?:每份|各份)(?:写的|的)')
 _NAME_REFERENCE = r'(?:该|这个|那个|此|同一|一致的|相同的|共同的)?(?:字段的?)?(?:原值|原始值|值|字段值)'
+# The marker is only for deciding when to stop an ordinary write. Never
+# use it for field binding. A quoted filename is masked separately.
+_FIELD_VALUE = r'\x00\s*的?\s*(?:取值|原值|原始值|值)'
+_ASK_DIFFERENCE = r'(?:有没有|有无)(?:出入|差异|差别)'
+_COPY_INTENT = re.compile(r'(?:'+_VALUE+r'|'+_FIELD_VALUE+r'|(?:把|将)\s*'+_NAME_REFERENCE+r')'
+                          r'\s*(?:(?:照|按)?原样|原封不动地?)?\s*(?:只|仅)?(?:写(?!法)|抄|保留|放入)|'
+                          r'(?:只|仅)(?:要|需|能)?(?:写入?|抄录?|保留|放入?)\s*(?:'+_ONCE+r')?\s*'+_FIELD_VALUE)
 _COUNT_REFERENCE = re.compile(r'([二两三四五六2-6])者(?:的?'+_NAME_REFERENCE+r')?')
 _COLLECTIVE_SCOPE = re.compile(r'^(?:每份|各份|每一份)(?:文件|记录|原件|材料|文档|来源)?(?:里|中)?的?')
 _VALUE_DESCRIPTION = re.compile(r'(?:写|填|记录|填写|标注)(?:得|的(?:值|原值|内容)?)')
@@ -177,12 +185,22 @@ def possible(goal):
         return False
     # Even an unsupported comparison or creation verb must not turn a
     # conditional transcription into a general writing request.
-    if (re.search(_COMPARE+r'|核验项|核对项|校验字段',re.sub(_QUOTED_FILE,'#',goal,flags=re.I))
+    check=_COMPARE+r'|核验项|核对项|校验字段'
+    outside_files=re.sub(_QUOTED_FILE,'#',goal,flags=re.I)
+    if (re.search(check,outside_files)
             and re.search(r'(?:只|仅)(?:能|需|要)?(?:写入?|抄录?|保留|放入?)\s*(?:'+_ONCE+r')?\s*(?:该|这个)?'+_VALUE,goal)):
         return True
     create=_CREATE+r'|保存|另存|覆盖|整理成|输出|导出|文件名|新文件|存到|写成|做成|交付|存入|写至|记到|放[到进]'
     if not re.search(create,goal):
         return False
+    # The value can precede the copy verb. Neither an unresolved operand
+    # nor an invalid copy count can turn that comparison into a plain write.
+    if '值' in outside_files:
+        words=re.sub(_LABEL,'\x00',outside_files)
+        question=r'(?:是否|是不是)\s*'+_TEST.pattern.removesuffix('$')
+        if re.search(create,words) and (re.search(_ASK_DIFFERENCE,words)
+                or (_COPY_INTENT.search(words) and re.search(check+'|'+question,words))):
+            return True
     # An incomplete comparison in a sectioned request is not a plain export.
     if (re.search(r'(?:核对|比对|检查)(?:字段|项目|项)\s*[：:]',goal)
             and re.search(r'(?:处理|条件|前提)\s*[：:]',goal) and re.search(_VALUE,goal)):
@@ -507,7 +525,7 @@ class _Request:
         token=match[group]
         # A failed naming phrase can backtrack into the bare filename arm,
         # masking an alias of a source. Never guess where that title starts.
-        if re.match(r'^(?:一个|一份|个|名为|叫做|名称为|命名为|取名为|新文件)',token):
+        if re.match(r'^(?:[一二两三四五六七八九十百零\d]+(?:个|份)|个|名为|叫做|名称为|命名为|取名为|新文件)',token):
             raise Unclear(_OUTPUT)
         # 叫号.txt can be a complete noun. With a naming suffix, or if the
         # shorter reading aliases a source, require an explicit delimiter.

@@ -357,7 +357,9 @@ tests/test_compare79.py
 tests/test_compare_records64.py
 tests/test_comparison64.py
 tests/test_comparison65.py
+tests/test_comparison_intent28.py
 tests/test_composition16.py
+tests/test_compositions28.py
 tests/test_condition15.py
 tests/test_context99.py
 tests/test_conversations47.py
@@ -430,6 +432,7 @@ tests/test_program53.py
 tests/test_project56.py
 tests/test_project96.py
 tests/test_proof43.py
+tests/test_question_workflow28.py
 tests/test_receipt72.py
 tests/test_record60.py
 tests/test_references26.py

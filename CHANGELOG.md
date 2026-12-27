@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.28 · Windows test candidate
+
+- 修复了部分核对请求缺少明确新建条件时仍可能读取工作区、生成普通新建计划的问题。询问是否一致只用于确定要核对的内容。
+- 已列出原件时，可把字段写成问句，也可以分开说明目标文件、新建条件和只写一次原值的要求。核对时保留原件顺序、份数和原始字面值。
+
+Fold checks for a comparison before allowing a plain file plan. A question can identify a field without authorizing creation. Supported Chinese requests can give the output name, agreement rule and copy instructions in separate clauses.
+
 ## v1.0.0-alpha.27 · Windows test candidate
 
 - 新对话中，部分中文活动通知可直接使用未加引号的活动名和明确指定的收件人。时间和地点缺失时留空待填，撰写依据放在草稿之后。

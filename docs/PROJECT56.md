@@ -1,5 +1,15 @@
 # 多文件逐列摘录 · Multi-file extraction
 
+## 把核对问题和新建条件写在一起
+
+> 原件：「面板.md」、「底座.txt」和「背板.txt」。
+> 请核对这组文件里的「色号」是否一致？
+> 新文件名：「色卡.txt」。新建条件：三份原值完全一致。原值只写一次。
+
+最后一行也可以写成「三份原值完全一致才新建一个“色卡.txt”。只把原值写一次。」核对问题指出要看的字段。另写的新建条件决定能否生成文件。少了条件或份数不符时，请补全原请求。已经写清条件的任务在规划时可能读取指定原件，新建仍要审批。若原件的值分别是 `007`、`7`、`007`，折页应报告冲突并停写。
+
+In the example, the field question selects the color code. The separate rule requires the same original value across all three files. The plan may read the specified originals. Creation still needs approval. Different spellings such as `007` and `7` must stop delivery. Recheck the selected originals, field and rule before approval.
+
 ## 当多份原件一致时才写入
 
 ### 清单指代示例 / Referring to a source list

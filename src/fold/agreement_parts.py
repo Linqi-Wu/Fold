@@ -70,7 +70,7 @@ _FOCUS_SET = re.compile(
 _INTRO = r'(?:(?:我|我们)?(?:想|希望)?请(?:你|您)?(?:帮我|帮忙)?\s*)?'
 _PRE_CHECK = re.compile(_INTRO+_ACTION+_LIST+_LOCATION+_FIELD, re.I)
 _POST_CHECK = re.compile(_INTRO+r'(?:先)?(?:拿|把|将)'+_LIST+
-                          r'(?:'+_LOCATION+_FIELD+r')?'+_ACTION+r'吧?', re.I)
+                          r'(?:'+_LOCATION+_FIELD+r'(?:放在一起)?)?'+_ACTION+r'吧?', re.I)
 _SELECTIONS = tuple(re.compile(p,re.I) for p in (
     r'(?:先)?(?:把|将)'+_LIST+_LOCATION+_FIELD+_ACTION+r'吧?',
     r'(?:先)?(?:从|在)'+_LIST+a._PLACE+r'(?:各自|分别|逐份|各)?(?:读取|取出|取|提取|找出|查看)'+_FIELD,
@@ -148,12 +148,13 @@ _SET_OF_FILES = _LIST+r'(?:这?'+_NUMBER+_DOCUMENT+r'?\s*)?'
 # grammar less strict or split an arbitrary noun at a final 项, 栏, 列 or 值.
 _BARE = r'[A-Za-z\u3400-\u9fff][\w-]{0,39}?'
 _MARKER = r'(?:[这那]一?[项栏列]|[这那]个字段|字段)'
-_COLUMN = (r'\s*(?P<label>'+a._LABEL+'|'+_BARE+r')\s*'
-           r'(?:(?:(?<=[」”》’"\x60])一?[项栏列]|'+_MARKER+r')\s*)?')
+_COLUMN_END = r'\s*(?:(?:(?<=[」”》’"\x60])一?[项栏列]|'+_MARKER+r')\s*)?'
+_COLUMN = r'\s*(?P<label>'+a._LABEL+'|'+_BARE+r')'+_COLUMN_END
 _READING = r'(?:所?(?:填写|标注|记录|写|填)的|的|(?<=[」”》’"\x60栏项列里中内上]))(?:原始值|原值|取值|值)'
 _PROPERTY = _COLUMN+r'(?:'+_READING+r')?'
+_QUOTED_PROPERTY = _FIELD+_COLUMN_END+r'(?:'+_READING+r')?'
 _ASK_COLUMN = re.compile(_PROPERTY)
-_DIFFERENCE_QUERY = re.compile(r'(?:有没有|有无)(?:出入|差异|差别)$')
+_DIFFERENCE_QUERY = re.compile(a._ASK_DIFFERENCE+'$')
 _SCOPED_PROPERTY = r'(?:以下|下列)?'+_SET+a._PLACE+r'?的'+_PROPERTY
 _COUNTED_COLUMN = re.compile(r'(?:'+a._INSPECT+r'|查一下)'+_SCOPED_PROPERTY)
 _COUNT_ONLY = re.compile(r'(?:本次|这次)?(?:共有|有|共)'+_NUMBER+_FILE_KIND)
@@ -186,9 +187,10 @@ _ASK_SUBJECTS = (*_OPERATIONS,*_PREDICATES,re.compile(_SCOPED_PROPERTY),_ASK_COL
 _COURTESY = re.compile(r'^(?:你能|能|可以|请|麻烦你?)?(?:帮忙|帮我)?\s*'
                         r'(?=[「《“"‘\x60]|把|将|从|在|查一下|'+a._INSPECT+r'|'+a._READ+r'|'+_ACTION+r')')
 _QUERY = re.compile(r'(?:是不是|是否)$')
+_VALUE_DESCRIPTION = re.compile(r'(?:填写|填|写|记录|标注)(?:得|的)$')
 _LOCATION_HEAD = re.compile(r'(?:请帮我|请|帮我|帮忙|麻烦你|麻烦)?\s*'+_FROM,re.I)
 _LOCATION_TAIL = re.compile(_FETCH)
-_CONTENT = re.compile(r'^(?:(?:新?文件的?)?(?:正文|内容)(?:要求)?(?:[：:]|中|里|为|是)?|新文件(?:中|里|内))\s*')
+_CONTENT = re.compile(r'^(?:(?:新?文件的?)?(?:正文|内容)(?:要求)?(?:[：:]|中|里|为|是)?|新?文件(?:中|里|内))\s*')
 _LABELED_COPY = re.compile(r'(?P<value>'+a._LABEL+r'的?'+a._VALUE+r')(?:只|仅)写入?'+a._ONCE)
 _COPY_VALUE = r'(?P<value>'+a._NAME_REFERENCE+r'|'+a._LABEL+r'的?(?:原值|原始值|取值|值))'
 _EXACT = r'(?:照原样|按原样|原样|原封不动地?)'
@@ -212,6 +214,12 @@ def join_location(parts):
 def bind_operand(request, match):
     roles=match.groupdict()
     if match.re is _FOCUS:request.once('single-column')
+    if roles.get('reference'):
+        # A field question and an imperative must resolve the same source
+        # group. Neither the question nor its predicate authorizes creation.
+        if match.re is _SET_COLUMN and a._TEST.search(roles['label']):
+            raise a.Unclear(a._FIELD)
+        refer_to_inputs(request,roles['reference'])
     if roles.get('number'):request.expect_count(roles['number'])
     if roles.get('names'):request.sources(roles['names'])
     if roles.get('label'):request.field_name(roles['label'],parsed=True)
@@ -252,12 +260,16 @@ def ask_operand(part):
         if not polite and not _QUERY.search(text):return
         ambiguous=(test['strength'] or test['quantifier']) and not _QUERY.search(text)
         text=_QUERY.sub('',text).strip()
+        # A written-value predicate needs a visible end of the field.
+        if written:=_VALUE_DESCRIPTION.search(text):
+            text=text[:written.start()].rstrip()
+            if text[-1:] not in a._QUOTES.values():raise a.Unclear(a._FIELD)
         patterns=_ASK_SUBJECTS
     elif polite:
         patterns=(_ASK_INPUTS,*_OPERATIONS)
     else:
         return
-    match=next((m for p in patterns if (m:=p.fullmatch(text))),None)
+    match=next((m for p in (*_REFERENCE_FIELDS,*patterns) if (m:=p.fullmatch(text))),None)
     # In a bare question both "verb + noun" and the full compound may
     # designate a column. A courtesy phrase, delimiter or explicit action
     # construction (e.g. a reduplicated verb) identifies the verb role.
@@ -406,6 +418,9 @@ def declaration(request, text):
         return True
     # Labels have a separate declaration syntax. Never interpret the tail
     # of a filename or a second action as an independent field.
+    if scoped:=_DECLARED_READING.fullmatch(text):
+        bind_operand(request,scoped)
+        return True
     if '.' not in text and (field:=_EXPLICIT.fullmatch(text)):
         request.field_name(field['label'],declared=bool(field['declaration']))
         return True
@@ -434,8 +449,16 @@ _GROUP_REFERENCE = (r'(?:'+_SAME_SET+r'|这(?:一)?组'+_DOCUMENT+r'|这几份'+
                     r'这几个'+_DOCUMENT+r'|'+_LISTED+_DOCUMENT+r'|'
                     r'(?:上述|以上|'+_LISTED+r')'+_NUMBER+_DOCUMENT+r'?)')
 _SELECT_GROUP = r'(?:请|请帮我|帮我|麻烦你?)?'+a._INSPECT+r'\s*(?P<reference>'+_GROUP_REFERENCE+r')'
-_SET_FIELD = re.compile(_SELECT_GROUP+a._PLACE+r'?的'+_FIELD+r'(?:这一[栏项列]|的原值)?')
-_SET_COLUMN = re.compile(_SELECT_GROUP+a._PLACE+r'的\s*(?P<label>'+_BARE+r')')
+_SET_FIELD = re.compile(_SELECT_GROUP+a._PLACE+r'?的'+_QUOTED_PROPERTY)
+_SET_COLUMN = re.compile(_SELECT_GROUP+a._PLACE+r'的'+_PROPERTY)
+_DECLARED_READING = re.compile(r'(?:我)?(?:要|想|需要)?'+a._COMPARE+r'的是'
+                               r'(?P<reference>这'+_NUMBER+_DOCUMENT+r'?)'+a._PLACE+
+                               r'(?:所?(?:填|写|填写|标注|记录)的|的)'+_QUOTED_PROPERTY)
+_REFERENCE_FIELDS = (_SET_FIELD,_SET_COLUMN,_DECLARED_READING)
+
+
+def _reference_field(text):
+    return next((m for pattern in _REFERENCE_FIELDS if (m:=pattern.fullmatch(text))),None)
 _EMBEDDED_GROUP = re.compile(
     r'(?:'+_GROUP_REFERENCE+r'|'+_DOCUMENT+r'|附件|附档)'+a._PLACE+r'?的|'
     r'随(?:信|文|函|件|邮件|消息)?附|转发的|(?:另(?:一)?|那|其余|其他|剩下的)组')
@@ -474,12 +497,8 @@ def reference_view(text,request):
 def selection(request, text):
     """Read both operands of a comparison at their original boundaries."""
     if paired_fields(request,text):return True
-    if repeated:=_SET_FIELD.fullmatch(text) or _SET_COLUMN.fullmatch(text):
-        if repeated.re is _SET_COLUMN and a._TEST.search(repeated['label']):
-            raise a.Unclear(a._FIELD)
-        refer_to_inputs(request,repeated['reference'])
-        if repeated['number']:request.expect_count(repeated['number'])
-        request.field_name(repeated['label'])
+    if repeated:=_reference_field(text):
+        bind_operand(request,repeated)
         return True
     if 'current' in request.seen and request.label and re.fullmatch(r'(?:不用管|无需核对)其他字段',text):
         request.once('single-field')
@@ -539,6 +558,10 @@ def qualifier(request,prefix,*,negative=False,before_target=False):
     label=inverted['label'] if inverted else None
     if not inverted and (repeat:=_REPEAT.fullmatch(value)):
         label=repeat['label']
+    elif (not negative and scope and request.label and re.fullmatch(_MARKER,value)
+          and value.startswith('这')):
+        # A demonstrative points at a field already bound to this group.
+        pass
     elif _VALUE.fullmatch(value) or re.fullmatch(a._NAME_REFERENCE,value):
         pass
     elif negative:
@@ -618,6 +641,8 @@ _ACCESS_VERB = (r'(?:分别|逐一|逐份)?(?:读|看|翻阅|查看|查阅|提�
 _ACCESS = re.compile(r'(?:这次|本次)?(?:请|帮我|帮忙|麻烦你?|我想|想要|想)*(?:先|需要|要)?'+_ACCESS_VERB)
 _AFTER = re.compile(r'(?:再|才|然后|接着)(?:请|帮我|帮忙|麻烦你?)?'+_ACCESS_VERB)
 _GATE = re.compile(a._TEST.pattern.removesuffix('$'))
+_SEGMENT = re.compile(r'[^，。；,;\r\n？?]+[？?]?|[？?]')
+_ACCESS_INTRO = re.compile(r'^(?:你能|可以|能|请|帮我|帮忙|麻烦你?|我想|想要|想)+')
 
 
 def delayed_access(text):
@@ -627,17 +652,23 @@ def delayed_access(text):
     outside literal names before both parsing and draft suggestion.
     """
     gated=pending=False
-    for match in re.finditer(r'[^，。；,;\r\n]+',text):
+    for match in _SEGMENT.finditer(text):
         part=match[0].strip()
         if not part:continue
         view=re.sub(a._QUOTED_FILE+'|'+a._LABEL,'#',part,flags=re.I)
         if gated:
             compact=''.join(view.split())
-            if _AFTER.match(re.sub(r'^(?:请|帮我|帮忙|麻烦你?|我想|想要|想)+','',compact)):
+            if _AFTER.match(_ACCESS_INTRO.sub('',compact,count=1)):
                 return True
-            if pending and _ACCESS.match(compact) and (re.search(r'\.(?:txt|md)',part,re.I)
-                    or caption(part) or _SET_FIELD.fullmatch(part) or _SET_COLUMN.fullmatch(part)):
-                return True
+            if pending:
+                # Inspect the same complete question accepted by the binder.
+                # A courtesy prefix cannot move a read ahead of a condition.
+                try:
+                    if ask_operand(part) or _reference_field(part):return True
+                except a.Unclear:
+                    return True
+                if _ACCESS.match(compact) and (re.search(r'\.(?:txt|md)',part,re.I) or caption(part)):
+                    return True
         # An unqualified, independent source statement can follow a complete
         # creation rule. A read between an if and its consequence cannot.
         if ((gate:=_GATE.search(view)) and not _VETO.fullmatch(part) and not _BRANCH.fullmatch(part)
@@ -667,7 +698,7 @@ _INPUTS = re.compile(r'(?:(?:要|需要)(?:查|核对|比较|查看|读)的)?(?:
 _OUTPUT = re.compile(r'(?:新建|创建|另建)(?:(?:这个|该)?(?:新)?文件|\s*(?:新文件)?'
                      r'(?P<title>'+a._QUOTED_FILE+r'))?',re.I)
 _RULE_HEAD = re.compile(r'(?P<kind>新建条件|条件|前提|创建条件)\s*[:：]\s*')
-_COPY = re.compile(r'(?:(?:新文件的?)?(?:正文|内容)|文件内容|里面)(?:[:：]\s*)?'
+_FRAME_COPY = re.compile(r'(?:(?:新文件的?)?(?:正文|内容)|文件内容|里面)(?:[:：]\s*)?'
                    r'(?:只|仅)(?:原样)?(?:写入?|抄录?|保留|放入?)\s*(?P<before>'+a._ONCE+r')?'
                    r'(?P<value>'+a._NAME_REFERENCE+r')(?P<after>'+a._ONCE+r')?')
 _BOUND = re.compile(r'(?:(?:只有当|仅当|只有|若|如果|当)\s*)?'
@@ -748,7 +779,13 @@ def _mark(req,part):
     if header:=source_header(part):
         if not re.fullmatch(a._GROUP,part[header.end():],re.I):raise a.Unclear(a._SOURCES)
         if declaration(req,part):return 'source+field' if header.groupdict().get('label') else 'source'
-    if (_SET_FIELD.fullmatch(part) or _SET_COLUMN.fullmatch(part)) and selection(req,part):return 'field'
+    if field:=_reference_field(part):
+        bind_operand(req,field)
+        return 'field'
+    if (question:=ask_operand(part)) and question.groupdict().get('reference'):
+        req.once('question')
+        bind_operand(req,question)
+        return 'field'
     if group:=_INPUTS.fullmatch(part):
         if group['number']:req.expect_count(group['number'])
         req.sources(group['names'])
@@ -770,10 +807,16 @@ def _mark(req,part):
         if not re.fullmatch(a._QUOTED_FILE,name[1],re.I):raise a.Unclear(a._OUTPUT)
         req.bind_target(name,1)
         return 'target'
-    if copy:=_COPY.fullmatch(part):
+    # Accept the same original-value instructions in either clause order.
+    # Other uses of the word 'write' cannot complete a declarative frame.
+    if copy:=_FRAME_COPY.fullmatch(part):
         if copy['before'] and copy['after']:raise a.Unclear(a._BODY)
+        value=copy['value']
+    else:
+        value=body_clause(part)
+    if value and re.fullmatch(_COPY_VALUE,value):
         req.once('body-instruction')
-        req.value(copy['value'],True)
+        req.value(value,True)
         return 'body'
     if _LAYOUT.fullmatch(part) and not re.search(a._ONCE,part):
         req.once(part)
@@ -812,7 +855,7 @@ def _scan_frame(text,*,diagnostic):
         literals=a.literals(text)
         if not (3 if diagnostic else 4)<=len(literals)<=10:return
         segments=[]
-        for fragment in re.finditer(r'[^，。；,;\r\n]+',text):
+        for fragment in _SEGMENT.finditer(text):
             piece=fragment[0].strip()
             if piece:
                 start=fragment.start()+fragment[0].index(piece)

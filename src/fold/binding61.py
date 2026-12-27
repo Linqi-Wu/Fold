@@ -16,8 +16,9 @@ class NeedSources(ValueError):
 
 class EditAgreement(ValueError):
     """A fixable conditional-copy request. No files or permissions are retained."""
-    def __init__(self,message,gap=None):
+    def __init__(self,message,gap=None,*,review_text=None):
         self.gap=gap
+        self.review_text=review_text
         super().__init__(message)
 
 
@@ -78,10 +79,23 @@ _GROUND=re.compile(
     r'\b(?:based on|using|with data|according to|from|workspace|local)\b',re.I)
 
 
+def check_quoted(text):
+    # A complete list of quoted names can look like a picker suffix. Keep
+    # unresolved conditions out of both the picker and the ordinary writer.
+    if isinstance(text,str) and text.count('「')>=4:
+        import agreement,assist
+        if assist.candidate(text):
+            try:agreement.parse(text)
+            except agreement.Unclear:
+                hint,gap=agreement.correction(text)
+                raise EditAgreement(hint,gap,review_text=text) from None
+
+
 def initial(text, *, dispatch=False):
     """Return the route and any original picker payload, before device dispatch."""
     if isinstance(text,str) and re.search(r'〔填写(?:字段名|新文件名)〕',text):
         raise EditAgreement('请先替换草稿里的占位文字。 / Replace the draft placeholders first.')
+    check_quoted(text)
     route=classify(text)
     if route=='chat':
         return route,None

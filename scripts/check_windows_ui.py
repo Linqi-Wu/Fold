@@ -44,7 +44,7 @@ def check_agreement(page,lang):
     def finish(error):
         page.evaluate("""error=>{
             receive(error);
-            if($('#editAgreement,#fillAgreement'))throw Error('Premature edit button');
+            if($('#agreementActions'))throw Error('Premature edit button');
             receive({type:'busy',value:false,phase:''})
         }""",error)
 
@@ -140,6 +140,140 @@ def check_agreement(page,lang):
         assert edit.is_visible() and fill.is_visible()
         page.evaluate('()=>{'+switch+';draw()}')
         assert not edit.count() and not fill.count() and not prompt.input_value()
+
+    # A separate, explicit two-click path. No source contents or request text
+    # are sent in the second command. A real browser gesture is required twice.
+    token='0a19'*8
+    request_text='新文件叫「结果.txt」。帮忙对对「北仓.txt」和「南仓.md」的「箱码」，一模一样才建，里面就写一遍原值。'
+    draft='读取「北仓.txt」、「南仓.md」，核对「箱码」，仅当原值完全相同时，写入新文件「结果.txt」，只写原值。'
+    review=page.locator('.bubble.mine #reviewAgreement')
+    use=page.locator('.bubble.mine #useAgreement')
+    suggestion=page.locator('#agreementDraft')
+
+    def offer(text=request_text,**patch):
+        error=dict(begin(text=text),reviewToken=token)
+        error.update(patch)
+        finish(error)
+        return error
+
+    def start_review(text=request_text):
+        error=offer(text)
+        assert review.inner_text()==('本机模型整理' if lang=='zh' else 'Suggest with local model')
+        page.evaluate("$('#reviewAgreement').click()")
+        assert page.evaluate('sent.length===1')
+        review.click(timeout=4000)
+        assert not review.count() and not use.count() and not prompt.input_value()
+        payload=dict(request61=error['request61'],thread47=error['thread47'],reviewToken=token)
+        assert page.evaluate('sent.slice(1)')==[dict(action='reviewAgreement',**payload)]
+        page.evaluate("receive({type:'busy',value:true,phase:'review'})")
+        assert not edit.count() and not use.count()
+        return dict(type='reviewAgreement',draft=draft,**payload)
+
+    def finish_review(reply=None):
+        if reply is not None:
+            page.evaluate('m=>receive(m)',reply)
+            assert not use.count()
+        page.evaluate("receive({type:'busy',value:false,phase:''})")
+
+    for value in ('a'*31,'a'*33,'A'*32,'q'*32,[token],None):
+        offer(reviewToken=value)
+        assert edit.count() and not review.count()
+    offer(agreementGap='body')
+    assert fill.count() and not review.count()
+    offer()
+    prompt.fill('正在写下一条')
+    assert review.is_disabled() and edit.is_disabled()
+    prompt.fill('')
+    assert review.is_enabled()
+
+    reply=start_review()
+    for patch in (dict(request61=0),dict(thread47='d'*32),dict(reviewToken='b'*32)):
+        page.evaluate('m=>receive(m)',{**reply,**patch,'draft':''})
+    prompt.fill('手头的草稿')
+    page.locator('#mode').focus()
+    finish_review(reply)
+    assert suggestion.text_content()==draft and request_text in page.locator('.bubble.mine').inner_text()
+    assert use.is_disabled() and edit.is_disabled() and prompt.input_value()=='手头的草稿'
+    assert page.evaluate("document.activeElement===$('#mode')")
+    prompt.fill('')
+    page.evaluate("$('#useAgreement').click()")
+    assert use.is_enabled() and not prompt.input_value()
+    assert use.inner_text()==('填入空白草稿' if lang=='zh' else 'Fill empty draft')
+    page.locator('#mode').focus()
+    use.click(timeout=4000)
+    assert prompt.input_value()==draft and page.evaluate("document.activeElement===$('#mode')")
+    page.evaluate('m=>{receive(m);draw()}',reply)
+    assert not use.count() and not edit.count() and not review.count() and not suggestion.count()
+    assert page.evaluate("sent.length===2&&!chat47.drafts.size&&!has57()&&!busy")
+
+    six='「北仓.txt」、「南仓.md」、「东仓.md」、「西仓.txt」、「中仓.txt」、「总仓.md」'
+    reply=start_review(request_text.replace('「北仓.txt」和「南仓.md」',six))
+    expanded=draft.replace('「北仓.txt」、「南仓.md」',six)
+    finish_review(dict(reply,draft=expanded))
+    assert use.is_visible() and suggestion.text_content()==expanded
+    page.evaluate("post('reconnect');draw()")
+    assert not use.count() and not suggestion.count() and not prompt.input_value()
+
+    # Missing, invalid, ungrounded and late responses leave original editing available.
+    for value in (None,'',[draft],draft.replace('箱码','新字段'),draft.replace('南仓.md','虚构.md'),
+                  draft.replace('「北仓.txt」、「南仓.md」','「南仓.md」、「北仓.txt」'),
+                  draft+'<button id="forged" data-a="send">X</button>'):
+        bad=start_review()
+        finish_review(None if value is None else dict(bad,draft=value))
+        page.evaluate('m=>receive(m)',bad)
+        assert edit.is_enabled() and not use.count() and not review.count() and not page.locator('#forged').count()
+        edit.click(timeout=4000)
+        assert prompt.input_value()==request_text and page.evaluate('sent.length===2')
+
+    # A hung response may expire locally. It cannot clear global host busy.
+    late=start_review()
+    page.evaluate('id=>expireAgreement(id)',late['request61'])
+    assert edit.is_enabled() and page.evaluate("busy&&$('#send').disabled")
+    edit.click(timeout=4000)
+    finish_review(late)
+    assert prompt.input_value()==request_text and not use.count() and page.evaluate('sent.length===2')
+
+    # Even quoted HTML in the original and the suggestion is displayed as text.
+    literal='<b id="forged">箱码</b>'
+    reply=start_review(request_text.replace('箱码',literal))
+    escaped=draft.replace('箱码',literal)
+    finish_review(dict(reply,draft=escaped))
+    assert suggestion.text_content()==escaped and not page.locator('#forged').count()
+    edit.click(timeout=4000)
+    assert prompt.input_value()==request_text.replace('箱码',literal)
+
+    for switch in ("""addSource57('北仓.txt');$('[data-remove57="0"]').click()""",
+                   """for(const v of ['chat','smart']){$('#mode').value=v;$('#mode').onchange()}""",
+                   """for(const folder of ['other','warehouse'])receive({...store,type:'state',folder})""",
+                   """for(const stopped of [true,false])receive({type:'safety92',stopped})""",
+                   """startView47('')"""):
+        stale=start_review()
+        page.evaluate('()=>{'+switch+';draw()}')
+        finish_review(stale)
+        assert not edit.count() and not use.count() and not review.count() and not prompt.input_value()
+
+    current=start_review()
+    page.evaluate('m=>receive(m)',stale)
+    finish_review()
+    assert edit.count() and not use.count() and current['request61']!=stale['request61']
+
+    # An intervening request revokes even a suggestion that was already visible.
+    previous=start_review()
+    finish_review(previous)
+    assert use.count()
+    prompt.fill('下一次提问')
+    prompt.press('Enter')
+    page.evaluate('m=>receive(m)',previous)
+    finish_review()
+    assert not use.count() and not suggestion.count() and not review.count()
+    assert page.evaluate("sent.map(m=>m.action).join(',')==='ask,reviewAgreement,ask'")
+
+    error=dict(begin(text=request_text),reviewToken=token)
+    prompt.fill('排队请求')
+    prompt.press('Enter')
+    finish(error)
+    assert not review.count() and not edit.count() and not use.count()
+    print('Local agreement review UI OK (simulated host)',lang)
 
 
 def main():

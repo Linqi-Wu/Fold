@@ -23,7 +23,17 @@ def request(m):
         return
     # The caller validates length and control characters. Never trim a
     # literal body after a colon, even when the UI sends a trailing LF.
-    literal = literal68.parse(m['text'])
+    try:
+        literal = literal68.parse(m['text'])
+    except ValueError:
+        # A quoted field before the list of sources may resemble an inline
+        # body. An unresolved condition can only produce an edit prompt.
+        if 'attachments' not in m and type(m.get('text')) is str and m['text'].count('「')>=4:
+            import binding61,project56
+            if project56.agreement(m['text'].strip()):
+                return None
+            binding61.check_quoted(m['text'].strip())
+        raise
     if not literal:
         return
     require(m.get('action')=='ask' and 'attachments' not in m and 'reuse59' not in m and

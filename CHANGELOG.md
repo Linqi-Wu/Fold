@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.9 · Windows test candidate
+
+- 部分条件核对请求可以点「本机模型整理」。建议与原文并列显示，由用户选择是否填入空白草稿。请求中没有明确给出的字段或文件不会加入草稿。
+- 修复部分带引号的核对请求被当成固定正文，以及部分近似条件被当成普通写入的问题。
+- Added optional local review of a single quoted comparison request. Fold checks the model's interpretation against the original names and offers a draft for manual review.
+- Kept fully bound comparisons on the approval path and stopped unsupported conditions from being mistaken for ordinary writes.
+
 ## v1.0.0-alpha.8 · Windows test candidate
 
 - 条件核对请求只缺一项信息时，可直接补充字段、新文件名、一致条件或正文要求。补充按钮只改草稿。提交后会重新检查原件和审批范围。

@@ -15,6 +15,7 @@ from scheduler import Queue as Schedule,sample_load
 import qwen
 import background_mode
 import binding61
+import assist
 import pending69
 import filename71
 import local70
@@ -149,12 +150,20 @@ def main(test):
                   allowed=lambda: ready.is_set() and not stop.is_set()
                   and not observing.is_set() and private_pair())
     queue_in=queue.Queue()
+    review=assist.Review()
+    def review_enabled():
+        return (state.get('owned') is True and ready.is_set() and not stop.is_set()
+                and not permissions.halted.is_set() and not observing.is_set()
+                and switching['next'] is None and not switching['checking'])
     state={'id':0,'thread72':'','status':'starting','nctx':None,'err':'','phase':'','active':0,
            'startup':'connecting','owned':None,'warning':''}
     def report(exc,request=None):
         if test:traceback.print_exc()
         error=str(exc)[:260] if isinstance(exc,ValueError) else '操作未完成，请检查本地服务和输入。'+type(exc).__name__
-        send('error',text=error,**binding61.picker_event(exc,request))
+        event=binding61.picker_event(exc,request)
+        if event.get('editAgreement') and review_enabled():
+            review.issue(exc,request,event,state['thread72'])
+        send('error',text=error,**event)
     def controller():return Controller(folder,mem,bool(test))
     # This connection is used only by the pipe reader for pause requests.
     reader=controller()
@@ -364,6 +373,10 @@ def main(test):
                                 continue
                             if cmd is None:break
                             try:
+                                if cmd['action']=='reviewAgreement':
+                                    draft=review.run(cmd,state['thread72'],review_enabled)
+                                    send('reviewAgreement',draft=draft,**assist.correlation(cmd))
+                                    continue
                                 if permissions.halted.is_set():raise ValueError('已紧急停止。')
                                 if cmd['action']=='probe32':
                                     send('guide32',event='proof',checks=guide.probe(qwen,vision))
@@ -637,6 +650,23 @@ def main(test):
                 m=json.loads(line)
                 if type(m)!=dict:raise ValueError('消息无效')
                 action=m.get('action')
+                if (action in ('ask','models27','reconnect','shutdown','permissions92','reset','select',
+                               'watch45','approve','reject','pipeline','pair35')
+                        or action=='history47' and m.get('cmd') in ('open','lookup','fresh','remove')):
+                    review.clear()
+                if action=='reviewAgreement':
+                    ref=assist.correlation(m)
+                    if not ref:
+                        review.clear()
+                        continue
+                    try:
+                        if not review_enabled():raise ValueError()
+                        submit(m,'正在用本机模型整理原请求 / Reviewing your request locally')
+                    except ValueError:
+                        review.clear()
+                        send('reviewAgreement',draft='',**ref)
+                        if not busy.is_set():send('busy',value=False,phase='')
+                    continue
                 if action in ('project96','nativePick96','nativePick98','nativeFolder99'):
                     available=not (busy.is_set() or observing.is_set() or stop.is_set() or collab.running() or
                                    switching['checking'] or switching['next'] is not None)

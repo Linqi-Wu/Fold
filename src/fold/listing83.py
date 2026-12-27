@@ -21,7 +21,7 @@ def may_change(message) -> bool:
     if type(message) is not dict or type(message.get('action')) is not str:
         return True
     action = message['action']
-    if action in ('reject', 'cancel'):
+    if action in ('reject', 'cancel', 'reviewAgreement'):
         return False
     return not (action == 'ask' and (message.get('preview') is True or message.get('mode') == 'chat'))
 

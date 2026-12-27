@@ -181,6 +181,8 @@ const post=(action,data={})=>{
  if(action!=='compareFiles84'&&action!=='checkFormat87'&&typeof revoke87==='function')revoke87();
  // Match the host's invalidation on changes of operation, including those
  // initiated outside the conversation (model selection, observation, etc.).
+ if(agreementEdit?.error&&['ask','select','models27','pair35','reconnect','approve','reject','reset',
+    'pipeline','watch45','clarify','pause','resume','step','cancel'].includes(action))clearAgreement();
  if(retry71&&['models27','pair35','reconnect','approve','reject','reset','pipeline','watch45'].includes(action)){
   retry71=null;enable()
  }
@@ -1093,13 +1095,63 @@ function agreementDraft(r){
  const text=r.text.trimEnd();
  return text+(text.endsWith('。')?'':'。')+r.gap.clause
 }
-function agreementActions(message){
+// Only accept the fixed Chinese form reconstructed from the quoted names
+// in this turn. The suggestion itself never becomes a command or HTML.
+function checkedAgreement(r,draft){
+ const limit=$('#prompt').maxLength;
+ if(typeof draft!=='string'||!draft||limit>=0&&draft.length>limit)return '';
+ const names=Array.from(r.text.matchAll(/「([^「」\r\n]+)」/gu),m=>m[1]);
+ const files=names.filter(name=>/\.(txt|md)$/i.test(name));
+ const fields=names.filter(name=>!files.includes(name));
+ if(files.length<3||files.length>7||fields.length!==1||!files.every(local57)||
+    files.some((name,i)=>files.slice(0,i).some(other=>same57(name,other))))return '';
+ for(const target of files){
+  const sources=files.filter(name=>name!==target).map(name=>'「'+name+'」').join('、');
+  const text='读取'+sources+'，核对「'+fields[0]+'」，仅当原值完全相同时，写入新文件「'+target+'」，只写原值。';
+  if(draft===text)return text
+ }
+ return ''
+}
+function clearAgreement(){
+ clearTimeout(agreementEdit?.timer);
+ agreementEdit=null;
+ $('#agreementActions')?.remove()
+}
+function finishAgreement(r){
+ clearTimeout(r.timer);
+ r.reviewing=false;r.token='';
+ r.suggestion=r.received||'';
+ r.failed=!r.suggestion
+}
+function expireAgreement(request){
  const r=agreementEdit;
- if(busy||!r?.error||r.bubble!==message)return '';
- const attrs='type="button" data-id="'+r.request+'" ';
- return '<div class="actionline">'+
-  btn('editAgreement',ui31('编辑原请求','Edit original request'),'','',attrs+'id="editAgreement"')+
-  (r.gap?btn('editAgreement',ui31(...r.gap.label),'','',attrs+'id="fillAgreement"'):'')+'</div>'
+ if(!r?.reviewing||r.request!==request)return;
+ r.received='';finishAgreement(r);
+ // A missing host completion must not unlock sending or a different task.
+ r.expired=busy;
+ draw()
+}
+function receiveAgreement(m){
+ syncAgreementEdit();
+ const r=agreementEdit;
+ if(!busy||!r?.reviewing||r.received!==undefined||m.request61!==r.request||
+    m.thread47!==r.id||m.reviewToken!==r.token)return;
+ r.received=checkedAgreement(r,m.draft)
+}
+function agreementActions(message){
+ const r=agreementEdit,t=ui31;
+ if(!r?.error||r.bubble!==message||busy&&!r.expired)return '';
+ if(r.reviewing)return '<small id="agreementActions" role="status">'+t('正在本机整理请求…','Preparing a suggestion locally…')+'</small>';
+ const action=(id,text)=>btn('editAgreement',text,'','','type="button" data-id="'+r.request+'" id="'+id+'"');
+ const review=r.suggestion?'<div class="note" role="status"><b>'+t('待核对的建议','Suggested request')+
+  '</b><div class="pre" id="agreementDraft">'+esc(r.suggestion)+'</div><small>'+
+  t('请对照上方原请求，核对来源、字段、新文件名和全部一致的条件。填入后请自行发送并重新审批。遇到出入可编辑原请求。',
+    'Compare the sources, field, new filename and match condition with your request above. Review the draft, send it yourself and approve the new plan.')+
+  '</small></div>':r.failed?'<div role="status">'+t('未获得可核对的建议，可编辑原请求。','No suggestion available. You can edit your original request.')+'</div>':'';
+ return '<div id="agreementActions">'+review+'<div class="actionline">'+
+  action('editAgreement',t('编辑原请求','Edit original request'))+
+  (r.gap?action('fillAgreement',t(...r.gap.label)):r.token?action('reviewAgreement',t('本机模型整理','Suggest with local model')):
+   r.suggestion?action('useAgreement',t('填入空白草稿','Fill empty draft')):'')+'</div></div>'
 }
 function syncAgreementEdit(){
  const r=agreementEdit,h=chat47,q=queue97,button=$('#editAgreement');
@@ -1110,14 +1162,13 @@ function syncAgreementEdit(){
     (h.id&&(h.data?.id!==h.id||h.folder59!==r.folder))||has57()||source57.pending||source61.question||
     retry71||r.pick||source61.serial!==r.request||q.wait.length||
     (q.active&&(q.active.stop||q.active.lane!==q.visible))||
-    (pending?!busy:busy||source61.pending||q.active||!r.error)||
+    (pending?!busy:(busy&&!r.reviewing&&!r.expired)||source61.pending||q.active||!r.error)||
     (r.error?messages.at(-2)!==r.bubble||messages.at(-1)!==r.error:messages.at(-1)!==r.bubble)){
-  agreementEdit=null;
-  button?.parentElement.remove();
+  clearAgreement();
   return
  }
  if(!button||pending)return;
- const p=$('#prompt'),fill=$('#fillAgreement');
+ const p=$('#prompt'),fill=$('#fillAgreement,#reviewAgreement,#useAgreement');
  button.disabled=!!p.value||p.readOnly;
  if(fill)fill.disabled=button.disabled;
  button.textContent=button.disabled?ui31('清空草稿后可编辑原请求','Clear the draft to edit the original request'):
@@ -1125,12 +1176,22 @@ function syncAgreementEdit(){
 }
 function editOriginalRequest(ev,button){
  syncAgreementEdit();
- const r=agreementEdit,p=$('#prompt'),fill=button===$('#fillAgreement');
- if(!ev.isTrusted||!r?.error||busy||!button.isConnected||(fill?!r.gap:button!==$('#editAgreement'))||
+ const r=agreementEdit,p=$('#prompt');
+ if(!ev.isTrusted||!r?.error||r.reviewing||busy&&!r.expired||!button.isConnected||button.disabled||
     button.dataset.id!==String(r.request)||composing86||$('#popup').open||p.readOnly||p.value)return;
- p.value=fill?agreementDraft(r):r.text;
- agreementEdit=null;
- button.parentElement.remove();
+ if(button===$('#reviewAgreement')&&r.token&&!r.gap&&!busy){
+  r.reviewing=true;
+  r.timer=setTimeout(expireAgreement,60000,r.request);
+  try{post('reviewAgreement',{request61:r.request,thread47:r.id,reviewToken:r.token})}
+  catch{finishAgreement(r)}
+  draw();return
+ }
+ const fill=button===$('#fillAgreement')&&r.gap;
+ if(fill)p.value=agreementDraft(r);
+ else if(button===$('#useAgreement')&&r.suggestion&&!busy)p.value=r.suggestion;
+ else if(button===$('#editAgreement'))p.value=r.text;
+ else return;
+ clearAgreement();
  renderSources57();
  if(fill&&r.gap.slot){
   const start=p.value.lastIndexOf(r.gap.slot);
@@ -1140,7 +1201,7 @@ function editOriginalRequest(ev,button){
 }
 // A pointer click can restore the text without taking focus from the editor.
 document.addEventListener('mousedown',ev=>{
- if(ev.button===0&&ev.target.closest('#editAgreement,#fillAgreement'))ev.preventDefault()
+ if(ev.button===0&&ev.target.closest('#agreementActions button'))ev.preventDefault()
 });
 // A transient hint, never a grant. Keep the original text on the host and
 // never infer a retry by inspecting an error string or a historical reply.
@@ -1780,7 +1841,7 @@ document.addEventListener('click',ev=>{
    if(missionData.current){missionOpen=true;page='studio';nav();draw(true)}else m26Compose(false);
    break;
   case 'page':if(page==='project'||key==='project')leave96();if(page==='collab'||key==='collab')leave95();if(page==='sharing'||key==='sharing')clear94();if(b.closest('#hits'))$('#popup').close();page=key;filter='all';nav();draw(true);if(page==='agents')request91('view');if(page==='permissions')request92('view');if(page==='sharing')send94('view');if(page==='collab')request95('view');if(page==='project')request96('view');break;
-  case 'halt92':if(ev.isTrusted&&b.isConnected)request92('stop');break;
+  case 'halt92':if(ev.isTrusted&&b.isConnected){clearAgreement();request92('stop')}break;
   case 'new':if(busy)another97();else freshChat47();break;
   case 'dequeue97':if(ev.isTrusted&&b.isConnected){queue97.wait=queue97.wait.filter(row=>row.serial!==id);draw()}break;
   case 'clearQueue97':if(ev.isTrusted&&b.isConnected){queue97.wait=[];draw()}break;
@@ -1858,6 +1919,7 @@ function syncDesktopSkills(routes){
 }
 function receive(m){
  if(intercept97(m))return;
+ if(m.type==='reviewAgreement'){receiveAgreement(m);return}
  // Only a known earlier dispatch can be discarded. Keep ordinary errors visible.
  if(m.type==='error'&&m.editAgreement===true&&busy&&source61.pending&&
     Number.isSafeInteger(m.request61)&&m.request61>0&&m.request61<source61.pending.request)return;
@@ -1921,6 +1983,8 @@ function receive(m){
    selected=m.id;if(selected){page='chat'}nav();draw(true);break;
  case 'detail':if(m.item.id===selected){detail=m.item;draw()}break;
  case 'busy':
+   if(m.value===false&&agreementEdit?.reviewing)finishAgreement(agreementEdit);
+   if(m.value===false&&agreementEdit?.expired)agreementEdit.expired=false;
    busy=m.value;phase=m.phase;
    if(!busy&&retry71)retry71.notice=false;
    if(!busy){settle61();settle57(!source57.pending?.failed)}
@@ -1956,7 +2020,8 @@ function receive(m){
      r.error=error;
      r.gap=agreementGaps.get(m.agreementGap);
      const limit=$('#prompt').maxLength;
-     if(r.gap&&limit>=0&&agreementDraft(r).length>limit)r.gap=null
+     if(r.gap&&limit>=0&&agreementDraft(r).length>limit)r.gap=null;
+     if(!r.gap&&typeof m.reviewToken==='string'&&/^[0-9a-f]{32}$/.test(m.reviewToken))r.token=m.reviewToken
     }
     messages.push(error);draw(true)
    }
@@ -2104,7 +2169,7 @@ function draft47(){
 }
 function startView47(id,temp=false){
  forget72();
- agreementEdit=null;
+ clearAgreement();
  retry71=null;
  const h=chat47;
  settle57(true);
@@ -2201,7 +2266,7 @@ function sendChat47(text,mode,inline=false){
  const blocked=reuseProblem59();
  if(blocked){notify(blocked,true);return}
  const editable=!first70()&&!selected&&!inline&&!source61.question&&!retry71;
- agreementEdit=null;
+ clearAgreement();
  retry71=null;
  if(selected){selected=0;detail=null;post('select',{id:0})}
  const request=inline||h.temp||h.id||source61.question?null:view47.status?.root?view47.status.request:null;

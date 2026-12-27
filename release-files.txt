@@ -135,6 +135,7 @@ src/fold/agreement.py
 src/fold/allow70.py
 src/fold/amount34.py
 src/fold/approvals.py
+src/fold/assist.py
 src/fold/attachments57.py
 src/fold/autonomy.py
 src/fold/autopair35.py
@@ -334,6 +335,7 @@ tests/test_alpha5.py
 tests/test_alpha6.py
 tests/test_alpha7.py
 tests/test_alpha8.py
+tests/test_alpha9.py
 tests/test_attachments57.py
 tests/test_background_mode.py
 tests/test_binding61.py

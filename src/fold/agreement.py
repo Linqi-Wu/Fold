@@ -88,6 +88,12 @@ def possible(goal):
     if (_RAW.search(goal) or '原值' in goal or '原样' in goal) and correction(goal)[1]=='equality':
         return True
     equals=r'(?:相同|一致|一样|相符|相等|匹配|等同|吻合|一字不差|无差异|无误|无冲突|没差别|对得上|对不上|相似|近似|(?:无|没有|没)出入)'
+    # Recognize a gated operation even when the requested comparison is
+    # unsupported. A failed check must never fall through to plain creation.
+    if re.search(equals+r'\s*(?:作|作为|为|是)(?:必要)?(?:条件|前提|基础|依据)',goal):
+        return True
+    if re.search(equals,goal) and re.search(r'原值|原样',goal) and re.search(r'条件|前提|才|之后|须|必须|若|如果',goal):
+        return True
     return bool(re.search(equals+r'[\s，,。；;]*(?:时|则|才|再|方可|方能|可|后|就|为前提|的话|的情况下|的前提下|'+create+r')|'
                           +_IF.pattern.removeprefix('^')+r'[^。；;\n]{0,180}'+equals,goal)
                 or (re.search(equals,goal) and (_RAW.search(goal)

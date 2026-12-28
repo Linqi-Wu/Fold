@@ -83,6 +83,33 @@ _GROUND=re.compile(
     r'\b(?:based on|using|with data|according to|from|workspace|local)\b',re.I)
 
 
+def shortcut_text(text):
+    """Hide quoted comparison operands from desktop shortcut detection only.
+
+    The original request still goes to the controller, including every
+    unrecognised clause. Apply this to a re-sent suggestion as well.
+    """
+    if (not isinstance(text,str) or len(text)>1600 or
+            text.lower().count('.txt')+text.lower().count('.md')<3):
+        return text
+    import agreement
+    try:spans=agreement.literals(text)
+    except agreement.Unclear:return text
+    if not 4<=len(spans)<=8:return text
+    view=list(text)
+    fields=0
+    for q in spans:
+        ext=re.search(r'\.(?:txt|md)$',q.value,re.I)
+        if ext:
+            if not re.fullmatch(agreement._STEM,q.value,re.I):return text
+        elif re.fullmatch(r'[A-Za-z\u3400-\u9fff][\w -]{0,39}',q.value):fields+=1
+        else:return text
+        n=ext.start() if ext else len(q.value)
+        view[q.start+1:q.start+1+n]='_'*n
+    masked=''.join(view)
+    return masked if fields==1 and re.search(r'一致|相同|一样|相等|相符|吻合',masked) else text
+
+
 def check_quoted(text):
     # A complete list of quoted names can look like a picker suffix. Keep
     # unresolved conditions out of both the picker and the ordinary writer.

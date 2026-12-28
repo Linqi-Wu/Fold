@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.30 · Windows test candidate
+
+- 智能模式的空白新对话可以主动整理部分中文核对请求。仅在来源、字段、目标及两段完整原话都核验通过时展示建议。填入、发送和审批仍由用户决定。
+- 修复部分带引号的文件名或字段名被当成观察、任务接管或跨应用指令的问题。对含有额外新建操作的请求收紧手动整理条件。
+
+New Smart chats can offer a locally verified rewrite for some Chinese comparisons. The user controls insertion, submission and approval. Quoted names in supported comparisons no longer act as desktop shortcuts. A second creation instruction can block even a manual rewrite.
+
 ## v1.0.0-alpha.29 · Windows test candidate
 
 - 在新对话里，部分中文邀请和时间变更通知会使用明确写出的收件人。改期正文区分原时间和新时间，未给新时间时留空待填。草稿后列出已使用的信息。

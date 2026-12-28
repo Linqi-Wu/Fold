@@ -1272,6 +1272,12 @@ function clearAgreement(){
  $('#agreementActions')?.remove()
 }
 function finishAgreement(r){
+ // A result and its completion are separate host messages. Recheck the
+ // composer before publishing even when a valid result already arrived.
+ if(r.autoSuggestion&&r.reviewing){
+  syncAgreementEdit();
+  if(agreementEdit!==r)return
+ }
  clearTimeout(r.timer);
  r.reviewing=false;r.token='';
  r.suggestion=!r.clarify&&r.received||'';
@@ -1279,20 +1285,51 @@ function finishAgreement(r){
  if(r.clarify&&r.received&&r.error)r.error.agreementNotice=[
   '已核对文件和字段。请确认标出的原话对任务有什么影响。尚未读取文件。',
   'Files and field identified. Check how the highlighted passage affects the request. No files have been read.']
+ if(r.autoSuggestion&&r.error)r.error.agreementNotice=r.suggestion?[
+  '已按原话整理好建议。请核对后再使用，尚未读取文件。',
+  'I’ve prepared a suggestion based on your original request. Review it before use. No files have been read.']:
+  agreementNotices.get(r.error.text)
 }
-// A locally verified role check is read-only. It can never fill, resubmit
-// or approve a draft. Spend the offer only after the original ask settles.
+// Capture eligibility at send time. Returning to an empty draft, switching
+// focus back or withdrawing a queued message cannot revive an automatic offer.
+function skipAutoSuggestion(){
+ const r=agreementEdit;
+ if(!r?.fresh)return;
+ r.fresh=null;
+ // The host still owns busy. Forget the pending suggestion and its timer,
+ // leaving the current draft untouched until the host completes the review.
+ if(r.autoSuggestion&&r.reviewing)clearAgreement()
+}
+document.addEventListener('focusin',ev=>{
+ const fresh=agreementEdit?.fresh;
+ if(fresh&&ev.target!==fresh.focus)skipAutoSuggestion()
+});
+function cleanAgreementInput(r){
+ const p=$('#prompt');
+ return !r.edited&&!composing86&&!$('#popup').open&&!$('#preview').checked&&!p.value&&!p.readOnly
+}
+function freshSuggestion(r){
+ return r.fresh&&r.fresh.serial===queue97.serial&&r.id===''&&!chat47.data&&!view47.status?.root&&
+  messages.length===2&&(r.fresh.focus!==$('#prompt')||document.activeElement===r.fresh.focus)
+}
+// Spend either offer once, after the original ask settles. Only a verified
+// suggestion can expose the existing manual fill button. Checks stay read-only.
 function checkPendingInterpretation(){
  const r=agreementEdit;
- if(!r?.checkNow)return;
- r.checkNow=false;
+ if(!r?.checkNow&&!r?.suggestNow)return;
+ const suggest=r.suggestNow;
+ r.checkNow=r.suggestNow=false;
  syncAgreementEdit();
- if(agreementEdit!==r||busy||r.reviewing||r.expired||!r.token||!r.clarify||!r.span||r.gap||
-    r.id||r.edited||!r.error||composing86||$('#popup').open||$('#preview').checked||
-    $('#prompt').value||$('#prompt').readOnly||!agreementRoles(r.text.trim()))return;
+ if(agreementEdit!==r||busy||r.reviewing||r.expired||!r.token||r.gap||
+    r.id||!r.error||!cleanAgreementInput(r)||!agreementRoles(r.text.trim()))return;
+ if(suggest){
+  if(busy!==false||r.clarify||r.span||!freshSuggestion(r))return;
+  r.autoSuggestion=true
+ }else if(!r.clarify||!r.span)return;
  r.reviewing=true;
  r.timer=setTimeout(expireAgreement,60000,r.request);
- busy=true;phase=ui31('正在本机核对原话','Checking the original request locally');
+ busy=true;phase=suggest?ui31('正在本机整理请求','Preparing a suggestion locally'):
+  ui31('正在本机核对原话','Checking the original request locally');
  try{post('reviewAgreement',{request61:r.request,thread47:r.id,reviewToken:r.token})}
  catch{busy=false;phase='';finishAgreement(r)}
 }
@@ -1309,8 +1346,11 @@ function receiveAgreement(m){
  const r=agreementEdit;
  if(!busy||!r?.reviewing||r.received!==undefined||m.request61!==r.request||
     m.thread47!==r.id||m.reviewToken!==r.token)return;
+ // A success on the automatic path has exactly one result: the fixed draft.
+ // A reason, read-only evidence or another payload cannot accompany it.
+ const conflict=r.autoSuggestion&&Object.keys(m).some(k=>!['type','request61','thread47','reviewToken','draft'].includes(k));
  r.received=r.clarify?checkedInterpretation(r,m):
-  m.reason==='clarify'||'evidence' in m?null:checkedAgreement(r,m.draft);
+  conflict||m.reason==='clarify'||'evidence' in m?null:checkedAgreement(r,m.draft);
  if(m.draft==='')r.reason=agreementReasons.get(m.reason)
 }
 function agreementActions(message){
@@ -1331,6 +1371,7 @@ function syncAgreementEdit(){
  if(!r)return;
  const pending=source61.pending===r;
  if(page!=='chat'||selected||!smart57()||!ready()||first70()||stopped92||recordingState()||
+    (r.autoSuggestion&&r.reviewing&&(!cleanAgreementInput(r)||!freshSuggestion(r)))||
     h.loading||h.broken||h.id!==r.id||h.epoch!==r.epoch||!r.folder||store.folder!==r.folder||
     (h.id&&(h.data?.id!==h.id||h.folder59!==r.folder))||has57()||source57.pending||source61.question||
     retry71||r.pick||source61.serial!==r.request||q.wait.length||r.bubble.text.trim()!==r.text.trim()||
@@ -1531,6 +1572,7 @@ function pickerHint61(){
   t('请选择要读取的文件，或改写问题后再发送。原样新建时，请用引号标出正文。','Select files or rephrase your question before sending again. To create a file from your text, quote the exact text.')+'</small>'
 }
 $('#prompt').addEventListener('input',()=>{
+ skipAutoSuggestion();
  if(agreementEdit)syncAgreementEdit();
  if(typeof syncChat86==='function')syncChat86();
  if(source61.pending)source61.pending.edited=true;
@@ -1900,6 +1942,17 @@ function reportRequest75(text){
   /(?:核对|比对|对比|比较|对照|核验|核实|查对|\b(?:comparison|check|verification)\b)/i.test(text)&&
   /(?:保存|另存|存[成到为至]|导出|输出|写入|\b(?:save|export|store|write)\b)/i.test(text)
 }
+// In a comparison with a distinct destination, quoted filenames and the
+// field are data. Keep lengths and file extensions for real commands outside
+// the quotes. Only shortcut detection sees this copy, never the host.
+function agreementRouteText(text){
+ const outside=[];
+ if(!agreementRoles(text,outside)||!outside.some(s=>/一致|相同|一样|相等|相符|吻合/u.test(s)))return text;
+ return text.replace(/[「“‘《"\x60]([^」”’》"\x60]+)[」”’》"\x60]/gu,(literal,value)=>{
+  const ext=value.match(/\.(?:txt|md)$/i)?.[0]||'';
+  return literal[0]+'_'.repeat(value.length-ext.length)+ext+literal.at(-1)
+ })
+}
 let composing86=false;
 function refreshRoute88(){
  const hint=$('#route88'),send=$('#send');
@@ -1956,15 +2009,16 @@ function ask(){
  if(follow||nameField||(missing&&(mode==='smart'||mode==='chat'))||
     (mode==='smart'&&(inlineRequest68(text)||saveTurn69(text)))){sendChat47(p.value,mode,true);return}
  if(mode==='smart'&&reportRequest75(text)){sendChat47(p.value,mode);return}
- if((mode==='smart'||mode==='chat')&&ask45(text)){p.value='';return}
- if(mode==='mission'||(mode==='smart'&&missionIntent(text))){
+ const route=mode==='smart'?agreementRouteText(text):text;
+ if((mode==='smart'||mode==='chat')&&ask45(text,route)){p.value='';return}
+ if(mode==='mission'||(mode==='smart'&&missionIntent(route))){
   if(missionStart(text))p.value='';
   return
  }
  if((mode==='smart'||mode==='teach')&&/^(?:智能适配|适配技能|接着执行技能)/.test(text)){openAdapt(text.replace(/^(?:智能适配|适配技能|接着执行技能)[，,：: ]*/,''));p.value='';return}
  if((mode==='smart'||mode==='teach')&&/^(?:按(?:照)?(?:我)?上次教|按(?:照)?(?:我)?教|复用参数技能|运行参数技能|参数示教)/.test(text)){if(showSequence()){seqSend('suggest',{text});p.value=''}return}
  if(mode==='teach'||(mode==='smart'&&/^(?:我来示范|教你操作|开始示教|操作示教)/.test(text))){openTeach(text.replace(/^(?:我来示范|教你操作|开始示教|操作示教)[，,：: ]*/,''));p.value='';return}
- if(mode==='flow'||(mode==='smart'&&studioMatches(text))){studioStart(text);p.value='';return}
+ if(mode==='flow'||(mode==='smart'&&studioMatches(route))){studioStart(text);p.value='';return}
  if(mode==='smart'&&scheduleIntent(text)){p.value='';return}
  if(mode==='mcp'){
   page='plugins';p.value='';nav();draw(true);
@@ -2087,10 +2141,10 @@ document.addEventListener('click',ev=>{
  }
 });
 document.addEventListener('input',ev=>{if(ev.target.id==='searchFacts')$('#facts').innerHTML=factRows(ev.target.value)});
-$('#prompt').addEventListener('compositionstart',()=>{composing86=true;refreshRoute88()});
+$('#prompt').addEventListener('compositionstart',()=>{composing86=true;skipAutoSuggestion();refreshRoute88()});
 $('#prompt').addEventListener('compositionend',()=>{composing86=false;refreshRoute88()});
 $('#prompt').addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.shiftKey&&!composing86&&!ev.isComposing&&ev.keyCode!==229){ev.preventDefault();ask()}});
-$('#preview').addEventListener('change',()=>{if(typeof syncChat86==='function')syncChat86();refreshRoute88()});
+$('#preview').addEventListener('change',()=>{skipAutoSuggestion();if(typeof syncChat86==='function')syncChat86();refreshRoute88()});
 $('#mode').onchange=()=>{
  if(typeof close84==='function')close84();
  if(retry71){retry71=null;enable()}
@@ -2216,9 +2270,14 @@ function receive(m){
      }else r.gap=agreementGaps.get(m.agreementGap);
      const limit=$('#prompt').maxLength;
      if(r.gap&&limit>=0&&agreementDraft(r).length>limit)r.gap=null;
-     if(!r.gap&&(!r.clarify||r.span&&m.reviewOnly===true)&&
+     // No mixed protocols. Even an empty gap, false check flag or extra
+     // field invalidates an automatic suggestion, never upgrading a check.
+     const conflict='suggestNow' in m&&Object.keys(m).some(k=>
+      !['type','text','editAgreement','request61','thread47','reviewToken','suggestNow'].includes(k));
+     if(!conflict&&!r.gap&&(!r.clarify||r.span&&m.reviewOnly===true)&&
         typeof m.reviewToken==='string'&&/^[0-9a-f]{32}$/.test(m.reviewToken))r.token=m.reviewToken
      r.checkNow=m.checkNow===true&&m.reviewOnly===true&&!!r.span&&!!r.token
+     r.suggestNow=m.suggestNow===true&&m.thread47===''&&!!r.token
     }
     messages.push(error);draw(true);
     // The live clarification is already visible. Leave unrelated alerts alone.
@@ -2488,7 +2547,12 @@ function sendChat47(text,mode,inline=false){
   source61.pending={request:request47.request61,text:original,id:h.id,epoch:h.epoch,folder:store.folder,bubble,
    parent75:origin47||prior?.job,turn75:prior?.seq,
    missing82:inline?unnamedRequest82(text.trim()):'',expires82:Date.now()+300000}
-  if(editable)agreementEdit=source61.pending
+  if(editable){
+   agreementEdit=source61.pending;
+   if(h.id===''&&!h.data&&messages.length===1&&request===null&&!view47.status?.root&&
+      !request47.preview&&!queue97.active&&!queue97.wait.length&&!p.readOnly&&!composing86&&!$('#popup').open)
+    agreementEdit.fresh={serial:queue97.serial,focus:document.activeElement}
+  }
  }
  if(source57.names.length){
   request47.attachments=source57.names.slice();
@@ -2809,7 +2873,7 @@ function receive47(msg){
  if(msg.request!==v.serial||!v.waiting)return;
  if(v.waiting==='status'){
   v.status=msg;
-  if(msg.root){v.repo=msg.root;if(chat47.id&&!chat47.temp)hist47('attach',{request:msg.request})}
+  if(msg.root){skipAutoSuggestion();v.repo=msg.root;if(chat47.id&&!chat47.temp)hist47('attach',{request:msg.request})}
  }else v.result=msg;
  v.waiting='';render47()
 }
@@ -2987,12 +3051,12 @@ observe45.id='observe45';observe45.hidden=true;trigger45.id='trigger45';
 $('#stage').before(observe45);$('.preview').before(trigger45);
 let state45={mode:'off'};
 function send45(cmd,detail={}){post('watch45',{cmd,lang:english31()?'en':'zh',...detail})}
-function ask45(text){
+function ask45(text,route=text){
  const enControl=text.match(/^\s*(pause|stop|resume|end) (?:watching|observation|monitoring)[. !]*$/i);
  if(enControl){const cmd=enControl[1].toLowerCase();send45(cmd==='end'?'stop':cmd);return true}
  const control=text.match(/^\s*(?:请|帮我)?(暂停|继续|恢复|停止|结束|取消)(?:实时|持续|窗口|屏幕)?(?:观察|观察模式|监看|辅助|视觉辅助)[。！! ]*$/);
  if(control){send45(({暂停:'pause',继续:'resume',恢复:'resume'})[control[1]]||'stop');return true}
- if(!/(实时|持续|一直|主动|帮我|替我|开始|边玩边).{0,12}(观察|监看|盯着|看着|看屏|分析.{0,4}画面|视觉辅助)|(观察|看着|看一下|盯着|看我).{0,60}(屏幕|窗口|游戏|给.{0,4}建议|提醒|提示|文明)|\b(watch|monitor|observe)\b.{0,70}\b(screen|window|game|civilization|advise|tips|suggestions)\b/i.test(text))return false;
+ if(!/(实时|持续|一直|主动|帮我|替我|开始|边玩边).{0,12}(观察|监看|盯着|看着|看屏|分析.{0,4}画面|视觉辅助)|(观察|看着|看一下|盯着|看我).{0,60}(屏幕|窗口|游戏|给.{0,4}建议|提醒|提示|文明)|\b(watch|monitor|observe)\b.{0,70}\b(screen|window|game|civilization|advise|tips|suggestions)\b/i.test(route))return false;
  send45('choose',{goal:text});return true
 }
 trigger45.onclick=()=>{if(!first70())has57()||source57.pending?warn57():send45('choose',{goal:$('#prompt').value.trim()})};

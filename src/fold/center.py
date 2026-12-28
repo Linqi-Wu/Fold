@@ -805,8 +805,10 @@ def main(test):
                 if action=='watch45':
                     watch.command(m)
                     continue
-                if action=='ask' and 'attachments' not in m and route61=='auto' and not m.get('temporary47') and m.get('mode','smart') in ('smart','chat'):
-                    command = intent(m.get('text'))
+                if action=='ask' and 'attachments' not in m and route61=='auto' and not m.get('temporary47'):
+                    shortcut=m.get('text')
+                    if m.get('mode','smart')=='smart':shortcut=binding61.shortcut_text(shortcut)
+                    command=intent(shortcut) if m.get('mode','smart') in ('smart','chat') else ''
                     if command:
                         watch.command(dict(cmd=command, goal=m['text']))
                         if not busy.is_set():send('busy',value=False,phase='')
@@ -1014,7 +1016,7 @@ def main(test):
                 if not ready.is_set():raise ValueError('模型正在连接，请稍后再试')
                 if action=='ask':
                     from orchestration import routes_here
-                    if 'attachments' not in m and route61=='auto' and not m.get('temporary47') and routes_here(m):
+                    if 'attachments' not in m and route61=='auto' and not m.get('temporary47') and routes_here(dict(m,text=shortcut)):
                         action='pipeline'
                         m=dict(action=action,cmd='plan16',goal=m.get('text'))
                         send('composeFocus')

@@ -1,5 +1,19 @@
 # 多文件逐列摘录 · Multi-file extraction
 
+## 新对话的本机建议 / A local suggestion in a new chat
+
+在空白新对话中使用「智能选择」，关闭「仅预览计划」。请用测试文件，先不要添加附件或关联代码库。
+
+> 我想比一下「图版.txt」、「封套.md」，关键是“装帧号”这一栏。两份原值完全一致才新建《书卡.txt》，正文只写一次原值。
+
+这条请求已经给出了要做的事。若不能直接生成计划，折页可请本机规划模型整理一次。只把这条请求交给当前本机模型，整理时不打开文件。折页会核对原件顺序、字段、新文件名，以及「两份原值完全一致才新建」和「正文只写一次原值」两段原话。只找到「一致」这样的关键词并不足够。
+
+请先看建议，决定是否填入。你可以改写后再发送，提交后会重新检查整条要求。规划时可能读取点名的原件，创建仍需审批。复核期间开始另写内容，折页不会用建议覆盖它。若模型没有给出能核实的建议，可编辑原请求。已有对话仍可在符合条件时手动请求整理。
+
+这个入口只支持部分中文说法，需要由折页启动并保持连接的本机规划模型。多余操作、临时对话、排队、轮换加载和外部接口等情况不适用。文件名或字段名里有「汇总」「观察」等字样，请保留完整引号。
+
+Try the example in a fresh Smart chat without attachments, a linked repository or a plan-only preview. If a direct plan is unavailable, Fold may ask its own running local planner to rephrase just this message once. The sources, field, destination and both complete clauses must match. This review does not inspect the originals. Inspect the suggestion before inserting and sending it. Planning can read the specified sources. Creation still needs approval. If the model abstains, edit the request yourself. Existing chats may still offer manual review. Only some Chinese forms are supported.
+
 ## 条件可以在逗号后换行 / Wrapping a rule after a comma
 
 在智能模式的一条新请求中试试以下写法。请把三个虚构的原件放在独立工作区里，每份都用单独一行写出 `库位号：0032`。

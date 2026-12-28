@@ -502,6 +502,7 @@ tests/test_stage6.py
 tests/test_stage7.py
 tests/test_stage8.py
 tests/test_stage9.py
+tests/test_suggestion30.py
 tests/test_summary81.py
 tests/test_supply69.py
 tests/test_sync54.py

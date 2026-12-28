@@ -46,11 +46,18 @@ def check_agreement(page,lang):
     for literal in ('{"note":"source"}','Draft\n\n'+title+'\n',reply+'\n\n'+note):
         assert page.evaluate("text=>draftText19(text)===esc(text)",literal)
 
-    def begin(preview=False,text=original):
-        page.evaluate("""preview=>{
-            startView47('');nav();draw(true);
+    def begin(preview=False,text=original,*,prior=False,thread='',git=False):
+        page.evaluate("""({preview,prior,thread,git})=>{
+            startView47(thread);
+            if(thread){
+                chat47.data={id:thread,jobs:[],turns:[]};
+                chat47.folder59=store.folder
+            }
+            if(prior)messages=[{user:true,text:'上一条'},{user:false,text:'尚未保存'}];
+            if(git)view47.status={root:'project',request:77};
+            nav();draw(true);
             $('#preview').checked=preview;sent.length=0
-        }""",preview)
+        }""",dict(preview=preview,prior=prior,thread=thread,git=git))
         prompt.fill(text)
         prompt.press('Enter')
         request,=page.evaluate("sent.filter(m=>m.action==='ask')")
@@ -64,6 +71,44 @@ def check_agreement(page,lang):
             if($('#agreementActions'))throw Error('Premature edit button');
             receive({type:'busy',value:false,phase:''})
         }""",error)
+
+    # Workflow, handoff and watch keywords in a filename or field are data.
+    # Exercise the actual Smart composer and verify the original text on the wire.
+    workflow_name='我想比一下「北站.md」和「南站.txt」，关键是「票号」这一栏\n两份原值完全一致才新建「车票汇总.md」，正文只写一次原值。'
+    watch_name='请帮我比一下「观察记录.md」和「南站.txt」，关键是「票号」这一栏。两份原值完全一致才新建「票据.md」，正文只写一次原值。'
+    mission_name=workflow_name.replace('北站.md','合计超过2.md').replace('\n','。')
+    suggested='读取「北站.md」、「南站.txt」，核对「观察窗口」，仅当原值完全相同时，写入新文件「票据.md」，只写原值。'
+    for text in (workflow_name,watch_name,mission_name,suggested,
+                 suggested.replace('北站.md','汇总.md').replace('观察窗口','归档').replace('票据.md','观察窗口.md'),
+                 watch_name.replace('「观察记录.md」','“watch window.md”'),
+                 workflow_name.replace('车票汇总','车票').replace('「票号」','《统计号》')):
+        error=begin(text=text)
+        request,=page.evaluate('sent')
+        assert request['text']==text and request['request61']==error['request61']
+        assert page.evaluate("page==='chat'&&busy&&messages.length===1&&!!queue97.active")
+        finish(error)
+        assert edit.is_enabled() and page.evaluate("sent.length===1&&!busy")
+
+    # Real commands outside quotes and explicit task modes retain their
+    # own routes and receive the unmodified goal, including quoted values.
+    for mode,text,action,cmd in (
+            ('smart','请帮我观察窗口。'+watch_name,'watch45','choose'),
+            ('smart','暂停观察','watch45','pause'),
+            ('smart','读取“销售.xlsx”，合计超过 300 元才生成报告并归档。','mission','start'),
+            ('smart',workflow_name+'合计超过2才归档。','mission','start'),
+            ('mission',mission_name,'mission','start'),
+            ('smart',workflow_name+'再汇总两份原件。','studio','generate'),
+            ('flow',workflow_name,'studio','generate')):
+        page.evaluate("""mode=>{
+            page='chat';startView47('');$('#mode').value=mode;nav();draw(true);sent.length=0
+        }""",mode)
+        prompt.fill(text)
+        prompt.press('Enter')
+        command,=page.evaluate('sent')
+        assert command['action']==action and command['cmd']==cmd,command
+        if cmd!='pause':assert command['goal']==text
+        page.evaluate("page='chat';receive({type:'busy',value:false,phase:''})")
+    print('Local agreement quoted names and shortcut routing OK (simulated host)',lang)
 
     # Use the actual host notices and an unrelated synthetic request. Changing
     # the interface language must never change the submitted text or draft.
@@ -361,6 +406,162 @@ def check_agreement(page,lang):
     finish_review(stale)
     assert not roles.count() and not edit.count() and not use.count() and not prompt.input_value()
     print('Local agreement passage selection and read-only review OK (simulated host)',lang)
+
+    # The host can offer a suggestion on the first Smart turn only. Wait for
+    # the original completion and send exactly the same four keys as a click.
+    def start_suggestion(text=request_text):
+        error=dict(begin(text=text),text=notices['_HINT'],reviewToken=token,suggestNow=True)
+        page.evaluate('m=>receive(m)',error)
+        assert page.evaluate("busy&&sent.length===1&&!$('#agreementActions')")
+        page.evaluate("receive({type:'busy',value:false,phase:''})")
+        payload=dict(request61=error['request61'],thread47='',reviewToken=token)
+        assert page.evaluate('sent.slice(1)')==[dict(action='reviewAgreement',**payload)]
+        assert page.evaluate("busy&&!$('#agreementActions')&&!$('#prompt').value")
+        page.evaluate("receive({type:'busy',value:true,phase:'review'})")
+        return dict(type='reviewAgreement',draft=draft,**payload)
+
+    prepared=('已按原话整理好建议。请核对后再使用，尚未读取文件。',
+              'I’ve prepared a suggestion based on your original request. Review it before use. No files have been read.')
+    reply=start_suggestion()
+    for patch in (dict(request61=0),dict(thread47='b'*32),dict(reviewToken='b'*32)):
+        page.evaluate('m=>receive(m)',dict(reply,draft='',reason='service',**patch))
+    finish_review(reply)
+    finish_review()  # Duplicate completion cannot spend the same offer again.
+    check_summary(['北仓.txt','南仓.md'])
+    assert bubble.text_content()==prepared[lang=='en'] and suggestion.text_content()==draft
+    assert edit.is_enabled() and use.is_enabled() and not fill.count() and not span.count()
+    assert page.evaluate("document.activeElement===$('#prompt')&&!busy&&!has57()&&!selected")
+    page.evaluate("$('#useAgreement').click()")
+    assert not prompt.input_value() and page.evaluate('sent.length===2')
+    use.click(timeout=4000)
+    assert prompt.input_value()==draft and not use.count() and page.evaluate('sent.length===2')
+
+    # A literal field can itself name a shortcut. Even after a real fill
+    # click, only Enter submits the verified draft for a new Smart decision.
+    reply=start_suggestion(watch_name.replace('观察记录.md','北站.md').replace('票号','观察窗口'))
+    finish_review(dict(reply,draft=suggested))
+    use.click(timeout=4000)
+    assert prompt.input_value()==suggested and page.evaluate('sent.length===2')
+    prompt.press('Enter')
+    assert page.evaluate("sent.map(m=>m.action).join(',')==='ask,reviewAgreement,ask'")
+    resubmitted=page.evaluate('sent.at(-1)')
+    assert resubmitted['text']==suggested and resubmitted['mode']=='smart'
+    assert resubmitted['request61']!=reply['request61']
+    finish_review()
+
+    # Invalid flags, tokens, conflicts (even null or false), and mixed
+    # read-only offers cannot start either kind of automatic review.
+    for patch in (dict(suggestNow=1),dict(suggestNow='true'),dict(suggestNow=False),
+                  dict(reviewToken='A'*32),dict(reviewToken=[token]),dict(reviewToken=token+'\n'),
+                  dict(agreementGap='body'),dict(agreementGap=None),dict(checkNow=False),
+                  dict(reviewOnly=False),dict(clarifySpan=None),dict(draft=draft),auto_flags,
+                  dict(editAgreement=False),dict(thread47='f'*32),dict(request61=0)):
+        offer(auto if patch is auto_flags else request_text,**{'suggestNow':True,**patch})
+        assert page.evaluate('sent.length===1&&!busy') and not use.count() and not prompt.input_value(),patch
+    offer(request_text.replace('「箱码」','箱码'),suggestNow=True)
+    assert page.evaluate('sent.length===1&&!busy') and not use.count()
+
+    # A persisted conversation and an unsaved transcript both still support
+    # a deliberate local review. Clearing the input never makes them fresh.
+    for prior in (dict(thread='e'*32),dict(prior=True)):
+        error=dict(begin(text=request_text,**prior),text=notices['_HINT'],reviewToken=token,suggestNow=True)
+        finish(error)
+        assert review.is_enabled() and page.evaluate('sent.length===1&&!busy')
+        review.click(timeout=4000)
+        payload=dict(request61=error['request61'],thread47=error['thread47'],reviewToken=token)
+        assert page.evaluate('sent.slice(1)')==[dict(action='reviewAgreement',**payload)]
+        page.evaluate("receive({type:'busy',value:true,phase:'review'})")
+        finish_review(dict(type='reviewAgreement',draft=draft,**payload))
+        check_summary(['北仓.txt','南仓.md'])
+
+    # These submissions cannot acquire an agreement offer, even from a
+    # forged error carrying the most recent request number.
+    for kind in ('temporary47','once48','attachments'):
+        page.evaluate("""kind=>{
+            startView47('',kind==='temporary47');
+            if(kind==='once48'){chat47.once='quote';$('#mode').value='chat'}
+            if(kind==='attachments')addSource57('北仓.txt');
+            nav();draw(true);sent.length=0
+        }""",kind)
+        prompt.fill(request_text)
+        prompt.press('Enter')
+        sent,=page.evaluate('sent')
+        assert sent['action']=='ask' and sent[kind] and 'request61' not in sent,kind
+        finish(dict(type='error',text=notices['_HINT'],editAgreement=True,thread47='',suggestNow=True,
+                    reviewToken=token,request61=page.evaluate('source61.serial')))
+        assert not review.count() and not edit.count() and page.evaluate("sent.length===1&&!busy")
+
+    for guard in ('preview','git','edited','focus','blur','task','popup','ime','toggled','attachment','queued','stop'):
+        error=dict(begin(text=request_text,preview=guard=='preview',git=guard=='git'),reviewToken=token,suggestNow=True)
+        if guard=='preview':page.evaluate("$('#preview').checked=false")
+        if guard=='git':page.evaluate("view47.status=null")
+        if guard=='edited':
+            prompt.fill('下一条')
+            prompt.fill('')
+        if guard=='focus':
+            page.locator('#preview').focus()
+            assert page.evaluate("document.activeElement===$('#preview')")
+            prompt.focus()
+        if guard=='blur':prompt.evaluate('p=>p.blur()')
+        if guard=='task':page.evaluate("()=>{for(const id of [7,0])receive({type:'focus',id})}")
+        if guard=='popup':page.evaluate("popup('test','test')")
+        if guard=='ime':prompt.dispatch_event('compositionstart')
+        if guard=='toggled':page.evaluate("$('#preview').click();$('#preview').click()")
+        if guard=='attachment':assert page.evaluate("addSource57('北仓.txt')")
+        if guard=='queued':
+            prompt.fill('排队请求')
+            prompt.press('Enter')
+            assert page.evaluate('queue97.wait.length===1')
+        if guard=='stop':page.evaluate("()=>{for(const stopped of [true,false])receive({type:'safety92',stopped})}")
+        finish(error)
+        if guard=='popup':page.evaluate("$('#popup').close()")
+        if guard=='ime':prompt.dispatch_event('compositionend')
+        finish_review()
+        assert page.evaluate("sent.length===1&&!busy") and not use.count(),guard
+
+    # Never convert an invalid first result, a refusal or a missing reply
+    # into a suggestion. Preserve any next draft and allow original recovery.
+    for bad in (None,dict(draft='',reason='service'),dict(reason='roles'),dict(evidence=[]),
+                dict(draft=draft.replace('箱码','箱号')),dict(draft=draft.replace('完全相同','基本相同'))):
+        reply=start_suggestion()
+        finish_review(None if bad is None else dict(reply,**bad))
+        prompt.fill('  仍在编辑  ')
+        page.evaluate('m=>receive(m)',reply)
+        assert bubble.text_content()==notices['_HINT'].split(' / ')[lang=='en']
+        assert not roles.count() and not use.count() and not review.count() and not suggestion.count()
+        assert edit.is_disabled() and prompt.input_value()=='  仍在编辑  '
+        prompt.fill('')
+        edit.click(timeout=4000)
+        assert prompt.input_value()==request_text and page.evaluate("sent.length===2&&!busy")
+    print('Local first-turn agreement suggestion and manual fallback OK (simulated host)',lang)
+
+    # A changed composer revokes an in-flight automatic offer, even between
+    # the matching response and its completion. Only the host can clear busy.
+    for guard in ('edit','clear','preview','ime','context','afterReply','silent'):
+        reply=start_suggestion()
+        if guard in ('afterReply','silent'):page.evaluate('m=>receive(m)',reply)
+        if guard in ('edit','clear','afterReply'):prompt.fill('  保留新草稿  ')
+        if guard in ('clear','afterReply'):prompt.fill('')
+        if guard=='preview':page.evaluate("$('#preview').click();$('#preview').click()")
+        if guard=='ime':
+            prompt.dispatch_event('compositionstart')
+            prompt.dispatch_event('compositionend')
+        if guard=='context':
+            page.evaluate("""()=>{
+                view47.waiting='status';
+                receive({type:'panels47',request:view47.serial,root:'project'});
+                view47.status=null
+            }""")
+        if guard=='silent':prompt.evaluate("p=>p.value='  保留新草稿  '")
+        assert page.evaluate("busy&&$('#send').disabled&&sent.length===2"),guard
+        finish_review(None if guard in ('afterReply','silent') else reply)
+        page.evaluate('m=>{receive(m);receive({type:"busy",value:false,phase:""})}',reply)
+        assert prompt.input_value()==('  保留新草稿  ' if guard in ('edit','silent') else ''),guard
+        prompt.fill('')
+        assert not page.locator('#agreementActions').count() and not suggestion.count(),guard
+        assert bubble.text_content()==notices['_HINT'].split(' / ')[lang=='en']
+        assert page.evaluate("!busy&&!$('#send').disabled&&sent.map(m=>m.action).join(',')==='ask,reviewAgreement'")
+    print('Local in-flight agreement suggestion revocation OK (simulated host)',lang)
 
     # Isolate this regression from prior tests of generic error notifications.
     page.evaluate("clearTimeout(toastTimer);$('#toast').className=''")

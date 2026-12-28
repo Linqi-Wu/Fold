@@ -202,6 +202,14 @@ def _recognize(text,*,partial):
     if (not body or re.search(r'字段名|文件名|文件内容|原件内容|文档内容',re.sub(r'\s+','',count_mask))
             or re.search(_COPY_VERB,count_mask[:body.start()]+' '+count_mask[body.end():])):
         return
+    # count_mask excludes the destination's own verb. A second creation
+    # cannot be represented by the one-target suggestion, even on a click.
+    rest=count_mask[:body.start()]+' '+count_mask[body.end():]
+    # A trailing predicate can refer back to a destination already named
+    # before the sources ("...完全一致才可以新建。"). It has no second object.
+    rest=re.sub(r'(?:'+_MATCH.pattern+r')\s*才(?:能|可|可以)?(?:新建|创建)\s*[。！!]?\s*\Z','',rest)
+    if re.search(_DEST_VERB,rest) or re.search(
+            r'(?:还|又|也|想|要|需|给我|再|另)(?:再|另|需要|要)?(?:一个|一份|个)?新文件',rest):return
     for n in _COUNT.findall(count_mask):
         if agreement._NUM.get(n,n)!=len(names) and n!=str(len(names)):return
     if partial:return dict(sources=names,field=field,target=target)
@@ -256,7 +264,7 @@ def _review_format(fragments):
     return dict(type='json_object',schema=dict(anyOf=[extraction,abstention]))
 
 
-def _suggest(text, session, *, partial=False):
+def _suggest(text, session, *, partial=False, automatic=None):
     import qwen
     known=inspection(text) if partial else candidate(text)
     if not session or session!=_session() or not known:return dict(draft='',reason='unavailable')
@@ -303,6 +311,8 @@ def _suggest(text, session, *, partial=False):
     if set(answer)!=set(expected)|{'match','value'}:return declined
     if any(answer[k]!=v for k,v in expected.items()):return dict(draft='',reason='roles')
     if answer['match']==answer['value']:return dict(draft='',reason='evidence')
+    if automatic is not None and (partial or (answer['match'],answer['value'])!=automatic):
+        return dict(draft='',reason='evidence')
     for key,pattern in [('match',_MATCH),('value',_VALUE)]:
         if not _evidence(text,outside,answer[key],pattern):return dict(draft='',reason='evidence')
     if partial:
@@ -368,6 +378,61 @@ def _read_only_start(text, span, request):
                                                target=plan['target']))
 
 
+_ASK_START=re.compile(
+    r'(?:(?:请|麻烦)?(?:你)?(?:帮我|帮忙)?|我(?:想要?|希望|需要))'
+    r'(?:逐份|逐一)?(?:比一下|比一比|对一下|对一对|核对|核实|对照|对比|比较|比对|查阅|查看|检查|看看|读取)'
+    r'(?:一下)?\s*(?:原件|文件|资料|文档)?\s*S')
+_FIELD_START=re.compile(r'(?:(?:我)?(?:关键|关注|关心)(?:的)?(?:是|为)?|(?:核对|比较)?字段(?:是|为)?)'
+                        r'\s*F(?:这?一?[栏项])?')
+_COMPLETE_BODY=re.compile(r'(?:正文|内容)?(?:只|仅)(?:原样)?(?:写入?|抄录?|保留|放)'
+                          r'(?:(?:一次|一遍)(?:原值|原始值)|(?:原值|原始值)(?:一次|一遍))')
+
+
+def _first_suggestion(text,request,roles):
+    """Return the two complete original fragments for a local suggestion.
+
+    The candidate reader can recognize literal roles amid flexible wording.
+    Going first also requires a complete account of every clause. A typed
+    copy of the user's gate and body must pass the ordinary comparison
+    parser. This check returns no permission to open a source or plan a job.
+    """
+    if (request.get('action')!='ask' or request.get('mode')!='smart'
+            or request.get('thread47')!='' or request.get('preview') is not False
+            or request.get('temporary47',False) is not False or request.get('origin47',0)!=0
+            or request.get('once48') is not None or request.get('git47') is not None
+            or any(k in request for k in ('attachments','reuse59','queued97','after97'))
+            or re.search(r'模型|推理|联网|隐私|许可|授权|保密|私密|秘密|不要|无需|禁止|不能|别用|先问|示例|例子|上次|之前|系统提示',text)
+            or any(not c.isprintable() and c not in '\r\n\t' for c in text)):
+        return
+    # Quoted operands have distinct names, and the candidate vocabulary
+    # permits no Latin letters outside them. Collapse only a contiguous
+    # list with explicit separators. An extra instruction cannot disappear.
+    spans=agreement.literals(text)
+    names=roles['sources']
+    if [q.value for q in spans]!=[*names,roles['field'],roles['target']]:return
+    for left,right in zip(spans,spans[1:len(names)]):
+        if not re.fullmatch(r'\s*(?:、|，|,|以及|和|与|及|跟)\s*',text[left.stop:right.start]):return
+    field,target=spans[-2:]
+    view=(text[:spans[0].start]+'S'+text[spans[-3].stop:field.start]+'F'+
+          text[field.stop:target.start]+'T'+text[target.stop:])
+    chunks=[s.strip() for s in re.split(r'[，,。；;\r\n]',view) if s.strip()]
+    if len(chunks)!=4 or not _ASK_START.fullmatch(chunks[0]) or not _FIELD_START.fullmatch(chunks[1]):
+        return
+    action,body=chunks[2:]
+    if not action.endswith('T') or not _COMPLETE_BODY.fullmatch(body):return
+    gate=action[:-1].strip()
+    if (not re.search(r'(?:原值|原始值)',gate) or not re.search(r'才(?:能|可|可以)?(?:新建|创建|另建)$',gate)
+            or any(part not in _fragments(text) for part in (gate,body))):return
+    # Never replace a vague instruction with a preferred condition. Check
+    # the full original predicate, destination verb and body a second time.
+    canonical=('读取'+'、'.join('「'+n+'」' for n in names)+'，核对「'+roles['field']+
+               '」，'+gate+'「'+roles['target']+'」，'+body+'。')
+    try:spec=agreement.parse(canonical)
+    except agreement.Unclear:return
+    if spec==dict(sources=names,fields=[roles['field']],target=roles['target'],separator='|',agreement=True):
+        return gate,body
+
+
 class Review:
     """One local host, one workspace, one short-lived request. No saved state."""
     def __init__(self):
@@ -387,7 +452,7 @@ class Review:
                 or event['thread47']!=thread or request.get('git47') is not None
                 or any(k in request for k in ('queued97','after97','reuse59','attachments'))
                 or not session or (partial and event.get('clarifySpan')!=exc.clarify_span)
-                or not (inspection(text) if partial else candidate(text))):
+                or not (known:=(inspection(text) if partial else candidate(text)))):
             return
         from journal import SECRET
         from planning import valid_goal
@@ -395,9 +460,13 @@ class Review:
         try:valid_goal(text)
         except ValueError:return
         token=secrets.token_hex(16)
+        automatic=None
+        if not partial and not any(k in event for k in ('clarifySpan','checkNow','reviewOnly','agreementGap')):
+            automatic=_first_suggestion(text,request,known[0])
         self.pending=(dict(action=_ACTION,request61=event['request61'],thread47=thread,reviewToken=token),
-                      text,time.monotonic()+120,session,partial)
+                      text,time.monotonic()+120,session,partial,automatic)
         event['reviewToken']=token
+        if automatic:event['suggestNow']=True
         if partial:
             event['reviewOnly']=True
             if _read_only_start(text,exc.clarify_span,request):
@@ -411,14 +480,14 @@ class Review:
         generation=self.generation
         saved,self.pending=self.pending,None
         if not saved:return unavailable
-        request,text,until,session,partial=saved
+        request,text,until,session,partial,automatic=saved
         def active():
             return (time.monotonic()<until and enabled() and generation is self.generation
                     and session==_session())
         try:
             if (not correlation(command) or request!=command
                     or thread!=request['thread47'] or not active()):return unavailable
-            suggestion=_suggest(text,session,partial=partial)
+            suggestion=_suggest(text,session,partial=partial,automatic=automatic)
             if active():return suggestion
         except Exception:
             pass  # Do not return a transport error or model output to the bridge.

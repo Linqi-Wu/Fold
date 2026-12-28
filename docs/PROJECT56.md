@@ -2,6 +2,10 @@
 
 ## 先理解，再核对 / Interpreting a new request
 
+**修订候选 R3。** 在角色明确时，单次列出的文件名可以不加引号。字段可以在指令里再次出现。折页分别检查“原值都相同才创建”和“有冲突就停写”，同时保留原话给规划模型复核。有歧义的文件名请用完整引号。重复命名目标、变换原值和额外交付都可能导致请求被退回。
+
+**Revision R3.** A field can recur in the message. Bare names need unambiguous boundaries. Fold checks positive creation conditions separately from a no-write conflict branch, retaining both for review.
+
 **修订候选 R2。** 陌生说法在本地核实全部文件角色、一致条件与原值复制要求后，可再由同一个本机模型比较原话与候选计划。复核只回答是否等价，无法批准操作。不同意、超时或服务切换都会停止本次解析。规划阶段可以读取已核实的原件来记录摘要，新建前仍需审批。
 
 **Revision R2.** For unfamiliar wording, after local checks on scope, equality and the copy requirement, the same local planner may review the request against the proposed plan. This review can veto the interpretation. It cannot authorize execution. An invalid response, timeout or service change stops the attempt.

@@ -113,6 +113,18 @@ class Interpret(TestCase):
             with self.assertRaises(binding61.EditAgreement):u.interpret(message(goal),lambda:True)
         self.assertEqual(self.api.call_count,8)
 
+    def test_conditional_stop_is_not_a_global_denial(self):
+        goal='核对青箱.txt 和蓝箱.md 里的批号。两边原值完全一致才新建标签.txt，只写一次批号原值。不同就指出差异，不要写文件。'
+        self.api.side_effect=[response(),response(dict(decision='allow'))]
+        plan=u.interpret(message(goal),lambda:True)
+        self.assertEqual(plan.label,'批号')
+        self.assertEqual(plan.original,goal)
+        self.assertEqual(self.api.call_count,2)
+        with patch.object(u,'_equivalent',return_value=True):
+            for variant in [goal+'先别建。',goal+'要是没完成就登记。',goal.replace('不同','相同'),
+                            goal.replace('完全一致才','不一致才'),goal.replace('不要写文件','另外生成文件')]:
+                self.assertIsNone(u.verify(variant,ANSWER,u._session(),enabled=lambda:True),variant)
+
     def test_semantic_stop(self):
         def service(*a,**k):
             if self.api.call_count==1:return response()

@@ -404,6 +404,7 @@ tests/test_followup59.py
 tests/test_format87.py
 tests/test_general49.py
 tests/test_grid54.py
+tests/test_grounding34.py
 tests/test_guidance.py
 tests/test_guides89.py
 tests/test_initiative18.py

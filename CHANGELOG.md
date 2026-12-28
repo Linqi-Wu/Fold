@@ -1,5 +1,10 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.34 · Windows test candidate
+
+- 新对话中核对文本时，先按原文绑定文件与字段。重复出现的同一字段可合并核对，条件中的否定词和独立的禁止写入要求分开判断。创建仍须审批，执行前复查原件。
+- Smart text comparisons check the full request against the proposed sources, label and destination. Repeated mentions of one label can refer to the same field. Approval and source checks remain mandatory for creation.
+
 ## v1.0.0-alpha.33 · Windows test candidate
 
 - 新的中文智能对话会分别核实读取范围、冲突时停写、原件保护与新文件格式。原话保留，写入仍经审批并复查原件。

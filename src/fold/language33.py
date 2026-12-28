@@ -105,13 +105,14 @@ def raw_copy(mask):
     # clause across a comma. Never drop a whole clause or a global instruction.
     view=view.replace('一个字都不差','完全相同').replace('一个字也不差','完全相同')
     view=view.replace('能不能对上','是否相同')
+    view=re.sub(r'是不是(?=一模一样|一样|相同|一致|相符|相等|完全相同|完全一致)','是否',view)
     view=re.sub(r'逐(?:字符|字|个字)(?:逐符)?(?:对得上|相符|吻合|没有差异)','完全相同',view)
     view=re.sub(r'(?:完全|全都|全部|都)(?:对上了?|没有区别|相吻合|无差别|没区别|相合)','完全相同',view)
     return view
 
 
 _DIFFERENT=re.compile(
-    r'不(?:完全|逐字|都|都完全)?(?:相同|一样|一致|相等|符|吻合|匹配)|不同|不合|对不上|对不齐|有出入|'
+    r'不(?:完全|逐字|都|都完全)?(?:相同|一样|一致|相等|相符|符|吻合|匹配)|不同|不合|对不上|对不齐|有出入|'
     r'有别|不等|有差异|有差别|有差|出现差异|发生冲突|有冲突|有分歧|有偏差|有任意差异|有任何差异|有一个字不同|'
     r'不满足|否则|反之|没对上|不齐|存在差异|有一处差异|相异|有区别|有一点差别|有一点不同')
 _STOP=re.compile(
@@ -128,26 +129,74 @@ _REVERSE=re.compile(r'(?:相同|一致|一样|相符|相等|吻合|匹配|对上
 _DIAG=re.compile(r'(?:只需|只要|只用|仅需|只|仅)(?:在对话里|在这里|在聊天里)?'
                  r'(?:告诉我|报告|说明|指出|回复|报出|标出|反馈|显示|列出|回答|说清|告知|提示)')
 
+# Match whole predicates from the left. In particular 有差异 inside 没有差异
+# and 相符 inside 不相符 must never start a branch of the opposite polarity.
+_NO_DIFFERENCE=r'(?:没有|毫无|无|没)(?:任何|一点|丝毫|一丝)?(?:差异|差别|出入|区别|偏差|分歧)'
+_QUALIFIED=re.compile(r'(?:不|非|没|没有|无需|不必|不要求|不需要|不一定|不算|不是|并未|未必|未|未能|不够|不能算)(?:都|完全|全部|严格|逐字)?$')
+_CONDITION_END=re.compile(r'(?:的时候|的情况下|时|了|的话)?(?:才|也|仍|还要|照样)(?:允许|能|要)?(?:建|生成|新建|创建|输出|写)')
+# A lexical prefix is not a condition. For example 不同意, 不合并 and 有别的要求
+# must not open a conflict branch that could absorb a subsequent veto.
+_BRANCH_EDGE=re.compile(
+    r'$|[，,：:、]|时|了|的话|的时候|的情况下|的位置|的地方|的那一行|就|则|便|请|先|直接|只|仅|要|'
+    r'指出|提示|说明|告诉|报|列出|说|标出|反馈|返回|给出|提醒|'+_STOP.pattern)
+_ALL_BRANCHES=re.compile(
+    r'(?:两|二|这两|上述|以上|各种|所有|全部|任何)(?:种|个|类|项)?(?:情况|情形|结果|条件|分支|场景|可能|时候)|'
+    r'两者|二者|不分|通通|统统|一概|全部|一律|全都|都|均|一概|总是|始终')
+_CHOICE=re.compile(r'(?:或(?:者是?|是)?|和|还是|以及|无论|不论|不管|[、/])$')
+_SOLE_CREATE=re.compile(
+    r'(?:相同|一致|一样|相等|相符|吻合|对得上)(?:时|了|的话)?[，,]?(?:才|则|就|方可|才能|便)'
+    r'(?P<verb>另建|另新建|另创建|再建|再新建|再创建)(?:一份|一个)(?:新的?|新建的)?'
+    r'(?:文件|文档|文本)?(?:名为|叫做?|命名为)?T')
+
+
+def normalize_sole_creation(view):
+    """Only a single equality-bound action can mean constructing a separate file.
+
+    Preserve all names, vetoes and conditions. A prior creation, a second
+    target or a request for another copy must not shed its extra-action marker.
+    """
+    if view.count('T')!=1:return view
+    found=_SOLE_CREATE.search(view)
+    if not found:return view
+    other=view[:found.start()]+'。'+view[found.end():]
+    if re.search(r'建|创建|生成|另存|保存|交付|另做|另给|新开|新文件|新文档|新文本|输出|导出|写到|写进|存入|存为|第二份|多一份|额外|还要',other):
+        return view
+    return view[:found.start('verb')]+'新建'+view[found.end('verb'):]
+
 
 def affirmative(mask,match):
     """Keep the positive request plus any unscoped veto. Consume exact stop
     verbs only while in the negative branch. Supplied names stay bound."""
     view=raw_copy(mask)
+    predicates=re.compile(
+        r'(?P<equal>'+_NO_DIFFERENCE+'|'+match.pattern+r')(?:的时候|的情况下)?'
+        r'|(?P<different>'+_DIFFERENT.pattern+r')'
+        r'|(?P<stop>'+_STOP.pattern+r')|(?P<diagnosis>'+_DIAG.pattern+r')')
     kept=[]
     for part in re.split(r'[。！？!?；;\n]',view):
         if not part:continue
         pos=0
         out=''
         branch=False
-        for mark in re.finditer(r'(?:'+_DIFFERENT.pattern+r')|(?:'+_STOP.pattern+r')|(?:'+_DIAG.pattern+r')',part):
+        for mark in predicates.finditer(part):
             before=part[pos:mark.start()]
             out+=before
             pos=mark.end()
             token=mark[0]
-            if match.search(before) or _GLOBAL.search(before):branch=False
-            if _DIFFERENT.fullmatch(token):
-                if re.match(r'(?:时|了|的话)?(?:才|也|仍|还要|照样)(?:允许|能|要)?(?:建|生成|新建|创建|输出|写)',part[pos:]):
-                    return ''
+            if _GLOBAL.search(before) or _ALL_BRANCHES.search(before):branch=False
+            if mark.lastgroup in ('equal','different') and _QUALIFIED.search(before):
+                return ''
+            if mark.lastgroup=='equal':
+                branch=False
+                if re.fullmatch(_NO_DIFFERENCE,mark['equal']):
+                    if before.endswith(('有','是否','会不会')):return ''
+                    out+='相同' if before.endswith('完全') else '完全相同'
+                else:out+=mark['equal']
+                if token!=mark['equal']:out+='时'
+            elif mark.lastgroup=='different':
+                if _CHOICE.search(before):return ''
+                if _CONDITION_END.match(part[pos:]):return ''
+                if token not in ('否则','反之') and not _BRANCH_EDGE.match(part[pos:]):return ''
                 branch=True
                 out+='差异'
             elif branch:
@@ -155,11 +204,12 @@ def affirmative(mask,match):
                 out+='诊断'
             else:out+=token
         kept.append(out+part[pos:])
-    return '。'.join(kept)
+    return normalize_sole_creation('。'.join(kept))
 
 
 def write_forbidden(view):
-    return not view or bool(_EXPLICIT_SUMMARY.search(view) or _REVERSE.search(view))
+    return not view or bool(_EXPLICIT_SUMMARY.search(view) or _REVERSE.search(view)
+                            or _STOP.search(view.replace('原封不动','原样')))
 
 
 def has_output(view):

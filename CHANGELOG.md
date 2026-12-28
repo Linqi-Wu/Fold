@@ -1,5 +1,10 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.32 · Windows test candidate
+
+- 部分新对话中的中文多文件核对可以只读完成。发现冲突时直接给出原件和行号。原值一致且用户明确要求新建时，折页会单独核实写入条件，绑定原件摘要并等待审批。
+- Fresh Smart chats can check a named field across local text records before resolving the output. Conflicts return the file names and line numbers without a write request. A separate creation check binds verified inputs to the approval ticket.
+
 ## v1.0.0-alpha.31 · Windows test candidate
 
 - 对部分中文多文件一致性任务，常驻的本机规划模型先提取意图。核验通过就生成待审批计划，保留用户原话及解析记录。

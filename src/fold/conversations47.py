@@ -352,6 +352,8 @@ class Archive:
         return value
 
     def ask(self,c,m,focus,panels,updated):
+        c.last_read32=None
+        c.route32='unset'
         """Bind a task immediately on submission, even if execution later pauses or fails."""
         from agent import listing
         from center_core import text
@@ -381,8 +383,8 @@ class Archive:
         if literal:
             question=m['text']
         elif m.get('mode','smart')!='chat':
-            import save67,binding61,understand31
-            plan_text=question if understand31.eligible(m) else binding61.smart_plan(question,m)
+            import save67,binding61,permissions32
+            plan_text=question if permissions32.handles(m) else binding61.smart_plan(question,m)
             target=save67.parse(plan_text,clarify=m.get('mode','smart')=='smart' and 'attachments' not in m)
             if target:
                 import replay67
@@ -398,7 +400,7 @@ class Archive:
             # Never expand a contextual reference to everything in the folder.
             import binding61
             from followup59 import parse
-            if not understand31.eligible(m):binding61.initial(plan_text)
+            if not permissions32.handles(m):binding61.initial(plan_text)
             if sid and re.search(r'呢[？?。]?$|^(?:please )?(?:what about|how about|and)\b',question,re.I):
                 with self.transaction() as db:
                     self.chat(sid)
@@ -479,6 +481,8 @@ class Archive:
                         with self.lock:pending69.offer_name(self,c,m,updated)
                     raise
             if not saved and reply:
+                if smart and c.last_read32 and c.last_read32['reply']==reply:
+                    names=list(c.last_read32['sources'])
                 sid=self.append(sid,question,reply=reply,files=names,capture=capture,origin=origin,refs=refs)
                 saved=True
             # The canonical page already contains the reply. Never send it twice.

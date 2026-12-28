@@ -51,9 +51,10 @@ class Workflows:
                 msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
     def log(self,n,k,event):
         self.db.execute('insert into workflow_log values(?,?,?,?)',(n,k,event,now()))
-    def submit(self,goal,office=False,auto=False,skill=None,workspace=None,*,reuse=None,comparison=None,literal=False,naming=None,default_body=False,interpretation=None):
+    def submit(self,goal,office=False,auto=False,skill=None,workspace=None,*,reuse=None,comparison=None,literal=False,naming=None,default_body=False,interpretation=None,read32=None):
+        require((read32 is None)==(interpretation is None),'只读记录和模型理解不能单独授权。')
         if interpretation is not None:
-            require(self.center and workspace and not (auto or skill or literal or office or default_body)
+            require(read32.intent is interpretation and self.center and workspace and not (auto or skill or literal or office or default_body)
                     and reuse is comparison is naming is None,'请重新核对计划')
         require(naming is None or (self.center and workspace and reuse is None and comparison is None),
                 '请在原对话中补名。 / Supply the name in the original chat.')
@@ -81,6 +82,9 @@ class Workflows:
                 require(not target and request and request['sources']==list(reuse[1]),
                         '请明确要核对的原文字段，例如「编号呢？」 / Specify a field, e.g. “What about the ID?”')
             steps,inputs=workspace_plan(self.root,goal,workspace)
+            if read32 is not None:
+                require(inputs==read32.stamps and request==read32.request(),
+                        '原件已变化，未申请写入。 / Sources changed. No write requested.')
             if reuse is not None:
                 require(inputs==reuse[1],'原件已变，请重新选择文件。 / Sources changed. Attach the current files again.')
             from scope41 import compile_steps
@@ -105,6 +109,7 @@ class Workflows:
                     require(target and not stage['visual'] and sum(s['op']=='create' for s in steps)==1,
                             '请重新核对计划')
                     stage['interpretation31']=interpretation.receipt()
+                    if read32 is not None:stage['read32']=read32.marker()
             elif len(inputs)>=2 and all(name.lower().endswith(TEXT) for name in inputs):
                 import re
                 if (re.search(r'每(?:个|份)?(?:文件|来源|文档).{0,6}(?:一|1)行|one (?:line|row) per file',goal,re.I)
@@ -124,6 +129,7 @@ class Workflows:
         else:steps,inputs=plan(self.root,goal)
         from delivery50 import contract
         contract(goal,steps)
+        if read32 is not None:read32.current(self.root)
         with self.db:
             n=self.db.execute("insert into workflows(goal,root,steps,sources,status,modified) values(?,?,?,?,'planned',?)",
                 (goal,str(self.root),dumps(steps),dumps(inputs),now())).lastrowid

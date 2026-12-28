@@ -789,9 +789,9 @@ def main(test):
                 if 'reuse59' in m and (action!='ask' or not m.get('thread47') or 'attachments' not in m):
                     raise ValueError('请在原对话中选择来源。 / Select sources in the original chat.')
                 if action=='ask' and 'attachments' not in m and m.get('mode','smart')=='smart':
-                    import save67,inline68,understand31
+                    import save67,inline68,permissions32
                     instruction=task_text(m.get('text'))
-                    local_intent=review_enabled() and understand31.eligible(m)
+                    local_intent=permissions32.handles(m)
                     if not local_intent:instruction=binding61.smart_plan(instruction,m)
                     if pending69.route(m,archive47):
                         if 'thread47' not in m:raise ValueError(pending69.NEW_REQUEST)
@@ -802,7 +802,7 @@ def main(test):
                         route61='save67'
                     elif local_intent:
                         # The worker owns inference. Never block the input or stop channel.
-                        route61='intent31'
+                        route61='intent32'
                     else:
                         route61,_=binding61.initial(instruction,dispatch=True)
                         import output68

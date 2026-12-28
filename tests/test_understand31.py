@@ -181,13 +181,13 @@ class Workflow(TestCase):
         self.assertEqual(self.target.read_bytes(),b'007-K')
         self.api.assert_called_once()
 
-    def test_approved_mismatch(self):
+    def test_mismatch_before_approval(self):
         (self.root/'蓝箱.md').write_bytes('批号：7-K'.encode())
-        m=self.prepare()
-        try:self.c.perform(m,lambda _:None)
-        except ValueError:pass
+        self.ask()
+        self.assertEqual(self.jobs,[])
+        self.assertFalse(self.c.last_read32['consistent'])
+        self.assertIn('「批号」不一致。第1份第2行、第2份第1行',self.c.last_read32['reply'])
         self.assertFalse(self.target.exists())
-        self.assertIn('批号',row_state(self.c.w,m['id'])['error'])
 
     def test_reject_or_change(self):
         m=self.prepare()

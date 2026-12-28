@@ -777,9 +777,12 @@ function agreementBasis18(j,dialog=false){
  const body=v.defaultBody?t('未指定正文，默认只写一次原值。','No body specified. Default to one copy of the original value.'):
               t('按要求只写一次原值。','Write the original value once, as requested.');
  const evidence=done?t('每份原件的行号见「来源」。','See Sources for the line in each original.'):'';
+ const checked=j.read32?.consistent===true&&j.review==='pending'&&j.state==='planned'&&
+   j.read32.count===v.count&&j.read32.field===v.field;
  return '<div class="note pre"'+(dialog?'':' id="basis18"')+'><b>'+
    (done?t('完成依据','Basis for this result'):t('核对规则','Comparison rule'))+'</b><br>'+
    esc((j.interpreted31===true?t('本机模型解析，折页已核对范围。','Local interpretation, scope checked by Fold.')+' ':'')+
+       (checked?t('已只读核对，原值一致。批准后将复查原件再新建。','Read-only check passed. Fold will recheck the originals after approval before creating the file.')+' ':'')+
        rule+' '+body+(evidence?' '+evidence:''))+'</div>'
 }
 function task(j){

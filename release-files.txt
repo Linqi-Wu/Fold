@@ -235,6 +235,7 @@ src/fold/pair_core.py
 src/fold/panels47.py
 src/fold/params21.py
 src/fold/pending69.py
+src/fold/permissions32.py
 src/fold/permissions92.js
 src/fold/permissions92.py
 src/fold/pipeline.js
@@ -427,6 +428,7 @@ tests/test_output68.py
 tests/test_panels47.py
 tests/test_panels56.py
 tests/test_pending23.py
+tests/test_permissions32.py
 tests/test_permissions92.py
 tests/test_policy.py
 tests/test_portable54.py

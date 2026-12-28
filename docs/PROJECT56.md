@@ -14,13 +14,13 @@
 
 > 我想比一下「图版.txt」、「封套.md」，关键是“装帧号”这一栏。两份原值完全一致才新建《书卡.txt》，正文只写一次原值。
 
-使用折页启动的常驻 GGUF 双模型时，规划模型先从这条消息里提取原件顺序、字段名、新文件名和复制条件。此时不打开文件，不把文件内容或目录清单交给模型。折页逐项对照原话，核对所有原件必须完全一致、只写一次原值等条件。核实不了就停下，不会直接执行模型给出的文字。
+使用折页启动的常驻 GGUF 双模型时，规划模型先从这条消息里提取原件顺序、字段名、新文件名和复制条件。此时不打开文件，不把文件内容或目录清单交给模型。折页对照原话，先确认读取权限、原件角色和字段。也可以只问「请核对“图版.txt”和“封套.md”的“装帧号”是否一致？」。
 
-通过后，折页会检查原件并记录摘要。对话保留原话，审批页显示核对依据。审批时请检查文件清单和规则。批准后折页逐份定位原值并校验，保留前导零。原值冲突时停止，已有目标不会覆盖。可在「来源」中核实成功结果。文字任务无需截图或视觉推理。
+核对只在本机进行，保留前导零。原值不一致时直接在对话里列出原件、字段和实际行号，省去确认写入的步骤。原值相同也不会自动新建。目标、原值复制方式和创建条件都核实后，折页才会提交待审批计划。请检查文件清单和规则。批准后复查原件摘要，原件变化或已有同名文件时停止。文字核对无需截图。
 
-此通道支持部分中文说法，要求明确列出工作区根目录的 2 至 6 个 txt 或 md 原件、一个字段及一个新文件。建议完整引用文件名和字段。已有对话、排队、轮换加载、临时对话、仅预览、附件和外部接口沿用各自流程。其他任务仍使用原有路由。部分旧流程仍会给出可编辑建议。
+此通道支持部分中文说法，要求明确列出工作区根目录的 2 至 6 个 txt 或 md 原件和一个字段。申请写入还需明确指定一个新文件。建议完整引用文件名和字段。已有对话、排队、轮换加载、临时对话、仅预览、附件和外部接口沿用各自流程。其他任务仍使用原有路由。部分旧流程仍会给出可编辑建议。
 
-Try the example in a new Smart chat without attachments, a linked repository or a plan-only preview. With a resident local GGUF pair, the planner sees only your message. Fold checks the two to six named top-level text sources, field, target and copy conditions against your words before reading sources to prepare the plan. The original question remains in history. Check the file list and rule before approving. A mismatch stops creation. Text comparisons use no screenshots. Other tasks, temporary and existing chats, queued requests and external providers keep their existing routes.
+Try the example in a new Smart chat without attachments, a linked repository or a plan-only preview. With a resident local GGUF pair, the planner sees only your message. Fold checks the read scope and field against the message before inspecting two to six named top-level text files. Read-only comparisons return the result with physical line numbers. For a conditional copy, matching values, an explicit destination and a verified rule are required before asking for approval. Fold checks the source digests again on approval. The original question remains in history. Check the file list and rule before approving. A mismatch stops creation. Text comparisons use no screenshots. Other tasks, temporary and existing chats, queued requests and external providers keep their existing routes.
 
 ## 条件可以在逗号后换行 / Wrapping a rule after a comma
 

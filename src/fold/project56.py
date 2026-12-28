@@ -11,6 +11,13 @@ class Missing(ValueError):
     """A source or an extraction rule needs attention."""
 
 
+class Disagreement(Missing):
+    """Exact mismatch with physical locations only. No document values."""
+    def __init__(self,message,proof):
+        self.proof=proof
+        super().__init__(message)
+
+
 class RecordBoundary(Missing):
     """The user must determine whether one file describes a single record."""
     def __init__(self, row, source, field, lines):
@@ -534,7 +541,7 @@ def render(spec, docs, unsafe, choices=None, *, confirmed=None):
             values.append(value)
         if len(set(values))!=1:
             positions='、'.join(f"第{i}份第{p['lines'][0]}行" for i,p in enumerate(proof,1))
-            raise Missing(f"「{fields[0]}」不一致。{positions}（{'、'.join(names)}）。")
+            raise Disagreement(f"「{fields[0]}」不一致。{positions}（{'、'.join(names)}）。",proof)
         return values[0],proof
     conflicts = [(i, conflict) for i, (_, conflict) in enumerate(parsed, 1) if conflict]
     choices = {} if choices is None else choices

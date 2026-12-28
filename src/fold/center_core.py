@@ -386,6 +386,7 @@ def details(w,n):
             if lookup.get('agreement') is True:
                 defaulted=item['goal']!=j['goal']
                 if stage.get('interpretation31'):item['interpreted31']=True
+                if stage.get('read32'):item['read32']=stage['read32']
                 item['agreement18']=dict(field=lookup['fields'][0],count=len(lookup['sources']),
                     defaultBody=defaulted,verified=j['status']=='done' and item['review']=='approved'
                     and len(item['sources'])==len(lookup['sources'])
@@ -448,6 +449,8 @@ class Controller:
         self.recall48=None
         self.window48=None
         self.intent_enabled=lambda:True
+        self.last_read32=None
+        self.route32='unset'
     def close(self):self.db.close()
     def file_names(self):
         return listing(self.w.root)
@@ -532,6 +535,9 @@ class Controller:
         return reply
     def perform(self,m,focus,*,reuse=None):
         w=self.w;action=m.get('action')
+        if action=='ask':
+            self.last_read32=None
+            self.route32='unset'
         require(('reuse59' not in m and reuse is None) or
                 (reuse is not None and action=='ask' and 'attachments' in m and 'reuse59' in m),
                 '请选择当前对话的来源。 / Select sources from this chat.')
@@ -546,18 +552,9 @@ class Controller:
             if inline68.request(m):
                 focus(w.submit(m['text'],literal=True))
                 return ''
-            import attachments57,binding61,understand31
-            if understand31.eligible(m):
-                import save67,workspace40
-                require(not save67.parse(goal,clarify=True),understand31.STOP)
-                intent=understand31.interpret(m,self.intent_enabled)
-                intent.check(self.intent_enabled)
-                selection=workspace40.select(w.root,intent.goal,natural=True)
-                require(selection and selection[0]==sorted(intent.sources)
-                        and selection[1]==intent.target,understand31.STOP)
-                intent.check(self.intent_enabled)
-                focus(w.submit(intent.goal,workspace=selection,interpretation=intent))
-                return ''
+            import attachments57,binding61,permissions32
+            if permissions32.handles(m):
+                return permissions32.perform(self,m,focus)
             submitted=goal
             goal=binding61.smart_plan(goal,m)
             defaulted=goal!=submitted

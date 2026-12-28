@@ -54,6 +54,8 @@ class PublicSourceTests(unittest.TestCase):
         self.assertEqual(text.count('persist-credentials: false'), 2)
         self.assertEqual(text.count('uses:'), 4)
         self.assertEqual(len(re.findall(r'uses: actions/(?:checkout|setup-python)@[a-f0-9]{40}\b', text)), 4)
+        # A colon followed by a space cannot appear in a plain YAML scalar.
+        self.assertNotRegex(text, r'(?m)^ +run: python [^\n]*: ')
         self.assertIn('scripts/build.py', text)
         self.assertIn('scripts/cloud53.py', text)
 

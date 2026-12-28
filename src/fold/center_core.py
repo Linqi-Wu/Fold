@@ -385,6 +385,7 @@ def details(w,n):
             lookup=stage.get('project56') or {}
             if lookup.get('agreement') is True:
                 defaulted=item['goal']!=j['goal']
+                if stage.get('interpretation31'):item['interpreted31']=True
                 item['agreement18']=dict(field=lookup['fields'][0],count=len(lookup['sources']),
                     defaultBody=defaulted,verified=j['status']=='done' and item['review']=='approved'
                     and len(item['sources'])==len(lookup['sources'])
@@ -446,6 +447,7 @@ class Controller:
         self.dialog=[]
         self.recall48=None
         self.window48=None
+        self.intent_enabled=lambda:True
     def close(self):self.db.close()
     def file_names(self):
         return listing(self.w.root)
@@ -544,7 +546,18 @@ class Controller:
             if inline68.request(m):
                 focus(w.submit(m['text'],literal=True))
                 return ''
-            import attachments57,binding61
+            import attachments57,binding61,understand31
+            if understand31.eligible(m):
+                import save67,workspace40
+                require(not save67.parse(goal,clarify=True),understand31.STOP)
+                intent=understand31.interpret(m,self.intent_enabled)
+                intent.check(self.intent_enabled)
+                selection=workspace40.select(w.root,intent.goal,natural=True)
+                require(selection and selection[0]==sorted(intent.sources)
+                        and selection[1]==intent.target,understand31.STOP)
+                intent.check(self.intent_enabled)
+                focus(w.submit(intent.goal,workspace=selection,interpretation=intent))
+                return ''
             submitted=goal
             goal=binding61.smart_plan(goal,m)
             defaulted=goal!=submitted

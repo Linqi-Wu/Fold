@@ -51,7 +51,10 @@ class Workflows:
                 msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
     def log(self,n,k,event):
         self.db.execute('insert into workflow_log values(?,?,?,?)',(n,k,event,now()))
-    def submit(self,goal,office=False,auto=False,skill=None,workspace=None,*,reuse=None,comparison=None,literal=False,naming=None,default_body=False):
+    def submit(self,goal,office=False,auto=False,skill=None,workspace=None,*,reuse=None,comparison=None,literal=False,naming=None,default_body=False,interpretation=None):
+        if interpretation is not None:
+            require(self.center and workspace and not (auto or skill or literal or office or default_body)
+                    and reuse is comparison is naming is None,'请重新核对计划')
         require(naming is None or (self.center and workspace and reuse is None and comparison is None),
                 '请在原对话中补名。 / Supply the name in the original chat.')
         require(reuse is None or workspace,'请在当前工作区重新选择来源。')
@@ -71,6 +74,9 @@ class Workflows:
             # A conflicting document count must not trigger even a source digest.
             selected,target=workspace
             request=project56.compile_request(goal,selected,target or '',followup=reuse is not None)
+            if interpretation is not None:
+                require(goal==interpretation.goal and target==interpretation.target and
+                        request==interpretation.request(),'请重新核对计划')
             if reuse is not None:
                 require(not target and request and request['sources']==list(reuse[1]),
                         '请明确要核对的原文字段，例如「编号呢？」 / Specify a field, e.g. “What about the ID?”')
@@ -95,6 +101,10 @@ class Workflows:
             stage['intent55']=analyze(goal,stage['sources'],stage['output'])
             if request:
                 stage['project56']=request
+                if interpretation is not None:
+                    require(target and not stage['visual'] and sum(s['op']=='create' for s in steps)==1,
+                            '请重新核对计划')
+                    stage['interpretation31']=interpretation.receipt()
             elif len(inputs)>=2 and all(name.lower().endswith(TEXT) for name in inputs):
                 import re
                 if (re.search(r'每(?:个|份)?(?:文件|来源|文档).{0,6}(?:一|1)行|one (?:line|row) per file',goal,re.I)

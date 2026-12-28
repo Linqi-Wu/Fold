@@ -1,5 +1,10 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.31 · Windows test candidate
+
+- 对部分中文多文件一致性任务，常驻的本机规划模型先提取意图。核验通过就生成待审批计划，保留用户原话及解析记录。
+- In a fresh Smart chat, the resident local GGUF planner can interpret a conditional field copy before text routing. Fold checks the scope locally and binds the interpretation to the normal approval plan.
+
 ## v1.0.0-alpha.30 · Windows test candidate
 
 - 智能模式的空白新对话可以主动整理部分中文核对请求。仅在来源、字段、目标及两段完整原话都核验通过时展示建议。填入、发送和审批仍由用户决定。

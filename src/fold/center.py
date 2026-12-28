@@ -164,7 +164,10 @@ def main(test):
         if event.get('editAgreement') and review_enabled():
             review.issue(exc,request,event,state['thread72'])
         send('error',text=error,**event)
-    def controller():return Controller(folder,mem,bool(test))
+    def controller():
+        c=Controller(folder,mem,bool(test))
+        c.intent_enabled=review_enabled
+        return c
     # This connection is used only by the pipe reader for pause requests.
     reader=controller()
     from conversations47 import Archive,LinkedPanels
@@ -786,8 +789,10 @@ def main(test):
                 if 'reuse59' in m and (action!='ask' or not m.get('thread47') or 'attachments' not in m):
                     raise ValueError('请在原对话中选择来源。 / Select sources in the original chat.')
                 if action=='ask' and 'attachments' not in m and m.get('mode','smart')=='smart':
-                    instruction=binding61.smart_plan(task_text(m.get('text')),m)
-                    import save67,inline68
+                    import save67,inline68,understand31
+                    instruction=task_text(m.get('text'))
+                    local_intent=review_enabled() and understand31.eligible(m)
+                    if not local_intent:instruction=binding61.smart_plan(instruction,m)
                     if pending69.route(m,archive47):
                         if 'thread47' not in m:raise ValueError(pending69.NEW_REQUEST)
                         route61='pending69'
@@ -795,6 +800,9 @@ def main(test):
                         route61='literal68'
                     elif save67.parse(instruction,clarify=True):
                         route61='save67'
+                    elif local_intent:
+                        # The worker owns inference. Never block the input or stop channel.
+                        route61='intent31'
                     else:
                         route61,_=binding61.initial(instruction,dispatch=True)
                         import output68

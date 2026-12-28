@@ -381,8 +381,8 @@ class Archive:
         if literal:
             question=m['text']
         elif m.get('mode','smart')!='chat':
-            import save67,binding61
-            plan_text=binding61.smart_plan(question,m)
+            import save67,binding61,understand31
+            plan_text=question if understand31.eligible(m) else binding61.smart_plan(question,m)
             target=save67.parse(plan_text,clarify=m.get('mode','smart')=='smart' and 'attachments' not in m)
             if target:
                 import replay67
@@ -398,7 +398,7 @@ class Archive:
             # Never expand a contextual reference to everything in the folder.
             import binding61
             from followup59 import parse
-            binding61.initial(plan_text)
+            if not understand31.eligible(m):binding61.initial(plan_text)
             if sid and re.search(r'呢[？?。]?$|^(?:please )?(?:what about|how about|and)\b',question,re.I):
                 with self.transaction() as db:
                     self.chat(sid)

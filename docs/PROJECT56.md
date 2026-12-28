@@ -1,18 +1,18 @@
 # 多文件逐列摘录 · Multi-file extraction
 
-## 新对话的本机建议 / A local suggestion in a new chat
+## 先理解，再核对 / Interpreting a new request
 
 在空白新对话中使用「智能选择」，关闭「仅预览计划」。请用测试文件，先不要添加附件或关联代码库。
 
 > 我想比一下「图版.txt」、「封套.md」，关键是“装帧号”这一栏。两份原值完全一致才新建《书卡.txt》，正文只写一次原值。
 
-这条请求已经给出了要做的事。若不能直接生成计划，折页可请本机规划模型整理一次。只把这条请求交给当前本机模型，整理时不打开文件。折页会核对原件顺序、字段、新文件名，以及「两份原值完全一致才新建」和「正文只写一次原值」两段原话。只找到「一致」这样的关键词并不足够。
+使用折页启动的常驻 GGUF 双模型时，规划模型先从这条消息里提取原件顺序、字段名、新文件名和复制条件。此时不打开文件，不把文件内容或目录清单交给模型。折页逐项对照原话，核对所有原件必须完全一致、只写一次原值等条件。核实不了就停下，不会直接执行模型给出的文字。
 
-请先看建议，决定是否填入。你可以改写后再发送，提交后会重新检查整条要求。规划时可能读取点名的原件，创建仍需审批。复核期间开始另写内容，折页不会用建议覆盖它。若模型没有给出能核实的建议，可编辑原请求。已有对话仍可在符合条件时手动请求整理。
+通过后，折页会检查原件并记录摘要。对话保留原话，审批页显示核对依据。审批时请检查文件清单和规则。批准后折页逐份定位原值并校验，保留前导零。原值冲突时停止，已有目标不会覆盖。可在「来源」中核实成功结果。文字任务无需截图或视觉推理。
 
-这个入口只支持部分中文说法，需要由折页启动并保持连接的本机规划模型。多余操作、临时对话、排队、轮换加载和外部接口等情况不适用。文件名或字段名里有「汇总」「观察」等字样，请保留完整引号。
+此通道支持部分中文说法，要求明确列出工作区根目录的 2 至 6 个 txt 或 md 原件、一个字段及一个新文件。建议完整引用文件名和字段。已有对话、排队、轮换加载、临时对话、仅预览、附件和外部接口沿用各自流程。其他任务仍使用原有路由。部分旧流程仍会给出可编辑建议。
 
-Try the example in a fresh Smart chat without attachments, a linked repository or a plan-only preview. If a direct plan is unavailable, Fold may ask its own running local planner to rephrase just this message once. The sources, field, destination and both complete clauses must match. This review does not inspect the originals. Inspect the suggestion before inserting and sending it. Planning can read the specified sources. Creation still needs approval. If the model abstains, edit the request yourself. Existing chats may still offer manual review. Only some Chinese forms are supported.
+Try the example in a new Smart chat without attachments, a linked repository or a plan-only preview. With a resident local GGUF pair, the planner sees only your message. Fold checks the two to six named top-level text sources, field, target and copy conditions against your words before reading sources to prepare the plan. The original question remains in history. Check the file list and rule before approving. A mismatch stops creation. Text comparisons use no screenshots. Other tasks, temporary and existing chats, queued requests and external providers keep their existing routes.
 
 ## 条件可以在逗号后换行 / Wrapping a rule after a comma
 

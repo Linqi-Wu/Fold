@@ -311,6 +311,7 @@ src/fold/teaching20.py
 src/fold/tools55.py
 src/fold/transfer51.py
 src/fold/uia_text.py
+src/fold/understand31.py
 src/fold/verify72.py
 src/fold/versions22.py
 src/fold/vision_bench.py
@@ -510,5 +511,6 @@ tests/test_table18.py
 tests/test_table77.py
 tests/test_tools55.py
 tests/test_transfer51.py
+tests/test_understand31.py
 tests/test_verify72.py
 tests/test_version26.py

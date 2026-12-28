@@ -779,7 +779,8 @@ function agreementBasis18(j,dialog=false){
  const evidence=done?t('每份原件的行号见「来源」。','See Sources for the line in each original.'):'';
  return '<div class="note pre"'+(dialog?'':' id="basis18"')+'><b>'+
    (done?t('完成依据','Basis for this result'):t('核对规则','Comparison rule'))+'</b><br>'+
-   esc(rule+' '+body+(evidence?' '+evidence:''))+'</div>'
+   esc((j.interpreted31===true?t('本机模型解析，折页已核对范围。','Local interpretation, scope checked by Fold.')+' ':'')+
+       rule+' '+body+(evidence?' '+evidence:''))+'</div>'
 }
 function task(j){
  const id='data-id="'+j.id+'"',inReview=j.review==='pending'&&!j.clarify&&!j.record60,live=busy&&j.state==='running';

@@ -2,6 +2,10 @@
 
 ## 先理解，再核对 / Interpreting a new request
 
+**修订候选 R2。** 陌生说法在本地核实全部文件角色、一致条件与原值复制要求后，可再由同一个本机模型比较原话与候选计划。复核只回答是否等价，无法批准操作。不同意、超时或服务切换都会停止本次解析。规划阶段可以读取已核实的原件来记录摘要，新建前仍需审批。
+
+**Revision R2.** For unfamiliar wording, after local checks on scope, equality and the copy requirement, the same local planner may review the request against the proposed plan. This review can veto the interpretation. It cannot authorize execution. An invalid response, timeout or service change stops the attempt.
+
 在空白新对话中使用「智能选择」，关闭「仅预览计划」。请用测试文件，先不要添加附件或关联代码库。
 
 > 我想比一下「图版.txt」、「封套.md」，关键是“装帧号”这一栏。两份原值完全一致才新建《书卡.txt》，正文只写一次原值。

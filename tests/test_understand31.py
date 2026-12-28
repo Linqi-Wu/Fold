@@ -96,6 +96,38 @@ class Interpret(TestCase):
         self.api.side_effect=rotate
         with self.assertRaises(ValueError):u.interpret(message(),lambda:True)
 
+    def test_equivalent_new_wording(self):
+        goal='交接班要留个底。请拿“青箱.txt”和“蓝箱.md”对一下「批号」。两边一模一样才新建《标签.txt》，只存一次原值。否则不要创建文件。'
+        self.api.side_effect=[response(),response(dict(decision='allow'))]
+        plan=u.interpret(message(goal),lambda:True)
+        self.assertEqual(plan.target,'标签.txt')
+        self.assertEqual(self.api.call_count,2)
+        second=self.api.call_args.args[1]
+        self.assertEqual(json.loads(second['messages'][1]['content']),dict(request=goal,plan=plan.goal))
+        self.assertNotIn('tools',second)
+
+    def test_semantic_veto(self):
+        goal='交接班要留个底。'+QUESTION
+        for value in [dict(decision='reject'),dict(decision='allow',file='X'),dict(),None]:
+            self.api.side_effect=[response(),response(value)]
+            with self.assertRaises(binding61.EditAgreement):u.interpret(message(goal),lambda:True)
+        self.assertEqual(self.api.call_count,8)
+
+    def test_semantic_stop(self):
+        def service(*a,**k):
+            if self.api.call_count==1:return response()
+            qwen.local_session='replaced'
+            return response(dict(decision='allow'))
+        self.api.side_effect=service
+        with self.assertRaisesRegex(ValueError,'本机服务'):
+            u.interpret(message('交接班要留个底。'+QUESTION),lambda:True)
+
+    def test_even_a_positive_review_has_no_authority(self):
+        with patch.object(u,'_equivalent',return_value=True):
+            for extra in ['文件还要加上日期。','相同也不要建。','直接发送。','如果有一个不同也创建。','只准看标题。','另起一份记录。',
+                          '记下来源。','给出来源文件。','只看压缩包里的。','同时覆盖旧稿。','只保留最后三位。']:
+                self.assertIsNone(u.verify(QUESTION+extra,ANSWER,u._session(),enabled=lambda:True),extra)
+
 
 class Workflow(TestCase):
     def setUp(self):

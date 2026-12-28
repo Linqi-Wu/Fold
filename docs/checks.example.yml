@@ -45,4 +45,12 @@ jobs:
           }
       - name: Test and build reviewed source archive
         shell: pwsh
-        run: python -X utf8 -B scripts/build.py --out "$env:RUNNER_TEMP/Fold-source"
+        run: |
+          # Windows may expose a short account path through TEMP. Keep the
+          # original permission checks and use the runner's canonical temp root.
+          $root = python -I -B -X utf8 -c "from pathlib import Path; import os; print(Path(os.environ['RUNNER_TEMP']).resolve(strict=True))"
+          if ($LASTEXITCODE -or -not $root) { throw 'Runner temp path unavailable' }
+          $env:TEMP = $env:TMP = $env:TMPDIR = $root
+          python -I -B -X utf8 -c "import tempfile; from pathlib import Path; t = tempfile.TemporaryDirectory(); p = Path(t.name); assert p == p.resolve(strict=True) and (p/'new.txt').resolve().is_relative_to(p); t.cleanup()"
+          if ($LASTEXITCODE) { throw 'Ambiguous temporary workspace' }
+          python -X utf8 -B scripts/build.py --out "$env:RUNNER_TEMP/Fold-source"

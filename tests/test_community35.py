@@ -57,6 +57,9 @@ class PublicSourceTests(unittest.TestCase):
         # A colon followed by a space cannot appear in a plain YAML scalar.
         self.assertNotRegex(text, r'(?m)^ +run: python [^\n]*: ')
         self.assertIn('scripts/build.py', text)
+        self.assertIn('$env:TEMP = $env:TMP = $env:TMPDIR = $root', text)
+        self.assertIn('resolve(strict=True)', text)
+        self.assertIn("resolve().is_relative_to(p)", text)
         self.assertIn('scripts/cloud53.py', text)
 
 

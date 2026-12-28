@@ -1,5 +1,10 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.33 · Windows test candidate
+
+- 新的中文智能对话会分别核实读取范围、冲突时停写、原件保护与新文件格式。原话保留，写入仍经审批并复查原件。
+- Local Smart comparisons distinguish restrictions on originals from formatting and conditional creation rules. Ambiguous operands stop before inspection. Approval and source checks still apply.
+
 ## v1.0.0-alpha.32 · Windows test candidate
 
 - 部分新对话中的中文多文件核对可以只读完成。发现冲突时直接给出原件和行号。原值一致且用户明确要求新建时，折页会单独核实写入条件，绑定原件摘要并等待审批。

@@ -193,6 +193,7 @@ src/fold/inline68.py
 src/fold/intent55.py
 src/fold/journal.py
 src/fold/language31.py
+src/fold/language33.py
 src/fold/launch.py
 src/fold/layers93.js
 src/fold/layers93.py
@@ -409,6 +410,7 @@ tests/test_initiative18.py
 tests/test_inputs24.py
 tests/test_intent55.py
 tests/test_language31.py
+tests/test_language33.py
 tests/test_layers93.py
 tests/test_links25.py
 tests/test_listing83.py

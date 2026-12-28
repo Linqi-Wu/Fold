@@ -451,6 +451,7 @@ class Controller:
         self.intent_enabled=lambda:True
         self.last_read32=None
         self.route32='unset'
+        self.reason33='none'
     def close(self):self.db.close()
     def file_names(self):
         return listing(self.w.root)
@@ -538,6 +539,7 @@ class Controller:
         if action=='ask':
             self.last_read32=None
             self.route32='unset'
+            self.reason33='none'
         require(('reuse59' not in m and reuse is None) or
                 (reuse is not None and action=='ask' and 'attachments' in m and 'reuse59' in m),
                 '请选择当前对话的来源。 / Select sources from this chat.')

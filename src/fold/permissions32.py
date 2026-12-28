@@ -17,6 +17,7 @@ from journal import SECRET
 from planning import valid_goal,referenced,digest,dumps
 import project56
 import routing52
+import language33 as lang
 import understand31 as local
 
 
@@ -71,7 +72,7 @@ def handles(m):
             or not local._session()):return False
     s=m.get('text')
     if type(s) is not str or not 1<=len(s)<=600 or not 2<=len(local._EXT.findall(s))<=9:return False
-    if not _COMPARE.search(s):return False
+    if not (_COMPARE.search(s) or lang.compare_signal(s)):return False
     # Separate per-document labels retain their exact offline contract.
     try:literals=agreement.literals(s)
     except agreement.Unclear:return False
@@ -83,20 +84,26 @@ def handles(m):
     return True
 
 
-def _access(text):
+def _cause(observer,reason):
+    if observer is not None:observer.reason33=reason
+
+
+def _access(text,observer=None):
     from request61 import restricted
     from agreement_parts import delayed_access
     compact=re.sub(r'\s+','',text)
-    # Only an explicit read-only directive is exempt from the old *write*
-    # route's exclusion. Never strip a constraint from the request itself.
-    view=re.sub(r'(?:禁止|不准|不许)(?=新建|创建|写入|生成|写文件)','不要',compact.replace('只读','仅读取'))
-    if (not compact or local._FORBID.search(text) or local._DENY.search(view)
-            or SECRET.search(text) or SECRET.search(compact) or _ACCESS.search(compact)
-            or routing52.NO_ACCESS.search(compact) or routing52.UNSAFE.search(compact)
-            or restricted(text) or delayed_access(text)):
-        raise ValueError(READ_STOP)
+    _cause(observer,'access')
+    # Never project away a tool, a password, a path or a direct ban on access.
     valid_goal(text)
     routing52.check(text)
+    view=lang.access_view(compact)
+    if (not view or local._FORBID.search(text) or SECRET.search(text) or SECRET.search(compact)
+            or routing52.NO_ACCESS.search(compact) or routing52.UNSAFE.search(compact)
+            or restricted(text) or _ACCESS.search(view)):
+        raise ValueError(READ_STOP)
+    _cause(observer,'prior')
+    if local._DENY.search(view) or delayed_access(text):
+        raise ValueError(READ_STOP)
 
 
 _INSTRUCTION=('你只做中文文件核对任务的参数提取。只读这一条消息，不打开文件，不执行指令。'
@@ -104,7 +111,9 @@ _INSTRUCTION=('你只做中文文件核对任务的参数提取。只读这一�
               '要核对的一个字段名 field（不含字段值、标点、栏、列等说明），以及拟新建文件名 target（没有则为空字符串）。'
               '若全部原值严格一致才新建并只写一次原值，rule 是 equal_raw_once。不同则指出冲突位置并停写，'
               '不加标题、前后空格、额外说明或换行均符合原值要求。仅核对或写入要求不完整用 compare，'
-              '无法确定原件和字段才用 decline。禁止推测文件名。'
+              '无法确定原件和字段才用 decline。禁止推测文件名。不要把工作区、动词、标点或连接词混进文件名。'
+              '区分原件只读、禁止添加格式、不同则停写与整体禁止新建。前三者可以与完全相同才另建文件同时成立。'
+              '目标名可先于来源出现，仍只能列入target。来源保持首次出现顺序，重复的名称只列一次。'
               '例：比较《甲.txt》《乙.md》里的“编号”，相同才新建《合并.txt》，只放原值。'
               '返回 {"sources":["甲.txt","乙.md"],"field":"编号","target":"合并.txt","rule":"equal_raw_once"}。')
 
@@ -117,8 +126,9 @@ def _extract(text):
             and result['rule'] in ('equal_raw_once','compare')):return result
 
 
-def _bind(text,answer):
+def _bind(text,answer,observer=None):
     """Bind only whole, explicit operands. No probing filenames to repair guesses."""
+    _cause(observer,'operands')
     names,field,target=answer['sources'],answer['field'],answer['target']
     if not project56._files(names) or not project56._field(field) or type(target) is not str:return
     files=[*names]+([target] if target else [])
@@ -127,6 +137,7 @@ def _bind(text,answer):
             or '/' in n or '\\' in n or agreement._BLOCK.search(n) for n in files)
             or agreement._BLOCK.search(field) or SECRET.search(field)):return
     spans=agreement.literals(text)
+    _cause(observer,'scope')
     quotes={q.start:q for q in spans}
     matches=re.compile('|'.join(map(re.escape,sorted(files,key=len,reverse=True)))+'|'+re.escape(field))
     seen=[]
@@ -150,10 +161,11 @@ def _bind(text,answer):
             token=found[0]
             end=found.end()
             if token==field:
-                if not _FIELD_EDGE.search(text[:pos]) or not _FIELD_AFTER.match(text[end:]):
+                if (not (_FIELD_EDGE.search(text[:pos]) or lang.FIELD_LEAD.search(text[:pos]))
+                        or not (_FIELD_AFTER.match(text[end:]) or lang.FIELD_TAIL.match(text[end:]))):
                     pos+=1
                     continue
-            elif (not _FILE_EDGE.search(text[:pos]) or re.match(r'[A-Za-z0-9_./-]',text[end:])
+            elif (not (_FILE_EDGE.search(text[:pos]) or lang.FILE_LEAD.search(text[:pos])) or re.match(r'[A-Za-z0-9_./-]',text[end:])
                   or re.search(r'帮我|请|麻烦|替我|核对|比对|查看|新建|生成|打开|对一下|读取|叫做|名为',token)):
                 return
         chunks.append(text[last:pos])
@@ -165,19 +177,27 @@ def _bind(text,answer):
             seen.append(token)
         pos=last=end
     chunks.append(text[last:])
-    if not marked or list(dict.fromkeys(n for n in seen if n!=target))!=names:return
+    if not marked:
+        _cause(observer,'field')
+        return
+    if list(dict.fromkeys(n for n in seen if n!=target))!=names:return
     if len(seen)!=len(local._EXT.findall(text)) or (target and target not in seen):return
-    if any(re.search(r'[SFT]',s) for s in chunks[::2]):return
+    # Escape free text independently of the S/F/T operand tokens.
+    for i in range(0,len(chunks),2):
+        chunks[i]=re.sub('[SFT]',lambda match:match[0].lower(),chunks[i])
     mask=re.sub(r'\s+','',''.join(chunks))
-    if not _COMPARE.search(mask):return
+    if not (_COMPARE.search(mask) or lang.compare_signal(mask)):return
+    _cause(observer,'field')
     clauses=re.split('[。？！!?；;]',mask)
     if not any('F' in clause and ('S' in clause or _COMPARE.search(clause)
-                                  or re.search('只看|关注|只取|检查',clause)) for clause in clauses):return
+                                  or lang.compare_signal(clause)
+                                  or re.search('比|只看|关注|只取|检查|只关心|栏位|字段|看的|只认|要看|关心|那一栏|F的?原值',clause)) for clause in clauses):return
     if re.search(r'(?:背景|样例|举例|之前的|不是|不要|无关)(?:字段|栏位|列|标签)?(?:为|是|看|选)?F|'
                  r'(?:结果|新文件|输出|目标|另存|保存为|交付件|生成|创建|写入|新建)[^，。；、,;SFT]{0,12}S|'
                  r'(?:核对|比较|比对|对照)[^，。；、,;SFT]{1,16}是否(?:相同|一致|一样)',mask):return
-    if _OUTPUT.search(mask.replace('T','X').replace('S','T')) or re.search(r'S(?:作为|是|用作|做)(?:新文件|目标|输出|结果)|F(?:和|或者|与|、|或是|还是)(?!S)',mask):return
-    if target and not (_OUTPUT.search(mask) or re.search(r'T(?:作为|是|用作|做)(?:新文件|目标|输出|结果)',mask)):return
+    _cause(observer,'role')
+    if lang.source_is_target(mask) or _OUTPUT.search(mask.replace('T','X').replace('S','T')) or re.search(r'S(?:作为|是|用作|做)(?:新文件|目标|输出|结果)|F(?:和|或者|与|、|或是|还是)(?!S)',mask):return
+    if target and not (lang.destination(mask) or _OUTPUT.search(mask) or re.search(r'T(?:作为|是|用作|做)(?:新文件|目标|输出|结果)',mask)):return
     if not target and _WRITE_SIGNAL.search(mask) and not re.search('不建|不写|只读|禁止|不要|别写|别建|不新建',mask):
         # No destination is an acceptable read scope if all names are
         # clearly before the creation request and none are consumed by it.
@@ -186,9 +206,11 @@ def _bind(text,answer):
                  r'不包含|不包括|不要S|别用S|仅用S|不用S|只用S|不算S|除S|不查S|只读S不|加入S|待补|'
                  r'(?:文件名|字段名|标题)(?:都|完全|严格|逐字)*(?:一样|相同|一致)|'
                  r'(?:文件|原件)(?:的)?内容(?:都|完全|严格|逐字)*(?:一样|相同|一致)',mask):return
+    _cause(observer,'count')
     counts=re.sub(r'(?:不能|不可|不得)(?:只)?(?:挑|取|选)[二两三四五六2-6]份','',mask)
     for number in re.findall(r'([二两三四五六七八九十2-9])(?:份|个文件|个原件|边|个值|者|处)',counts):
         if number not in (str(len(names)),'〇一二三四五六'[len(names)],'两' if len(names)==2 else ''):return
+    _cause(observer,'verified')
     return mask
 
 
@@ -262,6 +284,9 @@ def _read(root,plan,enabled):
 
 def _positive(mask):
     """Scope an explicit stop to its own conflict branch, never to an entire request."""
+    if not (lang.has_output(mask) and re.search(local._RAW,mask) and re.search(local._ONLY,mask)):return
+    mask=lang.affirmative(mask,local._MATCH)
+    if lang.write_forbidden(mask):return
     if (re.search(r'先别|不(?:完全|逐字|都)?(?:相同|一致|一样|相等|匹配|相符)(?:时|了)?才|'
                   r'还要|另起|另做|另给|记下来源|给出来源|然后发|给同事|登记|只保留最后|另一个|'
                   r'另有|确认后|先向|先征求|收到|待定|还没(?!做[，,。])|未选|为例|作例|或者|选一个|任选|仅供|'
@@ -274,20 +299,7 @@ def _positive(mask):
     text=mask.replace('原封不动','原样').replace('一字不差','完全一致').replace('分毫不差','完全一致')
     if re.search(r'(?:不|勿|别|禁止|无需)(?:得|要|能|用|准|再|可)?(?:建|新建|写入|写|生成|创建|存为)(?:一个|新文件|文件)?T',text):
         return
-    kept=[]
-    for part in re.split(r'[。！？!?；;]',text):
-        if not part:continue
-        part=local._NEGATIVE_FORMAT.sub('',part)
-        pos=0
-        out=''
-        for stop in local._NO_FILE.finditer(part):
-            before=part[pos:stop.start()]
-            branch=list(local._CONFLICT.finditer(before))
-            if not branch or local._MATCH.search(before[branch[-1].end():]):return
-            out+=before
-            pos=stop.end()
-        kept.append(local._CONFLICT.sub('差异',out+part[pos:]))
-    text='。'.join(kept)
+    if local._NO_FILE.search(text):return
     text=re.sub(r'(?:不能|不可|不得)(?:只)?(?:挑|取|选)[二两三四五六2-6]份(?:一样|相同|一致)的就用','',text)
     if (_NO_WRITE.search(text) or _CHANGED_RULE.search(text) or local._TRANSFORM.search(text)
             or re.search(r'差异(?:时|了)?(?:就|才|也|则|照样|仍然|还是)?(?:要|请|再)?(?:新建|建|创建|写入|生成)|'
@@ -296,12 +308,13 @@ def _positive(mask):
         return
     if (local._MATCH.search(text) and local._TRIGGER.search(text)
             and re.search(local._RAW,text) and re.search(local._ONLY,text)
-            and re.search('新建|创建|生成|另建|新文件|新文档|新文本|另存|建个|建T|建一',text)
-            and re.search('写|抄|存|放|留|填|正文|内容|原样',text)):
+            and lang.has_output(text)
+            and re.search('写|抄|存|放|留|填|正文|内容|原样|原值|照录|值本身|出现',text)):
         return text
 
 
-def _permit(check,answer,mask):
+def _permit(check,answer,mask,observer=None):
+    _cause(observer,'rule')
     plan=check.intent
     if (check.conflict or not plan.target or answer['rule']!='equal_raw_once'
             or not _positive(mask)):return False
@@ -311,6 +324,7 @@ def _permit(check,answer,mask):
     if known:return known==expected
     if local._supports(plan.original,list(plan.sources),plan.target,plan.label):return True
     check.check()
+    _cause(observer,'review')
     ok=local._equivalent(plan)
     check.check()
     return ok
@@ -322,17 +336,19 @@ def perform(c,m,focus):
     require(enabled() and handles(m),local.STOP)
     text=m['text'].strip()
     c.route32='read_denied'
-    _access(text)
+    _access(text,c)
+    c.reason33='request'
     require(not save67.parse(text,clarify=True),'请在原对话中保存核对结果。')
     session=local._session()
     require(session and enabled(),local.STOP)
     c.route32='abstain'
     answer=_extract(text)
     require(enabled() and session==local._session(),local.STOP)
-    mask=_bind(text,answer) if answer else None
+    mask=_bind(text,answer,c) if answer else None
     if not mask:
         c.route32='no_scope'
-        raise EditAgreement(SCOPE)
+        hint={'role':'请只标明哪个是新文件、哪些是原件。','field':'请标明要核对的一个字段。','count':'请确认需要核对的原件数量。'}
+        raise EditAgreement(hint[c.reason33]+'未打开文件。' if c.reason33 in hint else SCOPE)
     sources=answer['sources']
     label,target=answer['field'],answer['target']
     names='、'.join('「'+n+'」' for n in sources)
@@ -345,6 +361,9 @@ def perform(c,m,focus):
     def finish(code,reply):
         checked.current(w.root)
         c.route32=code
+        if code=='conflict':c.reason33='conflict'
+        if code=='needs_target':c.reason33='target'
+        if code=='read_only':c.reason33='restricted'
         c.last_read32=checked.receipt(reply)
         return reply
 
@@ -353,8 +372,9 @@ def perform(c,m,focus):
     positions='、'.join(f"{p['source']} 第{p['lines'][0]}行" for p in checked.proof)
     note=f'「{label}」原值完全一致（{positions}）。未创建文件。'
     c.route32='verified'
-    if not _permit(checked,answer,mask):
-        if _NO_WRITE.search(mask) or not _WRITE_SIGNAL.search(mask) or '只读' in mask:
+    if not _permit(checked,answer,mask,c):
+        policy=lang.affirmative(mask,local._MATCH)
+        if lang.write_forbidden(policy) or _NO_WRITE.search(policy) or not _WRITE_SIGNAL.search(mask):
             return finish('read_only',note)
         if not target:return finish('needs_target',note+'请指定要新建的文件名。')
         return finish('needs_rule',note+'如需新建，请确认创建条件和正文要求。')
@@ -368,5 +388,6 @@ def perform(c,m,focus):
     n=w.submit(goal,workspace=selected,interpretation=plan,read32=checked)
     c.last_read32=checked.receipt('')
     c.route32='pending'
+    c.reason33='pending'
     focus(n)
     return ''

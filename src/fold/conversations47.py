@@ -354,6 +354,7 @@ class Archive:
     def ask(self,c,m,focus,panels,updated):
         c.last_read32=None
         c.route32='unset'
+        c.reason33='none'
         """Bind a task immediately on submission, even if execution later pauses or fails."""
         from agent import listing
         from center_core import text

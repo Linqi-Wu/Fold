@@ -33,6 +33,14 @@ def request(m):
             from agreement import literals, Unclear
             try:quoted=literals(m['text'])
             except Unclear:quoted=[]
+            # A preposed field followed by an explicit comparison verb is
+            # not the quoted body of a single-file literal. Keep the exact
+            # literal parser first and do not reinterpret pasted material.
+            if quoted and project56._field(quoted[0].value):
+                import permissions32,language33
+                if (permissions32.handles(m)
+                        and language33.preposed_field(m['text'],quoted[0])):
+                    return None
             if len(quoted)>=3 and (spec:=project56.agreement(m['text'].strip())):
                 # A bare field is possible. Check the literal identities
                 # instead of relying on a fourth pair of quotation marks.

@@ -2,6 +2,18 @@
 
 ## 先理解，再核对 / Interpreting a new request
 
+### 原件保护和新建条件
+
+在空白的智能对话里试试这条请求。
+
+> 帮我核对「样张.txt」和「清样.md」里的“版号”。两份原件只读。原值完全相同才新建「交接.txt」，只写一次原值，不得附加换行或标题。若不一致，指出差异位置，不用写文件。
+
+“原件只读”约束原件，“不用写文件”只针对值不同的情况。两个值一致时，折页会先核实目标和正文要求，再展示待审批计划。如果你的指令是“本次只读，不要新建”，则不会发起写入。“只允许查看文件名”或“等我确认再读”会阻止读取。遇到角色不明确的文件，折页不会试着打开它来猜用途。
+
+The local planner receives the original message. Fold checks source access independently, then identifies which file and which condition a restriction applies to. A mismatch can end the task with a read-only diagnosis. Creating a separate file still requires an explicit destination, a matching rule and approval. A general read-only instruction prevents creation. Permission to list file names does not allow inspecting their contents.
+
+### 早期版本的识别范围
+
 **修订候选 R3。** 在角色明确时，单次列出的文件名可以不加引号。字段可以在指令里再次出现。折页分别检查“原值都相同才创建”和“有冲突就停写”，同时保留原话给规划模型复核。有歧义的文件名请用完整引号。重复命名目标、变换原值和额外交付都可能导致请求被退回。
 
 **Revision R3.** A field can recur in the message. Bare names need unambiguous boundaries. Fold checks positive creation conditions separately from a no-write conflict branch, retaining both for review.

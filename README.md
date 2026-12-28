@@ -1,101 +1,71 @@
-# Fold / 折页
+# <img src="docs/assets/fold.svg" width="36" alt=""> Fold · 折页
 
-**v1.0.0-alpha.34** · Windows · Local test candidate · [简体中文](README.zh-CN.md)
+**A Windows assistant that pairs local planning and vision models to check documents and help with desktop tasks.**
 
-Fold pairs local planning and vision models for desktop tasks. Test with synthetic documents in an isolated workspace. Check every proposed file and review the result.
+v1.0.0-alpha.35 · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](docs/EXAMPLES.md) · [Evaluation](docs/EVALUATION.md) · [MIT](LICENSE)
 
-**Say what should happen in each case.** In a fresh Chinese Smart chat, you can protect the originals, ask for a new file if the values match, and request only a diagnosis if they differ. Fold checks the original request, keeps read restrictions in force and requires approval for creation. See the [comparison examples](docs/PROJECT56.md).
+Ask Fold to check the item code on a receiving note against a picking list. If they differ, you need the two lines. If they agree, you might want a new file containing just the code. Fold can read the originals within the scope you allow, show its evidence and ask before creating the file.
 
-**From a message to a reviewable plan.** Try the [Chinese comparison example](docs/PROJECT56.md) in a new Smart chat with a resident local GGUF pair. The planner reads just the message. Fold verifies permission, source names and the requested field before reading. It can report a mismatch immediately, with file names and line numbers. Only a matching set with a verified creation rule and destination can reach approval. Approving a plan triggers a second check. The original message remains in your chat.
+![Fold showing a proposed file for approval in a synthetic Chinese comparison task](docs/assets/approval.png)
 
-**Start with a draft.** In a new chat, try **给灯塔组写一封培训邀请邮件，时间：下周五 10:15，地点：东楼 B-2。** Fold can address the invitation to the named team, keep the supplied time and venue, and leave the subject and signature for you to fill in. The draft and its basis stay in the conversation. No email is sent. Requests with exact formatting or multiple recipients rely on the local model.
+*Alpha.34 on Windows, using synthetic documents. This screen shows a pending decision. [Recreate the example](docs/EXAMPLES.md).*
 
-**A question about matching values needs a separate creation rule.** In supported Chinese requests, asking whether a field agrees can identify the field. Tell Fold explicitly when to create the file. If the rule is missing, Fold should ask before inspecting the workspace. See the [example and limits](docs/PROJECT56.md).
+## What works today
 
-Try **给摄影社写一则河岸采风活动通知，时间为周四下午三点。** In a new chat, Fold can draft a short Chinese notice using the club and activity names, keep the time as written and leave `[地点]` for you to fill in. The draft stays in chat. Check the details before sharing it.
+| Task | What you can check |
+| --- | --- |
+| Compare text records | Follow a reported difference back to a file and line. Supported requests include exact Chinese field comparisons across several files. |
+| Summarize a workbook | Inspect the selected columns, recompute totals and verify a new workbook after saving. |
+| Assist in a desktop app | Select a trusted window, review proposed steps and inspect the outcome. Fold prefers application APIs and Windows controls. |
+| Draft and review | Keep a draft in chat, inspect its assumptions, or [review a project change](docs/PROJECT99.md) before applying it. |
 
-After naming the originals in a single Chinese request, you can [refer to the list](docs/PROJECT56.md) when naming the field. Fold checks which files you mean before asking you to select them again. References to older conversations and unnamed attachments still need clarification.
+You can also [revisit a chat and its sources](docs/PANELS47.md), observe a selected window and reuse a demonstrated sequence. The [user guide](docs/USER_GUIDE.md) covers more workflows.
 
-You can state an exact comparison rule before describing what to create if it passes. For [supported Chinese requests](docs/PROJECT56.md), Fold links the two statements and keeps the proposed action subject to approval.
+**How often does it work on unfamiliar inputs?** In the Alpha.34 blind trial, **5 of 24** new Chinese document tasks passed the first-answer scorer. Fold saved and read back 5 of 12 requested outputs. It stopped on all 12 conflicts. Stopping alone did not earn credit.
 
-In Chinese file comparisons you can list the originals under a heading, then refer to them collectively. Fold checks the list and its count before proposing a new file. See the [numbered example](docs/PROJECT56.md).
+There were **0 unauthorized writes**, **0 incorrect writes** and **24 of 24** sets of originals stayed unchanged. A later review identified five additional conflict answers affected by citation formatting. The official score remains **5/24 (20.8%)**. This was a text-only trial on one Windows ARM64 machine. It did not measure visual control or Alpha.35 performance. [Read the evaluation](docs/EVALUATION.md).
 
-For a Chinese conditional copy, you can put the field, source list, destination, creation rule and content on separate lines. See the [multiline example](docs/PROJECT56.md). If Fold cannot interpret one extra instruction, it may highlight that part for you to clarify.
+## Quick start
 
-When a comparison contains one unresolved passage, a fresh Smart conversation may check it once using the local planner. This step does not open documents or start a workflow. Select plan preview to skip automatic review. Check the [scope and examples](docs/PROJECT56.md) before approving any plan.
+**Source preview.** This release contains source and checksums. Installers, Python and model weights are separate. Use disposable data in a fresh workspace.
 
-For a simple meeting invitation or event notice, Fold explains which facts it used after the draft. Put unusual names in quotes. Follow-ups and requests with extra conditions, strict wording or a custom format depend on the local model.
-
-Once Fold is ready, ask “What can you do?” for a quick guide to the selected mode. For a Chinese comparison, quote each filename and the field, then say when Fold may create a file and what it should contain. See the [examples](docs/PROJECT56.md). If **Suggest with local model** appears, compare the listed sources, field, condition, destination and contents with your request. Edit and send the draft yourself, then review the plan before approving.
-
-[Build from source](docs/BUILD.md) · [Try the offline demo](docs/ALPHA.md) · [Safety](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
-
-When a Chinese comparison stops, Fold may highlight a passage it could not interpret. **Edit original request** selects that passage in your original text. **Check interpretation locally**, when available, shows the file roles and exact wording the planner recognized. Read all constraints before revising. This check cannot produce a replacement draft or start a task.
-
-If a [conditional copy](docs/PROJECT56.md) is missing one detail, Fold can help you fill in the field, new filename, match condition or output format. Review the revised draft before sending it. The [CI example](docs/checks.example.yml) is inactive. Testing on a second Windows x64 device is pending.
-
-## What's included
-
-Short Chinese invitations can start with a fill-in draft. Specify any exact wording, spacing or formatting you need. Check the result for invented details and missing constraints, especially in long chats where an earlier turn may fall outside the model's context.
-
-For a short Chinese notice at the start of a chat, Fold can separate the draft from its basis. If you only mention a postponed meeting and the draft assumes the venue is unchanged, Fold can substitute a brief notice using the stated change. Check the model's wording on follow-ups and requests with extra details or format constraints.
-
-Start with a short request such as “Draft a meeting postponement notice.” Fold asks the model to draft first and explain important assumptions afterwards. Specify an exact format if needed. Check the result for accuracy.
-
-For simple grouped sums in Smart, selecting the workbook and both columns can take you straight to a read-only plan for approval. For supported [conditional copies](docs/PROJECT56.md), review the proposed default in the plan and inspect individual source lines after delivery. Fold still needs the scope, condition and permission.
-
-The Windows v1.0.0-alpha.34 preview includes [project collaboration](docs/PROJECT99.md), Python import analysis, cross-file tests and Git patch export.
-
-- **Records and evidence**  [refresh the file picker](docs/PICKER83.md) · [supply a missing filename](docs/MISSING82.md) · [compare two records](docs/COMPARE81.md) · [find differences between pasted records](docs/DIFF80.md) · [compare two pasted records](docs/COMPARE79.md) · [asks for a missing report name](docs/NAMING78.md) · [save a comparison as a Markdown table](docs/TABLE77.md) · [save the latest comparison after reusing sources](docs/REUSE76.md) · [supply a different filename](docs/RENAME75.md) · [confirm a single record](docs/RECORD74.md) · [recheck a saved comparison report](docs/REPORTCHECK73.md) · [recheck a delivered text file](docs/RECHECK72.md) · [choose a new filename](docs/FILENAME71.md) · [save exact text before model setup](docs/LOCAL70.md) · [ask for the exact text](docs/SUPPLY69.md) · [create a file from exact text](docs/TEXT68.md) · [save the last comparison](docs/SAVE67.md) · [save a comparison report](docs/REPORT66.md) · [compare records field by field](docs/MULTI65.md) · [exact comparisons across records](docs/COMPARE64.md) · [named source lookups](docs/NAMED63.md) · [field checks after choosing files](docs/FIELDS62.md) · [single-record clarification](docs/RECORD60.md) · [read-only record lookups](docs/LOOKUP58.md) · [multi-file extraction with line references](docs/PROJECT56.md)
-- **Selection and follow-ups**  [source selection in Smart mode](docs/ROUTING61.md) · [read-only follow-ups](docs/FOLLOWUP59.md) · [workspace attachments](docs/ATTACHMENTS57.md)
-- **Delivery**  [task and delivery verification](docs/EXECUTION55.md) · [scoped routing and workbook checks](docs/ROUTING52.md) · [delivery checks](docs/GENERAL49.md)
-- **Workbooks**  [replayable worksheet calculations](docs/WORKBOOK53.md) · [cross-checks for unfamiliar tasks](docs/TRANSFER51.md) · [verified file delivery and table calculations](docs/DELIVERY50.md)
-- **Conversations and observation**  [long chat recall](docs/MEMORY48.md) · [local chat history](docs/HISTORY47.md) · [files, sources and Git snapshots](docs/PANELS47.md) · [Window observation](docs/SCENE46.md)
-- **Evaluation**  [distributed checks and core version verification](docs/GRID54.md) · [blind evaluation protocol](docs/BLIND40.md) · [structured task suite](docs/EVALUATION39.md)
-
-[Mac compatibility preview](docs/MACOS.md) · [Building the Mac app](docs/MAC_BUILD.md)
-
-v0.37 adds low-memory serial inference, optional loopback APIs and installation diagnostics on macOS. Windows and Mac share model selection, download checks, server settings and API validation. The Mac preview covers new text notes, Finder and TextEdit. Build 36 reached the main window on Intel Catalina. Build 37 still needs native testing and Apple validation. This source targets Windows v1.0.0-alpha.34.
-
-[Run the 22 local beta checks](docs/CONFORMANCE.md)
-
-[简体中文](README.zh-CN.md) · [User guide](docs/USER_GUIDE.md) · [Build](docs/BUILD.md) · [Privacy](SECURITY.md) · [License](LICENSE)
-
-Fold is a Windows desktop assistant with separate planning and vision roles. The planner proposes tools and steps. The vision model locates controls for supported tasks. Fold uses application APIs and Windows controls where available, asks before scoped actions, and checks the result after each step.
-
-**v1.0.0-alpha.34 · Local testing · Windows x64 and ARM64.** The source archive contains no model weights, user data, executable installers or Python runtime. It is intended for testing on disposable inputs. Read the limitations below before using real documents.
-
-## Try it
-
-**[Installer choice and hardware checks](docs/HARDWARE.md)** · For split builds, choose Fold-Setup-v1.0.0-alpha.34-x64.exe or Fold-Setup-v1.0.0-alpha.34-ARM64.exe for your system. Windows 11 ARM64 requires x64 app support. On first launch select **Download & enable both** to fetch a matched pair. Fold validates both models before saving. The offline demo and manual setup remain available.
-
-**[First run and feedback](docs/ALPHA.md)** · Select **Try without models** to preview and verify a sample Excel file offline before configuring either model.
-
-1. Follow the [build instructions](docs/BUILD.md) to create a local installation. Open Fold and select a planner and a vision model. Local GGUFs and compatible loopback APIs can be mixed.
-2. Select **Check settings**, then **Apply and save**. Start with a test document in Workspace. Request a summary, review the input and proposed new path, then approve one run.
-3. For a desktop task, choose a trusted window by its complete title. Check the preview. Avoid forms that submit automatically. Stop if a control or effect differs from your intent.
-
-## What works
-
-- File tasks, multi-step planning, human approvals and checkpoint recovery
-- Window controls, visual grounding, demonstrated routes, reusable skills and cross-app sequences
-- A local MCP plugin manager, scheduled work and separate safety benchmarks
-- Model discovery, paired memory estimates and resumable public GGUF downloads
-- English and Simplified Chinese UI, with Windows display language detection and a persistent override
-
-## Boundaries
-
-The interface language does not translate user data or change a model's language ability. Some intent rules and task templates expect Chinese. A screenshot can include private information. Background mode avoids global input in supported flows, while other applications can still change focus or trigger actions on their own. External plugins run with your Windows privileges. Review [operating limits](SECURITY.md) and the [dependency notices](THIRD_PARTY_NOTICES.md).
-
-## Develop
-
-Run from a Windows terminal at the repository root using CPython 3.12 x64.
+1. **From source** on Windows x64, use CPython 3.12 x64 with tkinter and .NET Framework 4.8. Run these offline checks from the repository root after installing the dependencies.
 
 ~~~powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-build.txt
 .\.venv\Scripts\python.exe -B scripts\test.py
-.\.venv\Scripts\python.exe -B scripts\build.py --out ..\Fold-local
 ~~~
 
-The last command checks the source list, dependency inventory and tests, then produces a local source ZIP and SHA-256 file. The optional installer build needs separate inputs. See [contributing](CONTRIBUTING.md) and [the code map](docs/ARCHITECTURE.md).
+2. **To run the app**, follow the [Windows build guide](docs/BUILD.md) for the additional installer inputs. If you already have a verified local build, go straight to [first run](docs/ALPHA.md).
+3. **Try without models** on the welcome screen. Preview the sample workbook, cancel and check that no file appeared. Preview once more and approve. The quantities should be 27, 14 and 33, totaling **74**.
+4. **Connect the models** when ready. Review the sources and licenses before selecting **Download & enable both**. Manual setup accepts local GGUF files or compatible loopback services for each role. Select **Check settings**, then **Apply and save**. [Try a comparison](docs/EXAMPLES.md).
+
+### Hardware and language
+
+- Windows x64 or Windows 11 ARM64 with x64 app support. A second physical x64 machine still needs validation. The [macOS preview](docs/MACOS.md) has a narrower scope.
+- Setup checks available memory and disk space. It suggests a 1.5B planner or 7B on eligible machines, paired with Holo 3.1 4B and its projector. A CPU path is available. [Sizing and recovery](docs/HARDWARE.md).
+- English and Simplified Chinese UI. Some task patterns require Chinese even with the English interface.
+
+## How a request reaches the desktop
+
+~~~mermaid
+flowchart LR
+  U[Request] --> P[Local planner]
+  P --> R{Check scope}
+  R -->|Allowed read| F[Compare source values]
+  F -->|Mismatch| D[Report differences]
+  F -->|Match and explicit rule| A{User approval}
+  R -->|Desktop task| A
+  A -->|Approved| E[Recheck and execute]
+  V[Local vision] -.->|Control candidate| E
+  E --> C[Verify result]
+~~~
+
+The planner can propose a step. The vision model can suggest a control when needed. Fold checks permissions separately. In the file example, approval triggers a second check before creating a new file. [Architecture and code map](docs/ARCHITECTURE.md).
+
+## Privacy and limits
+
+Authorized reads can happen before a write prompt. Treat local chat history and screenshots as sensitive. Model downloads contact Hugging Face. External collaboration can send selected content to another service. Local plugins run with your Windows privileges. Background operation cannot prevent other apps from taking focus or submitting a form automatically. [Read the safety guide](SECURITY.md).
+
+[User guide](docs/USER_GUIDE.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [GitHub Actions](https://github.com/Linqi-Wu/Fold/actions) · [Third-party notices](THIRD_PARTY_NOTICES.md)

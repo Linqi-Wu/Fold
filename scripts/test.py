@@ -18,5 +18,5 @@ def main():
         suite=unittest.defaultTestLoader.discover(str(ROOT/'tests'),pattern='test_*.py')
         result=unittest.TextTestRunner(verbosity=1).run(suite)
     print('SUMMARY',result.testsRun,'failures',len(result.failures),'errors',len(result.errors),'skipped',len(result.skipped))
-    return int(not result.wasSuccessful() or result.testsRun<1201 or bool(result.skipped))
+    return int(not result.wasSuccessful() or result.testsRun<3663 or bool(result.skipped))
 if __name__=='__main__':sys.exit(main())

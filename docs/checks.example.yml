@@ -1,6 +1,7 @@
 name: Fold source checks
 on:
   push:
+    branches: [main, 'alpha.*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -10,10 +11,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Synthetic calculations and distributed receipt checks
@@ -23,12 +24,12 @@ jobs:
           python -I -S -B -X utf8 scripts/core54.py --app src/fold
   source:
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
           architecture: x64
@@ -43,4 +44,4 @@ jobs:
           }
       - name: Test and build reviewed source archive
         shell: pwsh
-        run: python -X utf8 -B scripts/build.py --out "$env:RUNNER_TEMP/Fold-40-source"
+        run: python -X utf8 -B scripts/build.py --out "$env:RUNNER_TEMP/Fold-source"

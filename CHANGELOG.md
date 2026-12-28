@@ -1,5 +1,10 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.35 · Windows source preview
+
+- 中英文首页展示用虚构单据实际生成的待审批计划。新增[操作示例](docs/EXAMPLES.md)、[评测说明](docs/EVALUATION.md)、[路线图](docs/ROADMAP.md)和贡献指引。源码构建只接受审核过的这一张截图。
+- The Windows and Linux checks use pinned actions and read-only repository permissions. Both guides distinguish source checks, hardware tests and independent first attempts. The planner, vision model and approval rules are unchanged.
+
 ## v1.0.0-alpha.34 · Windows test candidate
 
 - 新对话中核对文本时，先按原文绑定文件与字段。重复出现的同一字段可合并核对，条件中的否定词和独立的禁止写入要求分开判断。创建仍须审批，执行前复查原件。

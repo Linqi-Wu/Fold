@@ -26,7 +26,9 @@ docs/CONSTRAINTS44.md
 docs/DELIVERY50.md
 docs/DEPENDENCIES.json
 docs/DIFF80.md
+docs/EVALUATION.md
 docs/EVALUATION39.md
+docs/EXAMPLES.md
 docs/EXECUTION55.md
 docs/FIELDS62.md
 docs/FILENAME71.md
@@ -61,6 +63,7 @@ docs/RENAME75.md
 docs/REPORT66.md
 docs/REPORTCHECK73.md
 docs/REUSE76.md
+docs/ROADMAP.md
 docs/ROUTING52.md
 docs/ROUTING61.md
 docs/SAVE67.md
@@ -74,6 +77,8 @@ docs/TRANSFER51.md
 docs/USER_GUIDE.md
 docs/WATCH45.md
 docs/WORKBOOK53.md
+docs/assets/approval.png
+docs/assets/fold.svg
 docs/checks.example.yml
 macos/artifacts.lock
 macos/launcher.c
@@ -356,6 +361,7 @@ tests/test_binding61.py
 tests/test_boundaries17.py
 tests/test_bundle98.py
 tests/test_collab95.py
+tests/test_community35.py
 tests/test_compare79.py
 tests/test_compare_records64.py
 tests/test_comparison64.py

@@ -48,6 +48,7 @@
 *.xlsx
 *.docx
 *.png
+!docs/assets/approval.png
 *.jpg
 *.webp
 *.dmp

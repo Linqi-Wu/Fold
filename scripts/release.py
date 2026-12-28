@@ -6,6 +6,8 @@ sys.path.insert(0,str(ROOT/'scripts'))
 try:from core54 import release_version
 finally:sys.path.pop(0)
 LIST='release-files.txt'
+SCREENSHOT='docs/assets/approval.png'
+SCREENSHOT_SHA256='9328fb61e5b08f992f562d35b6646af0fedcab8770e5f55d8d19fe1750fc230c'
 ALLOWED={'.md','.py','.js','.cs','.css','.html','.svg','.ico','.lock','.manifest','.json','.txt','.yml'}
 SPECIAL={'.gitignore','.gitattributes','.editorconfig','LICENSE'}
 METADATA={'src/fold/cases.json','docs/DEPENDENCIES.json',
@@ -27,11 +29,14 @@ def name_check(name):
     require(name and not p.is_absolute() and p.as_posix()==name and not any(c in name for c in '\\:\0\n\r'),'Invalid relative path')
     require(all(x not in ('.','..') and x.casefold() not in FORBIDDEN and not x.lower().startswith('.env')
             and not x.endswith((' ','.')) for x in p.parts),'Private path '+name)
-    require(name in SPECIAL or p.suffix in ALLOWED or name=='macos/launcher.c','Unexpected format '+name)
+    require(name in SPECIAL or p.suffix in ALLOWED or name in ('macos/launcher.c',SCREENSHOT),'Unexpected format '+name)
     if p.suffix=='.json':require(name in METADATA,'Unreviewed JSON '+name)
     if p.suffix=='.ico':require(name=='src/fold/Fold.ico','Unreviewed icon')
 def content_check(name,data):
     require(0<len(data)<=2000000,'Unexpected file size '+name)
+    if name==SCREENSHOT:
+        require(hashlib.sha256(data).hexdigest()==SCREENSHOT_SHA256,'Unreviewed screenshot')
+        return
     if name.endswith('.ico'):
         require(data.startswith(b'\0\0\1\0'),'Invalid icon')
         return
@@ -117,6 +122,8 @@ def reviewed():
               'docs/PANELS47.md','tests/test_panels47.py','src/fold/panels47.py',
               'docs/SCENE46.md','tests/test_stage46.py','src/fold/ReadFrame46.cs','src/fold/readframe46.py','src/fold/scene46.py',
               'scripts/mac_release.py','tests/test_stage37.py','tests/test_mac_release37.py','docs/MAC_BUILD.md'}
+    required.update({SCREENSHOT,'docs/assets/fold.svg','docs/EVALUATION.md','docs/EXAMPLES.md',
+                     'docs/ROADMAP.md','tests/test_community35.py'})
     require(required.issubset(names),'Missing required source')
     for name in names:
         name_check(name)

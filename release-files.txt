@@ -2,6 +2,7 @@
 .gitattributes
 .github/ISSUE_TEMPLATE/alpha.md
 .github/PULL_REQUEST_TEMPLATE.md
+.github/workflows/checks.yml
 .gitignore
 CHANGELOG.md
 CONTRIBUTING.md

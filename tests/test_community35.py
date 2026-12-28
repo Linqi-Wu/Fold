@@ -43,6 +43,10 @@ class PublicSourceTests(unittest.TestCase):
                 self.assertIn(item, text)
                 self.assertTrue((ROOT / item).is_file())
 
+    def test_workflow_matches_reviewed_source(self):
+        self.assertEqual((ROOT / '.github/workflows/checks.yml').read_bytes(),
+                         (ROOT / 'docs/checks.example.yml').read_bytes())
+
     def test_ci_sources_only(self):
         text = (ROOT / 'docs/checks.example.yml').read_text(encoding='utf8')
         self.assertIn('permissions:\n  contents: read\n', text)

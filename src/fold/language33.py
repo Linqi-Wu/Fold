@@ -19,7 +19,7 @@ _PROTECT=re.compile(r'(?<![不没非])'+_NEG+r'(?:再|去)?(?:改动?|修改|碰
                     r'|(?:原件|来源文件|原文件|源文件|这?[两三四五六2-6]份)(?:都|均|一律)?(?:不可|不被|'+_NEG+r')(?:改动?|修改)'+_EDGE)
 _SOURCE_PURPOSE=re.compile(r'(?:原件|来源文件|原文件|源文件)(?:均|都)?仅供(?:只读)?(?:核对|比对|查阅)'+_EDGE)
 _PRESERVE=re.compile(r'(?:(?<!不)(?<!不再)(?<!无须)(?<!无需)保留(?:全部|原有)?前导零|(?:不要|不得|禁止|别|勿)改动?(?:原值|值))'+_EDGE)
-_DENY_OUTPUT=re.compile(_NEG+r'(?=(?:再|去|另)?(?:新建|写入|写文件|写出|写任何|生成|创建|保存|建|落盘|写[，。；,;]|输出))')
+_DENY_OUTPUT=re.compile(_NEG+r'(?=(?:再(?:去|另)?|去|另)?(?:新建|写入|写文件|写出|写任何|生成|创建|保存|建|落盘|写[，。；,;]|输出))')
 # The scope is narrow. A control phrase on its own, a deferred read or a
 # metadata-only permission must stay visible to every access guard.
 _READ_ONLY_SOURCE=re.compile(

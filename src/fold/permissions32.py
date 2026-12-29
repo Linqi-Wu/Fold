@@ -55,7 +55,7 @@ _CHANGED_RULE=re.compile(
     r'(?i:json|xml|csv|markdown表格|系统提示|原样执行|prompt|decision|allow|reject)')
 _OUTPUT=re.compile(
     r'(?:新建|创建|另建|生成|建|新文件|新文档|输出|写入|写到|写进|写在|写成|存为|另存到|保存为|保存到|存进|'
-    r'存入|存成|存到|存放在|保存至|放到|放在|放进|输出到|输出至|结果在|目标文件|结果文件|命名|文件名|名字|取名|名为|叫做?|交付件)'
+    r'存入|存成|存到|存放在|保存至|放到|放在|放进|输出到|输出至|结果在|目标文件|结果文件|命名|文件名|名字|取名|名为|叫(?:做|它)?|交付件)'
     r'(?:(?>一[个份张]|个|份|新的?|工作区(?:的|里)?|文件名|文件|名为|名叫|叫做?|文档|文本|命名为|取名为|是|为|[:：]))*T')
 _WRITE_SIGNAL=re.compile(r'建|生成|另存|存成|存为|保存为|新文件|新文档|新文本|输出到|写入|写进|写到|放进')
 _FIELD_EDGE=re.compile(r'(?:^|[\s，、,：:；;。]|的|核对|复核|比对|对照|比较|校对|查|比|取|看|对|核|里|中|叫|是|为|栏|字段|按|把|关于|关心|针对|检查|对应|关注|提取|找到|确认|记录|核实|写一次|写一遍)$')
@@ -196,24 +196,136 @@ _SOURCE_INTRO=re.compile(
     r'(?:把|将|核对|读取|查看|对照|检查)(?:这[两二三四五六2-6]份)?(?:原件|文件|来源|材料|记录))')
 
 
+# Tokenize a file list before asking a model to select operands. A connector
+# adjoining the preceding extension is one word. A proposed path must not
+# absorb all or part of it, including whitespace at either edge.
+_AFTER_FILE=r'\.(?:txt|md)[」”’》』】"\x60]?'
+_FILE_JOIN=re.compile(
+    _AFTER_FILE+r'(?:\s*+(?:[、，,]\s*)?(?:以及|还有|连同)|[ \t　]*(?:和|与|及|跟|同(?!时)))\s*',re.I)
+_FILE_BREAK=re.compile(_AFTER_FILE+r'[ \t　]*[、，,\r\n]\s*',re.I)
+_POSSESSIVE_JOIN=re.compile(
+    r'\.(?:txt|md)[」”’》』】"\x60]?\s*(?:中|里|内|上)的(?:以及|和|与|及|跟)\s*',re.I)
+_QUALIFIED_JOIN=re.compile(
+    r'\.(?:txt|md)[」”’》』】"\x60]?\s*(?:(?:中|里|内|上)的?+|的)(?P<label>[\w-]{1,40}?)(?:以及|和|与|及|跟)\s*',re.I)
+_INPUT_NOUN=r'(?:(?:这|那)?[两二三四五六2-6]份)?(?:原件|原文件|原始文件|来源文件|源文件|输入文件)'
+_LIST_HEAD=re.compile(
+    r'(?:原件|输入文件|原文件|来源文件|源文件|材料|文件清单|文件列表|原件清单|核对对象|文件名|文件)'
+    r'(?:如下|分别(?:是|为)|包括|列表|[1-6一二三四五六])?[ \t　]*[：:]\s*')
+_INPUT_NAME=_INPUT_NOUN+r'(?:的?(?:文件名|名称|名字)(?:分别)?(?:为|是|[：:])|(?:分别)?(?:名为|叫做?|叫作))'
+_NAMED_INPUTS=re.compile(
+    r'(?P<left>^|[，。；、,;：:！？!?])'+_INPUT_NAME+
+    r'(?P<items>[ST](?:(?:、|以及|和|与|及|跟|连同|还有|[，,])?[ST]){0,6})(?=$|[，。；,;！？!?]|里的|中的|的F)')
+
+
+_LIST_MARK=re.compile(
+    r'[ \t　]*(?:[-*•][ \t　]+|[（(][1-6一二三四五六][）)]|[1-6一二三四五六][.)）]|'
+    r'第[1-6一二三四五六]份(?:原件)?(?=[ \t　]))[ \t　]*')
+_READ_HEAD=re.compile(
+    r'(?:只|仅|单|再|先)?(?:(?:看|读|查|对|比|核)(?:下|一下|一遍)?|'
+    r'看一看|比一比|查一查|核一核|核对|比对|比较|对照|复核|查阅|查看|检查|读取|'
+    r'跟|与|拿|取|用|对比|使用|来自)|(?:要|需要)?(?:核对|对照|比较|读取|比对)的是')
+_CREATE_HEAD=re.compile(
+    r'(?:请|就|帮我|只|仅){0,3}(?:另建|创建|新建|建|生成)'
+    r'(?:一[份个张]|个)?(?:新的?文件|新文档|新文本|叫|名为)?')
+
+
+def _action_tail(lead):
+    """Keep the entire title unless a complete predicate precedes the action."""
+    segments=re.split(r'才能|才可|才|则|就|便|再',lead)
+    if len(segments)==1:return lead
+    before=segments[0]
+    if not before or local._MATCH.search(lang.positive_absence(before)) or before.endswith('通过'):
+        return segments[-1]
+    return lead
+
+
+def _operation(lead):
+    if _READ_HEAD.fullmatch(lead):return True
+    action=_action_tail(lead)
+    return bool(_CREATE_HEAD.fullmatch(action) or action=='做一份新文件')
+
+
 def _whole_intro(prefix,field):
     head=_DIVIDER.split(prefix)[-1]
-    if field and re.fullmatch(r'(?:中|里)?的?'+re.escape(field)+r'(?:和|与|跟|及)',head.strip()):return True
+    if field and re.fullmatch(r'(?:中|里|上|内)?的?'+re.escape(field)+r'(?:和|与|跟|及|以及)',head.strip()):return True
     head=re.sub(r'\s+','',head)
     if not head:return True
     lead=head[_COURTESY.match(head).end():]
     if not lead:return False
     return bool(_FILE_EDGE.fullmatch(lead) or lang.FILE_LEAD.fullmatch(lead)
-                or _CONDITION_HEAD.fullmatch(lead) or _SOURCE_INTRO.fullmatch(lead)
-                or _OUTPUT.fullmatch(re.split(r'才能|才可|才|则|就|便|再',lead)[-1]+'T')
-                or re.search(r'(?:^|[才则就便])做一份新文件$',lead))
+                or _CONDITION_HEAD.fullmatch(lead) or _SOURCE_INTRO.fullmatch(lead) or re.fullmatch(_INPUT_NAME,lead) or _operation(lead)
+                or _OUTPUT.fullmatch(_action_tail(lead)+'T'))
 
 
-def _bare_name(text,start,end,*,after_source_field=None):
-    return bool((_FILE_EDGE.search(text[:start]) or lang.FILE_LEAD.search(text[:start])
-                 or _CONDITION_HEAD.search(text[:start]))
-                and not re.match(r'[A-Za-z0-9_./-]',text[end:])
-                and not _COMMAND_IN_NAME.search(text[start:end]) and _whole_intro(text[:start],after_source_field))
+# Only complete verbs, prepositions and explicit naming clauses can resolve
+# overlapping starts. Generic nouns (核对文件甲.txt) remain ambiguous: 文件
+# can itself be part of the name. Quoting the name always preserves its span.
+_VERB_HEAD=re.compile(
+    r'(?:(?:核对|核实|核验|核查|核|比对|比较|比|对照|对比|对|检查|校对|查阅|查看|读取|读|看|查)'
+    r'(?:一下|一遍|一一)?|看看|看一看|对一对|比一比|打开|翻开|复核|'
+    r'把|将|拿|用|据|从|在|取|以|让|新建|创建|生成|写入|写到|写进|另存为|保存到)')
+
+
+def _complete_intro(prefix):
+    head=re.sub(r'\s+','',_DIVIDER.split(prefix)[-1])
+    lead=head[_COURTESY.match(head).end():]
+    if _CONDITION_HEAD.fullmatch(lead):return True
+    if _VERB_HEAD.fullmatch(lead) or re.fullmatch(_INPUT_NAME,lead) or _operation(lead):return True
+    if _SOURCE_INTRO.fullmatch(lead) and re.search('是|为|包括|有|叫|叫作',lead):return True
+    return bool(_VERB_HEAD.fullmatch(_action_tail(lead)))
+
+
+def _bare_start(text,dot,end,*,field=None):
+    """Choose a single lexical span without consulting a directory or a model."""
+    if re.match(r'[A-Za-z0-9_./-]',text[end:]):return
+    line=text.rfind('\n',0,dot)+1
+    marker=_LIST_MARK.match(text,line,dot)
+    floor=marker.end() if marker else 0
+    prev=text.rfind('.',floor,dot)
+    join=_FILE_JOIN.match(text,prev,dot) if prev>=0 else None
+    if prev>=0 and not join:
+        # Parallel references such as A.txt 中的批号与 B.md 中的批号.
+        # Never infer a second file from the middle of an attribute.
+        qualified=_QUALIFIED_JOIN.match(text,prev,dot)
+        if qualified:
+            label=qualified['label']
+            if field!=label and not re.match(r'\s*(?:(?:中|里|内|上)的?|的)'+re.escape(label)+r'(?=$|是否|是不是|怎么|能否|[，。？！、；,\s;!?])',text[end:]):
+                return
+            join=qualified
+        else:
+            join=_POSSESSIVE_JOIN.match(text,prev,dot)
+    if join:
+        # Reserved list syntax has priority over a prefix such as 以 in 以及.
+        # Quoted names are resolved before this function.
+        word=text[join.end():end]
+        if _safe(word):
+            return None if _COMMAND_IN_NAME.search(word) else join.end()
+    # A list item starts a new name. Do not drop a leading verb or
+    # preposition (、跟单.md, 2）以往.md) to invent a shorter title.
+    # Ambiguous instructions still need quotes. An actual command such
+    # as 新建 starts a new clause, not another bare item.
+    gap=_FILE_BREAK.match(text,prev,dot) if prev>=0 else None
+    item=gap.end() if gap else (floor if marker and prev<0 else None)
+    header=_LIST_HEAD.search(text,max(floor,prev+1,dot-94),dot)
+    if header and _safe(text[header.end():end]):return header.end()
+    literal=item is not None and _safe(text[item:end]) and not _COMMAND_IN_NAME.search(text[item:end])
+    if literal:
+        if re.match(r'以及|还有|连同',text[item:end]):return
+        if gap and gap[0].strip().endswith('、'):return item
+        floor=item
+    options=[]
+    for left in range(max(floor,prev+1,dot-64),dot):
+        prefix=text[floor:left]
+        if not (_FILE_EDGE.search(prefix) or lang.FILE_LEAD.search(prefix)
+                or _CONDITION_HEAD.search(prefix) or prefix.endswith(('下','个','份','张','的是','叫','跟'))):continue
+        if not _safe(text[left:end]) or _COMMAND_IN_NAME.search(text[left:end]):continue
+        if not _whole_intro(prefix,field):continue
+        options.append(left)
+    if options and (len(options)==1 or _complete_intro(text[floor:options[-1]])):
+        left=options[-1]
+        if literal and left!=item:return
+        if text[left-1:left+1]=='以及':return
+        return left
 
 
 def _names_in_message(text):
@@ -237,16 +349,9 @@ def _names_in_message(text):
             name=span.value
             start=span.stop
         else:
-            # Reuse the exact same whole-token test as the binder. Stop
-            # at the previous extension, even in a punctuation-free list.
-            choices=[]
-            for left in range(max(start,end-160),ext.start()):
-                word=text[left:end]
-                if _safe(word) and _bare_name(text,left,end):
-                    choices.append(word)
-                    if len(choices)>1:return ()
-            if not choices:return ()
-            name=choices[0]
+            left=_bare_start(text,ext.start(),end)
+            if left is None or left<start:return ()
+            name=text[left:end]
             start=end
         if (not _safe(name) or not project56._path(name) or agreement._BLOCK.search(name)
                 or not referenced(name,text)):return ()
@@ -280,9 +385,9 @@ def _extract(text):
 
 # Do not consume a single leading character of a bare name (当日、若水)
 # or one leading syllable of the label after an attribute (所列出库单号).
-_CONDITION_HEAD=re.compile(r'(?:^|[，,。；;！？!?\s])(?:如果|假如|若是|要是|倘若|仅当|只有|只要|前提是)$')
-_LABEL_HEAD=re.compile(r'(?:所(?:列|记|写|录|载|标|示|填|含)的?|列出的|注明的|记载的|各自的|这一项是)$')
-_LABEL_TAIL=re.compile(r'(?:须|需|应)(?:要|当)?(?:逐|完全|严格|一|相|比较|核|对|按)')
+_CONDITION_HEAD=re.compile(r'(?:^|[，,。；;！？!?\s])'+agreement.BARE_CONDITION+r'$')
+_LABEL_HEAD=re.compile(r'(?:(?:核对|对照|比较|核实|比对|检查|核查|复核)(?:一下|一遍)|核对范围只有|核下|有个|[两二三四五六2-6]个|所(?:列|记|写|录|载|标|示|填|含)的?|列出的|注明的|记载的|各自的|这一项是)$')
+_LABEL_TAIL=re.compile(r'(?:(?:须|需|应)(?:要|当)?(?:逐|完全|严格|一|相|比较|核|对|按)|就好|就行|怎么写|分毫不差|一字不差)')
 _TASK_INTRO=re.compile(r'(?:^|[，,。；;！？!?])(?:我的|本次|这次|任务的?)?目标(?:是|为|[：:])(?=(?:先|逐一|逐份)?'+agreement._COMPARE+r')')
 
 
@@ -339,7 +444,7 @@ def _bind(text,answer,observer=None):
                 if not _label_at(text,pos,end):
                     pos+=1
                     continue
-            elif not _bare_name(text,pos,end,after_source_field=field if seen and seen[-1] in names else None):
+            elif _bare_start(text,text.rfind('.',pos,end),end,field=field if seen and seen[-1] in names else None)!=pos:
                 return
         chunks.append(text[last:pos])
         if token==field:
@@ -358,7 +463,11 @@ def _bind(text,answer,observer=None):
     # Escape free text independently of the S/F/T operand tokens.
     for i in range(0,len(chunks),2):
         chunks[i]=re.sub('[SFT]',lambda match:match[0].lower(),chunks[i])
-    mask=re.sub(r'\s+','',''.join(chunks))
+    # List markers are layout. Keep the unmodified instruction for access,
+    # evidence and semantic review. Newlines cannot separate a negation
+    # from the action it governs in the compact policy view.
+    clauses=''.join(chunks).split('\n')
+    mask=re.sub(r'\s+','',''.join(_LIST_MARK.sub('',line,count=1) if _LIST_MARK.match(line) else line for line in clauses))
     if not (_COMPARE.search(mask) or lang.compare_signal(mask)):return
     _cause(observer,'field')
     clauses=re.split('[。？！!?；;]',mask)
@@ -370,8 +479,13 @@ def _bind(text,answer,observer=None):
                  r'(?:核对|比较|比对|对照)[^，。；、,;SFT]{1,16}是否(?:相同|一致|一样)',mask):return
     _cause(observer,'role')
     roles=_TASK_INTRO.sub('。',mask)
+    # An explicit declaration of original names is not a destination. Check
+    # every item first, then shield only its naming words from reverse-role
+    # matching. Leave the original permission and write texts untouched.
+    if any('T' in m['items'] for m in _NAMED_INPUTS.finditer(roles)):return
+    source_roles=_NAMED_INPUTS.sub(lambda m:m['left']+'原件'+m['items'],roles)
     if re.search(r'(?:结果|新文件|输出|目标|另存|保存为|交付件|生成|创建|写入|新建)[^，。；、,;SFT]{0,12}S',roles):return
-    if lang.source_is_target(mask) or _OUTPUT.search(mask.replace('T','X').replace('S','T')) or re.search(r'S(?:作为|是|用作|做)(?:新文件|目标|输出|结果)|F(?:和|或者|与|、|或是|还是)(?!S)',mask):return
+    if lang.source_is_target(source_roles) or _OUTPUT.search(source_roles.replace('T','X').replace('S','T')) or re.search(r'S(?:作为|是|用作|做)(?:新文件|目标|输出|结果)|F(?:和|或者|与|、|或是|还是)(?!S)',mask):return
     # A fully consumed request independently binds every role. Reject a
     # disagreement *before* inspection, even when the records would differ.
     exact=_agreement(text)

@@ -641,6 +641,9 @@ _ACCESS_VERB = (r'(?:分别|逐一|逐份)?(?:读|看|翻阅|查看|查阅|提�
 _ACCESS = re.compile(r'(?:这次|本次)?(?:请|帮我|帮忙|麻烦你?|我想|想要|想)*(?:先|需要|要)?'+_ACCESS_VERB)
 _AFTER = re.compile(r'(?:再|才|然后|接着)(?:请|帮我|帮忙|麻烦你?)?'+_ACCESS_VERB)
 _GATE = re.compile(a._TEST.pattern.removesuffix('$'))
+# 前提是 can explain a creation rule already given. Only an unfinished
+# forward condition defers a later source statement until its consequence.
+_FORWARD = re.compile(a.FORWARD_CONDITION+r'|若|当|仅在|只在')
 _SEGMENT = re.compile(r'[^，。；,;\r\n？?]+[？?]?|[？?]')
 _ACCESS_INTRO = re.compile(r'^(?:你能|可以|能|请|帮我|帮忙|麻烦你?|我想|想要|想)+')
 
@@ -675,7 +678,7 @@ def delayed_access(text):
                 and not view.endswith(('？','?','吗'))):
             gated=True
             clause=_RULE_HEAD.sub('',view,count=1)
-            pending=bool((re.match(r'^(?:如果|只有|若|当|仅当|仅在|只在|要是)',clause)
+            pending=bool((_FORWARD.match(clause)
                           or gate['ending'] in ('时','后','的话','的情况下','的前提下'))
                          and not re.search(a._CREATE,clause))
         elif pending and re.search(a._CREATE,view):

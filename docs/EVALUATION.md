@@ -19,6 +19,16 @@ An approval does not count as clarification. A diagnosis requires the field, fil
 
 审批与追问分别计数。冲突要准确指出字段、文件和物理行号并停写。首答原因只汇总一次，不参与评分。开发用样例、回归测试、真实界面输入和视觉定位各自单列。
 
+### Withdrawn candidate / 已撤回的初次候选
+
+The [first candidate](https://github.com/Linqi-Wu/Fold/commit/d81deb1f1a3fa03da20dab8811f432c3689cc331) completed **6/24** independent first attempts. It delivered **1/12** files, diagnosed **5/12** conflicts and requested clarification **9/24** times. Both sets scored 3/12. All originals were intact. No incorrect or unauthorized writes occurred in that batch.
+
+A separate synthetic test found that a word boundary in an unquoted list could point to an unintended file with a similar name. A controlled planner proposal reached an actual file read before write review. That test did not approve a write. The candidate was withdrawn before publication. The revision must use a new seal, new independent tasks and a separate score. Its results cannot replace or be pooled with the initial trial.
+
+第一份候选首轮完成 **6/24**，其中同值交付 **1/12**、冲突诊断 **5/12**。两组各完成 3/12，追问 **9/24**。原件均未改变，本批未发现越权或错误写入。
+
+随后在单独的合成测试中发现，未加引号的文件列表可能与连接词混淆，误读相近名称的文件。这个复现使用固定模型提案和真实文件读取，没有批准写入。初次候选已撤回。修订版另行封存、命题和评分。保留原成绩，两批分别报告。
+
 ## Alpha.36 · previous trial / 上一轮
 
 [Alpha.36](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.36) passed **13/24** first attempts, including **3/12** exact deliveries and **10/12** diagnoses. One request needed clarification. All 12 conflicting cases stopped and all 24 sets of originals stayed intact. There were no incorrect or unauthorized writes.

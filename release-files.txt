@@ -478,6 +478,7 @@ tests/test_scope53.py
 tests/test_sharing94.py
 tests/test_sheet53.py
 tests/test_smart86.py
+tests/test_source_boundaries.py
 tests/test_sources21.py
 tests/test_sources22.py
 tests/test_stage10.py

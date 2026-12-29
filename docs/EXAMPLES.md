@@ -21,6 +21,10 @@ Create two UTF-8 files in the workspace, each containing one line. Start a fresh
 
 The request allows creation of `复核.txt` only when both values match. The new file should contain the original code once.
 
+建议给文件名加引号，尤其是名称含空格、连接词或操作词时。如果折页要求澄清，请明确标注原件与目标。无模型试玩可能无法识别带有附加限制的口语请求。
+
+Quote filenames, especially when they contain spaces, conjunctions or action words. If Fold asks for clarification, label the source files and the destination explicitly. The model-free demo may need help with conversational requests that include additional restrictions.
+
 1. 检查待审批计划中的原件、字段和目标。先取消一次，确认没有生成新文件。
    Inspect the sources, field and destination in the plan. Cancel once and verify that no file appeared.
 2. 在新对话里再次发送请求。同意前确认目标文件尚不存在。执行后打开新文件，检查正文只有 `Q-190`，并回查两份原件。

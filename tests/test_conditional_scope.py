@@ -28,6 +28,30 @@ class CreationScope(TestCase):
     conflict = fixtures.NaturalLanguage.conflict
     check_reply = fixtures.NaturalLanguage.check_reply
 
+    def test_field_focus_and_mismatch_location_do_not_cancel_approval(self):
+        self.approved_copy('请只核对「青箱.txt」和「蓝箱.md」里的「批号」。'+COPY+
+                           '否则只说明差异并指出文件名和行号。')
+
+    def test_read_permission_is_checked_before_the_planner(self):
+        for ban in ('原件禁读。','原件不供阅读。','不开放任何正文。','没有第二份原件的读取权限。',
+                    '请不要以任何方式打开原件。','没有开放第二份原件的读取权限。',
+                    '不必再去创建或打开原件。','禁止再去读取。'):
+            with self.subTest(ban=ban):
+                self.refuse(ASK+ban)
+        self.api.assert_not_called()
+        self.review.assert_not_called()
+
+    def test_stop_only_in_a_conflict_can_coexist_with_creation(self):
+        self.approved_copy(CHECK+'若不一致就停，不用再另建文件。'+COPY+'原件禁写。')
+
+    def test_second_instruction_is_never_covered_by_the_diagnosis(self):
+        for end in ('并编辑原件。','，并更新原件。','，同时记录到原件。','。请把结论写入日志。',
+                    '。把结果写入第二份原件。','。请把结果写入本地日志。','。请把结果写回原件。',
+                    '。全程禁写。','。到核对为止。','。只核对批号。'):
+            with self.subTest(end=end):
+                self.blocked_write(ASK+'否则说明差异'+end)
+        self.review.assert_not_called()
+
     def test_picker_and_preview_deny_access_without_repeating_operands(self):
         from conversations47 import LinkedPanels
         for preview in (False,True):

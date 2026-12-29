@@ -64,7 +64,12 @@ _ONCE_ONLY = re.compile(r'(?:把|将)(.+?)(?:(?:照|按)?原样|原封不动地?
 _FORMAT = re.compile(r'(?:(?:只|按原样|原样)?写'+_ONCE+r'(?:即可|就好)?|'
                      r'保留原格式|(?:连)?(?:字段名|标题|引号)(?:也)?(?:不用|不要)写|'
                      r'(?:别|不要|不)(?:写别的|写其他内容|加标题|加引号|加字段名|加换行|换行|添加其他内容|加(?:任何)?其他内容))')
-_IF = re.compile(r'^(?:只有当|仅当|仅在|只在|如果|只有|若|当|但?前提是|但?条件是|必须是|要是)')
+# Use the same complete conditional words for constrained decoding,
+# source binding and the closed grammar. A prefix such as 若 in 若是
+# must not be stripped on its own to create a different filename.
+FORWARD_CONDITION = r'(?:如果|假如|若是|要是|倘若|仅当|只有|只要)'
+BARE_CONDITION = r'(?:'+FORWARD_CONDITION+r'|前提是)'
+_IF = re.compile(r'^(?:只有当|'+BARE_CONDITION+r'|仅在|只在|若|当|但前提是|但?条件是|必须是)')
 _TEST = re.compile(r'(?P<quantifier>全部|全都|都|均|全)?(?P<strength>(?:严格|逐字)?(?:完全)?)'
                    r'(?P<equality>相同|一致|相等|一样|相符|吻合|一模一样|一字不差|毫无差异|对得上|相同无误)'
                    r'(?P<ending>时|后|的情况下|的话|为前提|的前提下)?$')
@@ -587,6 +592,8 @@ class _Request:
         if prefix.startswith('必须') and _COUNT.match(prefix[2:]):
             prefix=prefix[2:]
         intro=_IF.match(prefix)
+        if intro and intro[0]=='若' and re.match(r'[\w（）()\-]+\.(?:txt|md)',prefix[intro.end():],re.I):
+            raise Unclear(_SOURCES)
         if intro and intro[0] in ('只有当','当'):
             # A bare 当 can be part of the field. Require a boundary or an
             # independently established reference before stripping it.

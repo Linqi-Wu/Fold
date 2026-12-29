@@ -2,6 +2,9 @@
 
 ## v1.0.0-alpha.37 · Windows source preview
 
+- Withdraw the first candidate. Share filename boundaries between structured decoding and read authorization. Cover similar names, quoted operands, file lists and stop instructions in synthetic checks.
+- 撤回首份候选。文件名提取与读前核对使用相同的分词边界。增加相近文件名、带引号的原件、并列清单与停写条件的对照测试。
+
 - Check read restrictions even when the user selects files without repeating their names. Include previews and pending source choices.
 - Separate source protection, a complete write veto and conflict-only reporting. Check that an actual field equality condition governs creation. Keep original approval and readback checks.
 - Add synthetic controller tests, a portable policy suite and first-answer diagnostics. [Evaluation criteria](docs/EVALUATION.md) · [Results](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.37).

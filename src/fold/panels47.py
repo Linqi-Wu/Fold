@@ -5,6 +5,7 @@ from pathlib import Path
 import queue
 import re
 import shutil
+import sqlite3
 import stat
 import subprocess
 import threading
@@ -101,6 +102,28 @@ def _project56(job, marks, w):
     return rows
 
 
+def _restricted_history(job, w):
+    """A lost reason step must not turn a field result into a full preview.
+
+    The normalized goal and original approval ticket live outside the step
+    list. Neither can grant a citation. Both can prevent a fallback preview.
+    """
+    if not job:
+        return False
+    import project56
+    import approvals
+    try:
+        if project56.agreement(job['goal']):
+            return True
+        if w is not None:
+            review = w.db.execute('SELECT ticket FROM center_reviews WHERE job=?', (job['id'],)).fetchone()
+            if review and review[0] != approvals.ticket(job):
+                return True
+    except (KeyError, ValueError, TypeError, AttributeError, IndexError, sqlite3.Error):
+        return True
+    return False
+
+
 def sources(steps, marks, job=None, w=None):
     """Use completed step results, never re-read an input to reconstruct past evidence."""
     try:
@@ -113,6 +136,8 @@ def sources(steps, marks, job=None, w=None):
     agreement = any('recordSchema' in s or 'read32' in s or 'interpretation31' in s
                     or (isinstance(s.get('project56'),dict) and 'agreement' in s['project56'])
                     for s in steps)
+    if not rows and not agreement and any(s.get('op') == 'read' for s in steps):
+        agreement = _restricted_history(job, w)
     # _project56 has replayed the exact content against all approved rows.
     # A horizontal table's physical line can include unrelated private cells.
     literal = marks[len(rows)+1]['result']['content'] if agreement and rows else None

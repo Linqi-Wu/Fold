@@ -70,6 +70,30 @@ class WorkspacePaths(unittest.TestCase):
         self.assertEqual(agent.listing(root), [])
         self.assertEqual(source.read_bytes(), b'keep')
 
+    def test_dangling_junction_checked_before_target_resolution(self):
+        # Resolving a dangling short-name target can spuriously look like a
+        # containment failure. Use both target spellings and check the entry
+        # directly so rejecting it never depends on the path comparison.
+        long_root = self.long/'storage'
+        short_root = self.short/'storage'
+        long_root.mkdir()
+        for i, root in enumerate((long_root, short_root)):
+            target = root/'temporary'
+            target.mkdir()
+            leaf = f'junction-{i}.txt'
+            self.junction(long_root/leaf, target)
+            target.rmdir()
+            for parent in (short_root, long_root):
+                with self.subTest(target=i, short=parent!=long_root):
+                    self.assertTrue((parent/leaf).is_junction())
+                    self.assertRaises(ValueError, agent.validate, parent/leaf)
+                    self.assertRaises(ValueError, agent.safe, parent, leaf)
+                    self.assertRaises(ValueError, agent.safe, parent, leaf, True)
+                    self.assertRaises(ValueError, agent.safe, parent, leaf+'/nested.md')
+                    self.assertEqual(agent.listing(parent), [])
+                    self.assertFalse(target.exists())
+                    self.assertEqual(agent.safe(parent,'ordinary.txt'),parent/'ordinary.txt')
+
     def test_linked_workspace_or_ancestor_cannot_be_resolved_away(self):
         linked = self.short/'linked'
         target = self.long/'target'
@@ -163,3 +187,103 @@ class WorkspacePaths(unittest.TestCase):
             with patch.object(collab95, 'locate', return_value=client), patch.object(collab95, 'execute') as run:
                 self.assertRaises(collab95.Denied, collab95.invoke, 'codex', client, 'test', lambda: False)
                 run.assert_not_called()
+
+
+class ConfigurationAndExportPaths(unittest.TestCase):
+    def setUp(self):
+        import first_run32
+        import model_config
+        self.config = model_config
+        self.guide = first_run32
+        folder = tempfile.TemporaryDirectory(prefix='Fold configuration paths ')
+        self.addCleanup(folder.cleanup)
+        self.long = Path(folder.name).resolve(strict=True)
+        self.short = Path(_winapi.GetShortPathName(str(self.long)))
+        self.assertTrue(self.short.samefile(self.long))
+
+    def junction(self, path, *, broken=True):
+        target = self.long/('target-' + path.name)
+        target.mkdir()
+        _winapi.CreateJunction(str(target), str(path))
+        self.addCleanup(path.rmdir)
+        if broken:
+            target.rmdir()
+        self.assertTrue(path.is_junction())
+        return target
+
+    def candidate(self):
+        # Only a configuration record. No model or server is opened.
+        return dict(self.config.defaults(), planner=dict(mode='gguf', id='example',
+                    file=str(self.long/'example.gguf'), context=4096, layers=0, projector=''))
+
+    def test_broken_config_is_not_a_missing_config(self):
+        main = self.short/'models.json'
+        self.junction(main)
+        store = self.config.ModelStore(self.short)
+        self.assertTrue(store.problem)
+        with self.assertRaises(self.config.ConfigError):
+            store.commit(self.config.defaults())
+        self.assertTrue(main.is_junction())
+        self.assertFalse(store.backup.exists())
+
+    def test_config_rechecks_target_before_writing_a_backup(self):
+        store = self.config.ModelStore(self.short)
+        self.junction(store.path)
+        with self.assertRaises(self.config.ConfigError):
+            store.commit(self.candidate())
+        self.assertFalse(store.backup.exists())
+        self.assertTrue(store.path.is_junction())
+
+    def test_bad_backup_does_not_hide_or_replace_primary(self):
+        main = self.short/'models.json'
+        original = json.dumps(self.candidate()).encode()
+        main.write_bytes(original)
+        self.junction(self.short/'models.previous.json')
+        store = self.config.ModelStore(self.short)
+        self.assertFalse(store.problem)
+        self.assertEqual(store.saved, self.candidate())
+        self.assertIsNone(store.previous)
+        with self.assertRaises(self.config.ConfigError):
+            store.commit(self.config.defaults())
+        self.assertEqual(main.read_bytes(), original)
+        self.assertTrue(store.backup.is_junction())
+
+    def test_config_rejects_linked_parent_before_directory_creation(self):
+        link = self.short/'link'
+        target = self.junction(link, broken=False)
+        store = self.config.ModelStore(link/'state')
+        self.assertTrue(store.problem)
+        with self.assertRaises(self.config.ConfigError):
+            store.commit(self.candidate())
+        self.assertEqual(list(target.iterdir()), [])
+
+    def test_config_and_backup_round_trip_across_spellings(self):
+        store = self.config.ModelStore(self.short/'state')
+        store.commit(self.candidate())
+        loaded = self.config.ModelStore(self.long/'state')
+        self.assertEqual(loaded.saved, self.candidate())
+        loaded.commit(self.config.defaults())
+        restored = self.config.ModelStore(self.short/'state')
+        self.assertEqual(restored.previous, self.candidate())
+        self.assertEqual(restored.saved, self.config.defaults())
+
+    def test_export_preview_rejects_broken_junctions(self):
+        guide = self.guide.FirstRun(self.short)
+        for kind, name in (('demo', 'Fold-sample-1234abcd.xlsx'), ('feedback', 'Fold-feedback-1234abcd.txt')):
+            self.junction(self.short/name)
+            with self.subTest(kind=kind), patch('first_run32.secrets.token_hex', return_value='1234abcd'):
+                with self.assertRaisesRegex(self.guide.GuideError, 'exists'):
+                    guide.preview(kind, 'en', {})
+                self.assertIsNone(guide.pending)
+
+    def test_export_confirm_rechecks_an_approved_name(self):
+        guide = self.guide.FirstRun(self.short)
+        for kind in ('demo', 'feedback'):
+            preview = guide.preview(kind, 'en', {})
+            path = self.short/preview['name']
+            self.junction(path)
+            with self.subTest(kind=kind), patch('first_run32.create_document', side_effect=AssertionError):
+                with self.assertRaisesRegex(self.guide.GuideError, 'exists'):
+                    guide.confirm(preview['ticket'])
+                self.assertTrue(path.is_junction())
+                self.assertIsNone(guide.pending)

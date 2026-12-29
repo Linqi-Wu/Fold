@@ -24,10 +24,15 @@ DUAL_TOOLS={'doc_read','doc_create','note_new','note_read','inspect_file','confi
 def require(cond,why):
     if not cond:raise ValueError(why)
 def validate(p):
-    if p.exists() or p.is_symlink():
-        s=p.lstat()
-        require(not (s.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT),'拒绝链接、联接或云占位符')
-        if not p.is_dir(): require(s.st_nlink==1,'拒绝硬链接')
+    # Check the entry itself. A junction whose target disappeared can be
+    # neither an existing target nor a symbolic link.
+    try:
+        entry=p.lstat()
+    except FileNotFoundError:
+        return
+    require(not stat.S_ISLNK(entry.st_mode) and
+            not (entry.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT),'拒绝链接、联接或云占位符')
+    if not stat.S_ISDIR(entry.st_mode):require(entry.st_nlink==1,'拒绝硬链接')
 def _workspace_root(root,*,create=False):
     # Check the original components before resolve() expands Windows short names
     # or follows a junction. Callers still need the original spelling for relative_to().

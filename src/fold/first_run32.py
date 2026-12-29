@@ -38,6 +38,17 @@ def checked_folder(path):
     return path
 
 
+def _require_new(path):
+    # Even a junction with no remaining target occupies the approved name.
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise GuideError('workspace') from exc
+    raise GuideError('exists')
+
+
 def recommendations(hw, disk):
     """Allow headroom for both contexts, the runtime, and the OS. No inference claim."""
     available = budgets(hw)[1]
@@ -125,8 +136,7 @@ class FirstRun:
                 raise GuideError('scan')
             name='Fold-feedback-'+stamp+'.txt'
             obj=dict(text=json.dumps(summary,ensure_ascii=False,indent=2)+'\n')
-        if (root/name).exists():
-            raise GuideError('exists')
+        _require_new(root/name)
         ticket=secrets.token_hex(20)
         self.pending=(time.monotonic()+300,ticket,kind,name,obj,root.stat().st_ino)
         return dict(kind=kind,name=name,ticket=ticket,**obj)
@@ -140,8 +150,7 @@ class FirstRun:
         if identity!=root.stat().st_ino:
             raise GuideError('workspace')
         path=root/name
-        if path.exists() or path.is_symlink():
-            raise GuideError('exists')
+        _require_new(path)
         if kind=='demo':
             expected=[[str(c) for c in row] for row in obj['rows']]
             result=create_document(path,json.dumps(obj['rows'],ensure_ascii=False))

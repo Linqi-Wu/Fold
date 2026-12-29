@@ -1,6 +1,7 @@
 """Controller-to-disk checks on synthetic workspaces. No live model or user files."""
 from hashlib import sha256
 from copy import deepcopy
+import json
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -98,6 +99,33 @@ class RecordExecution(TestCase):
                     stage['recordSchema'] = 'unknown'
                 rows = panels47.sources(copy['steps'],marks,copy,self.c.w)
                 self.assertFalse(any(r['cited'] or r['title'] or r['excerpt'] for r in rows))
+
+    def test_damaged_stored_steps_never_expand_the_approved_field(self):
+        table = '| 名称 | 批号 | 备注 |\n| --- | --- | --- |\n| 木架 | 007-K | 内部文件 |'
+        self.documents(second=table.encode())
+        job, _ = self.round_trip('007-K', (3, 3))
+        w = self.c.w
+        sid = self.a.linked(job['id'])
+        self.assertEqual([s['excerpt'] for s in self.a.view(w, sid)['sources']], ['批号：007-K'] * 2)
+        for mode in ('lost markers', 'lost step', 'changed goal', 'lost ticket'):
+            with self.subTest(mode=mode):
+                steps = deepcopy(job['steps'])
+                if mode == 'lost markers':
+                    for key in ('project56', 'recordSchema', 'read32', 'interpretation31'):
+                        del steps[2][key]
+                else:
+                    del steps[2]
+                goal = '读取文件' if mode == 'changed goal' else job['goal']
+                with w.db:
+                    w.db.execute('UPDATE workflows SET steps=?, goal=? WHERE id=?',
+                                 (json.dumps(steps), goal, job['id']))
+                    if mode == 'lost ticket':
+                        w.db.execute('DELETE FROM center_reviews WHERE job=?', (job['id'],))
+                view = self.a.view(w, sid)
+                self.assertEqual(len(view['sources']), 2)
+                self.assertFalse(any(r['cited'] or r['title'] or r['excerpt'] for r in view['sources']))
+                for value in ('未归档', '木架', '内部文件'):
+                    self.assertNotIn(value, repr(view))
 
     def test_copy_exact_status_literal_only(self):
         self.documents('PASS')

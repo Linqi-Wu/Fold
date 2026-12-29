@@ -117,20 +117,31 @@ def key_for(role,spec):
     return value
 
 def _safe(path):
-    if path.exists() or path.is_symlink():
-        s=path.lstat()
-        require(not stat.S_ISLNK(s.st_mode) and not getattr(s,'st_file_attributes',0) & stat.FILE_ATTRIBUTE_REPARSE_POINT and
-                (path.is_dir() or s.st_nlink==1),'配置目录或文件不能是链接。')
+    # A dangling Windows junction has a directory entry even when exists() is false.
+    try:s=path.lstat()
+    except FileNotFoundError:return None
+    require(not stat.S_ISLNK(s.st_mode) and not getattr(s,'st_file_attributes',0) & stat.FILE_ATTRIBUTE_REPARSE_POINT and
+            (stat.S_ISDIR(s.st_mode) or stat.S_ISREG(s.st_mode) and s.st_nlink==1),'配置目录或文件不能是链接。')
+    return s
+
+def _config_file(path):
+    parents=reversed(path.absolute().parents) if os.name=='nt' else (path.parent,)
+    for parent in parents:
+        s=_safe(parent)
+        require(s is None or stat.S_ISDIR(s.st_mode),'配置目录无效。')
+    s=_safe(path)
+    require(s is None or stat.S_ISREG(s.st_mode),'配置文件无效。')
+    return s
 
 def _read(path):
-    _safe(path)
-    require(path.is_file() and path.stat().st_size<=16384,'配置文件无法读取或过大。')
+    s=_config_file(path)
+    if s is None:return None
+    require(s.st_size<=16384,'配置文件无法读取或过大。')
     try:return validate_config(json.loads(path.read_text(encoding='utf-8-sig')))
     except (UnicodeError,json.JSONDecodeError,RecursionError):raise ConfigError('配置文件损坏，请在模型设置中重新配置。') from None
 
 def _write(path,data):
-    _safe(path.parent)
-    _safe(path)
+    _config_file(path)
     path.parent.mkdir(parents=True,exist_ok=True)
     tmp=None
     try:
@@ -138,6 +149,7 @@ def _write(path,data):
             tmp=Path(f.name)
             json.dump(data,f,indent=2,ensure_ascii=False)
             f.flush();os.fsync(f.fileno())
+        _config_file(path)
         os.replace(tmp,path)
     finally:
         if tmp and tmp.exists():tmp.unlink()
@@ -151,18 +163,18 @@ class ModelStore:
         self.previous=None
         self.problem=''
         try:
-            _safe(self.path.parent)
-            if self.path.exists() or self.path.is_symlink():self.saved=_read(self.path)
+            self.saved=_read(self.path) or self.saved
         except (OSError,ConfigError):
             self.problem='模型配置无法读取。请打开「配置模型」检查或恢复原有配置。'
         try:
-            if not self.problem and self.backup.exists():self.previous=_read(self.backup)
+            if not self.problem:self.previous=_read(self.backup)
         except (OSError,ConfigError):pass
     def commit(self,candidate):
         candidate=validate_config(candidate)
-        if candidate==self.saved and not self.problem and (not STANDALONE or self.path.exists()):return
         try:
-            first=STANDALONE and not self.path.exists()
+            present=_config_file(self.path) is not None
+            if candidate==self.saved and not self.problem and (not STANDALONE or present):return
+            first=STANDALONE and not present
             if not self.problem and not first:_write(self.backup,self.saved)
             _write(self.path,candidate)
         except OSError:raise ConfigError('本地配置无法保存，原配置未更换。') from None

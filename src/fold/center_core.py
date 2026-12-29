@@ -3,7 +3,7 @@ import json,re,hashlib
 from pathlib import Path
 from agent import listing,require
 from workflow import Workflows,LABELS
-from journal import Journal,SECRET
+from journal import Journal,SECRET,checked_workspace
 from autonomy import trace
 from learning import OPTIONS,describe,recipe
 from planning import STEP_NAMES,FORBIDDEN,FILE_EXT,valid_goal
@@ -441,10 +441,15 @@ def details(w,n):
 
 class Controller:
     def __init__(self,folder,mem,test=False):
+        folder=checked_workspace(folder)
         self.db=Journal(mem)
-        self.w=Workflows(folder,self.db,secondary=test,center=True)
-        self.lib=self.w.library
-        self.desk=DesktopFlow(self.db.conn,test)
+        try:
+            self.w=Workflows(folder,self.db,secondary=test,center=True)
+            self.lib=self.w.library
+            self.desk=DesktopFlow(self.db.conn,test)
+        except Exception:
+            self.db.close()
+            raise
         self.dialog=[]
         self.recall48=None
         self.window48=None
@@ -555,6 +560,8 @@ class Controller:
                 focus(w.submit(m['text'],literal=True))
                 return ''
             import attachments57,binding61,permissions32
+            if mode!='chat':
+                permissions32.guard_comparison(goal,self)
             if permissions32.handles(m):
                 return permissions32.perform(self,m,focus)
             submitted=goal

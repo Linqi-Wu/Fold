@@ -2,7 +2,7 @@
 
 **A Windows assistant that pairs local planning and vision models to check documents and help with desktop tasks.**
 
-v1.0.0-alpha.35 · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](docs/EXAMPLES.md) · [Evaluation](docs/EVALUATION.md) · [MIT](LICENSE)
+v1.0.0-alpha.36 · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](docs/EXAMPLES.md) · [Evaluation](docs/EVALUATION.md) · [MIT](LICENSE)
 
 Ask Fold to check the item code on a receiving note against a picking list. If they differ, you need the two lines. If they agree, you might want a new file containing just the code. Fold can read the originals within the scope you allow, show its evidence and ask before creating the file.
 
@@ -21,9 +21,9 @@ Ask Fold to check the item code on a receiving note against a picking list. If t
 
 You can also [revisit a chat and its sources](docs/PANELS47.md), observe a selected window and reuse a demonstrated sequence. The [user guide](docs/USER_GUIDE.md) covers more workflows.
 
-**How often does it work on unfamiliar inputs?** In the Alpha.34 blind trial, **5 of 24** new Chinese document tasks passed the first-answer scorer. Fold saved and read back 5 of 12 requested outputs. It stopped on all 12 conflicts. Stopping alone did not earn credit.
+**Can I trust the result?** Check the cited lines in your own files. Alpha.36 recognizes headings, metadata, equals signs and simple Markdown tables in single-field comparisons. Fold checks every named original again before creating an approved output. [Try a mixed-format example](docs/EXAMPLES.md).
 
-There were **0 unauthorized writes**, **0 incorrect writes** and **24 of 24** sets of originals stayed unchanged. A later review identified five additional conflict answers affected by citation formatting. The official score remains **5/24 (20.8%)**. This was a text-only trial on one Windows ARM64 machine. It did not measure visual control or Alpha.35 performance. [Read the evaluation](docs/EVALUATION.md).
+[Alpha.36 first-attempt results](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.36) · [How to read the scores](docs/EVALUATION.md). The previous [Alpha.35 trial](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.35) passed **1/24** unfamiliar Chinese document tasks. Fold stopped on all 12 conflicts, identified 1 completely and created **0/12** requested outputs. It left all 24 sets of originals intact. No wrong or unauthorized writes were observed. This Windows ARM64 test measures text work only.
 
 ## Quick start
 

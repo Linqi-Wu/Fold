@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.36 · Windows source preview
+
+- Fold can check one exact field across documents with headings, notes, equals signs, bullets or simple Markdown tables. It records physical line numbers and stops on ambiguous records. Approval binds the reader version and the original file hashes. [Try an example](docs/EXAMPLES.md).
+- 将参数绑定、原件读取、字段核对和写入检查分开。仅在冲突时要求回复文件名与行号，不会改变新文件的正文。旧审批沿用原有语法。
+- Support Windows short directory names. Check workspace and state directories before creating storage. 修复 Windows 短路径误拒绝，在创建工作区和数据库前检查目录链接。
+- [Independent results / 独立实测](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.36) · [Method / 评测口径](docs/EVALUATION.md)
+
 ## v1.0.0-alpha.35 · Windows source preview
 
 - 中英文首页展示用虚构单据实际生成的待审批计划。新增[操作示例](docs/EXAMPLES.md)、[评测说明](docs/EVALUATION.md)、[路线图](docs/ROADMAP.md)和贡献指引。源码构建只接受审核过的这一张截图。

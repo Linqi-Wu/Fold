@@ -185,23 +185,41 @@ def execute(argv,cwd,body,cancel,timeout=110,*,example_worker=False):
 CURSOR_POLICY={'permissions':{'allow':[],'deny':['Shell(*)','Read(*)','Write(*)','WebFetch(*)']}}
 
 
+def _scratch_temp():
+    # Reject linked ancestors before expanding Windows short names.
+    temp=Path(tempfile.gettempdir())
+    check(temp.is_absolute() and all(v==v.rstrip(' .') for v in temp.parts),'workspace')
+    try:
+        for parent in (*reversed(temp.parents),temp):
+            _safe(parent)
+        return temp,temp.resolve(strict=True)
+    except (OSError,ValueError) as exc:
+        raise Denied('workspace') from exc
+
+
 def check_scratch(root):
     # The CLI's trust switch is scoped to a newly created Fold directory.
     # Neither the caller nor a provider may choose the path or add any files.
     root=Path(root)
+    temp,base=_scratch_temp()
     settings=root/'.cursor'
     policy=settings/'cli.json'
-    check(root.name.startswith('fold-review-') and root.parent==Path(tempfile.gettempdir()) and
-          all(not f.is_symlink() and not f.is_junction() and f.resolve(strict=True)==f
-              for f in (root,settings,policy)) and
-          list(root.iterdir())==[settings] and list(settings.iterdir())==[policy] and
+    check(root.name.startswith('fold-review-') and root.parent in (temp,base),'workspace')
+    try:
+        for f in (root,settings,policy):
+            _safe(f)
+            check(f.resolve(strict=True)==base/f.relative_to(root.parent),'workspace')
+    except (OSError,ValueError) as exc:
+        raise Denied('workspace') from exc
+    check(list(root.iterdir())==[settings] and list(settings.iterdir())==[policy] and
           policy.is_file() and policy.stat().st_nlink==1 and policy.stat().st_size<=512 and
           policy.read_bytes()==json.dumps(CURSOR_POLICY).encode('ascii'),'workspace')
 
 
 def invoke(who,client,text,cancel):
     check(client and client==locate(who),'client')
-    with tempfile.TemporaryDirectory(prefix='fold-review-') as cwd:
+    _,base=_scratch_temp()
+    with tempfile.TemporaryDirectory(prefix='fold-review-',dir=base) as cwd:
         if who=='codex':
             args=['exec','--json','--ephemeral','--skip-git-repo-check','--sandbox','read-only',
                   '--ignore-user-config','--ignore-rules','--no-read-memories','--no-subagents',

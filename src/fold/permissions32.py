@@ -107,6 +107,15 @@ def _cause(observer,reason):
     if observer is not None:observer.reason33=reason
 
 
+def guard_comparison(text,observer):
+    """Check explicit source limits even in preview or without a model session."""
+    if (len(local._EXT.findall(text))>=2 and (_COMPARE.search(text) or lang.compare_signal(text))
+            and lang.restricted_scope(re.sub(r'\s+','',text))):
+        observer.route32='read_denied'
+        _cause(observer,'access')
+        raise ValueError(READ_STOP)
+
+
 def _access(text,observer=None):
     from request61 import restricted
     from agreement_parts import delayed_access
@@ -117,8 +126,7 @@ def _access(text,observer=None):
     # Local workspace policy understands prohibitions. Apply the original
     # generic check too, except for a complete ban on editing the originals.
     # Neither a positive verb nor a second operation is removed.
-    valid_goal(re.sub(r'(?<![不没非])(?:不要|禁止|不得|别|切勿|不许)修改原(?:件|文件|始文件)(?=[，。；,;！？!?\s]|$)',
-                      '保护原件',text))
+    valid_goal(lang.protect_originals(text))
     view=lang.access_view(compact)
     if (not view or local._FORBID.search(text) or SECRET.search(text) or SECRET.search(compact)
             or routing52.NO_ACCESS.search(compact) or routing52.UNSAFE.search(compact)
@@ -148,7 +156,9 @@ def _extract(text):
     schema['schema']['properties']['rule']['enum']=['equal_raw_once','compare','decline']
     result=local._call(_INSTRUCTION,text,schema)
     if (type(result) is dict and set(result)=={'sources','field','target','rule'}
-            and result['rule'] in ('equal_raw_once','compare')):return result
+            and result['rule'] in ('equal_raw_once','compare','decline')):
+        return None if result['rule']=='decline' else result
+    raise ValueError('本机规划模型未返回有效的核对方案，未读取文件。 / Invalid local planner response. No sources read.')
 
 
 # Do not consume a single leading character of a bare name (当日、若水)
@@ -164,6 +174,14 @@ def _label_at(text,start,end):
     left,right=text[:start],text[end:]
     return bool((_FIELD_EDGE.search(left) or lang.FIELD_LEAD.search(left) or _LABEL_HEAD.search(left))
                 and (_FIELD_AFTER.match(right) or lang.FIELD_TAIL.match(right) or _LABEL_TAIL.match(right)))
+
+
+def _agreement(text):
+    """Bind the write and the optional conflict-only location report together."""
+    exact=project56.agreement(text)
+    if exact is not None:return exact
+    prefix=lang.diagnostic_prefix(text)
+    return project56.agreement(prefix) if prefix else None
 
 
 def _bind(text,answer,observer=None):
@@ -240,7 +258,7 @@ def _bind(text,answer,observer=None):
     if lang.source_is_target(mask) or _OUTPUT.search(mask.replace('T','X').replace('S','T')) or re.search(r'S(?:作为|是|用作|做)(?:新文件|目标|输出|结果)|F(?:和|或者|与|、|或是|还是)(?!S)',mask):return
     # A fully consumed request independently binds every role. Reject a
     # disagreement *before* inspection, even when the records would differ.
-    exact=project56.agreement(text)
+    exact=_agreement(text)
     if exact is not None and exact!=dict(sources=names,fields=[field],target=target,separator='|',agreement=True):return
     if target and not (exact or lang.destination(mask) or _OUTPUT.search(mask) or re.search(r'T(?:作为|是|用作|做)(?:新文件|目标|输出|结果)',mask)):return
     if not target and _WRITE_SIGNAL.search(mask) and not re.search('不建|不写|只读|禁止|不要|别写|别建|不新建',mask):
@@ -255,9 +273,8 @@ def _bind(text,answer,observer=None):
     counts=re.sub(r'(?:不能|不可|不得)(?:只)?(?:挑|取|选)[二两三四五六2-6]份','',mask)
     for number in re.findall(r'([二两三四五六七八九十2-9])(?:份|个文件|个原件|边|个值|者|处)',counts):
         if number not in (str(len(names)),'〇一二三四五六'[len(names)],'两' if len(names)==2 else ''):return
-    _cause(observer,'verified')
+    _cause(observer,'bound')
     return mask
-
 
 
 @dataclass(frozen=True)
@@ -267,12 +284,13 @@ class Check:
     proof:list
     conflict:str
     enabled:object
+    deliverable:bool
 
     def request(self):
         return self.intent.request()
 
     def marker(self):
-        require(not self.conflict and tuple(self.stamps)==self.intent.sources,DRIFT)
+        require(self.deliverable and not self.conflict and tuple(self.stamps)==self.intent.sources,DRIFT)
         return dict(field=self.intent.label,count=len(self.stamps),consistent=True)
 
     def check(self):
@@ -299,10 +317,12 @@ def _source(root,name):
     return p
 
 
-def _read(root,plan,enabled):
-    from evidence40 import UNTRUSTED
+def _snapshot(root,plan,enabled):
+    """Check the complete source set before opening the first named document."""
     plan.check(enabled)
-    for n in plan.sources:_source(root,n)
+    for n in plan.sources:
+        plan.check(enabled)
+        _source(root,n)
     docs={}
     stamps={}
     for n in plan.sources:
@@ -312,18 +332,52 @@ def _read(root,plan,enabled):
         require(len(raw)<=16384,DRIFT)
         stamps[n]=sha256(raw).hexdigest()
         try:content=raw.decode('utf-8-sig').replace('\r\n','\n').replace('\r','\n')
-        except UnicodeError:raise ValueError('原件必须是 UTF-8 文本。') from None
-        require(not SECRET.search(content) and not UNTRUSTED.search(content),
-                '原件可能包含敏感信息或操作指令，已停止核对。')
+        except UnicodeError:raise ValueError(f'「{n}」必须是 UTF-8 文本。') from None
+        require(not content.startswith('\ufeff'),'原件含多个文本标记，请核对编码。')
         docs[n]=content
     evidence=[dict(op='read',path=n,data=dict(text=body)) for n,body in docs.items()]
     require(len(dumps(evidence))<=14000,'原件过长，未进行部分核对。')
+    return docs,stamps,evidence
+
+
+def _deliverable(plan,value,evidence):
+    """Run delivery checks on the exact literal, never retain it in the receipt."""
+    from pathlib import Path
+    import operations41,reason41
+    if not plan.target:return False
+    request=reason41.Request(plan.goal,plan.target,Path(plan.target).suffix.lower(),False)
+    try:
+        corpus=operations41.collect(plan.goal,evidence)
+        return reason41.authorize_content(request,value,corpus,[value],
+                    record_schema=project56.RECORD_SCHEMA)==value
+    except ValueError:
+        return False
+
+
+def _read(root,plan,enabled,observer=None):
+    """Keep file access, structural verification and freshness distinct."""
+    from evidence40 import UNTRUSTED
+    _cause(observer,'source_error')
+    try:
+        docs,stamps,evidence=_snapshot(root,plan,enabled)
+    except OSError:
+        raise ValueError('无法读取指定的原件，请检查文件名和访问权限。') from None
+    _cause(observer,'source_read')
+    plan.check(enabled)
     conflict=''
-    try:_,proof=project56.render(plan.request(),docs,UNTRUSTED.search)
+    ready=False
+    try:value,proof=project56.render(plan.request(),docs,UNTRUSTED.search)
     except project56.Disagreement as mismatch:
         conflict,proof=str(mismatch),mismatch.proof
-    result=Check(plan,stamps,proof,conflict,enabled)
+    except project56.Missing as failure:
+        _cause(observer,failure.reason)
+        raise
+    else:
+        ready=_deliverable(plan,value,evidence)
+    result=Check(plan,stamps,proof,conflict,enabled,ready)
+    _cause(observer,'source_changed')
     result.current(root)
+    _cause(observer,'evidence_ready')
     return result
 
 
@@ -367,7 +421,7 @@ def _permit(check,answer,mask,observer=None):
     if check.conflict or not plan.target or answer['rule']!='equal_raw_once':return False
     expected=dict(plan.request(),target=plan.target)
     if project56.agreement(plan.goal)!=expected:return False
-    known=project56.agreement(plan.original)
+    known=_agreement(plan.original)
     if known is not None and known!=expected:return False
     if not _positive(mask,exact=known is not None):return False
     if known is not None:return True
@@ -405,14 +459,18 @@ def perform(c,m,focus):
     plan=local.Intent(text,tuple(sources),target,label,goal,session)
     w=c.w
     c.route32='ambiguous'
-    checked=_read(w.root,plan,enabled)
+    checked=_read(w.root,plan,enabled,c)
 
     def finish(code,reply):
+        previous=c.reason33
+        c.reason33='source_changed'
         checked.current(w.root)
+        c.reason33=previous
         c.route32=code
         if code=='conflict':c.reason33='conflict'
         if code=='needs_target':c.reason33='target'
         if code=='read_only':c.reason33='restricted'
+        if code=='invalid_value':c.reason33='invalid_value'
         c.last_read32=checked.receipt(reply)
         return reply
 
@@ -427,7 +485,10 @@ def perform(c,m,focus):
             return finish('read_only',note)
         if not target:return finish('needs_target',note+'请指定要新建的文件名。')
         return finish('needs_rule',note+'如需新建，请确认创建条件和正文要求。')
+    if not checked.deliverable:
+        return finish('invalid_value',note+'原值未通过交付检查，已停止写入。')
     c.route32='changed'
+    c.reason33='source_changed'
     checked.current(w.root)
     if safe(w.root,target).exists():
         return finish('needs_target',note+'目标已存在，请换一个新文件名。')

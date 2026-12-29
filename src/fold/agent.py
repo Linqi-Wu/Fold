@@ -28,15 +28,32 @@ def validate(p):
         s=p.lstat()
         require(not (s.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT),'拒绝链接、联接或云占位符')
         if not p.is_dir(): require(s.st_nlink==1,'拒绝硬链接')
+def _workspace_root(root,*,create=False):
+    # Check the original components before resolve() expands Windows short names
+    # or follows a junction. Callers still need the original spelling for relative_to().
+    require(root.is_absolute() and all(v==v.rstrip(' .') for v in root.parts),'工作区路径不合法')
+    try:
+        for part in (*reversed(root.parents),root):
+            try:s=part.lstat()
+            except FileNotFoundError:
+                if not create:raise
+                part.mkdir(exist_ok=True)
+                s=part.lstat()
+            require(stat.S_ISDIR(s.st_mode) and not s.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT,
+                    '拒绝链接、联接或云占位符')
+        return root.resolve(strict=True)
+    except OSError as exc:
+        raise ValueError('无法访问工作区') from exc
 def safe(root,name,folder=False):
     require(isinstance(name,str) and 0<len(name)<=180,'路径长度不合法')
+    canonical=_workspace_root(root)
     if name in ['.','./'] and folder:return root
     p=root
     for v in name.replace('\\','/').split('/'):
         require(bool(re.fullmatch(r'[\w \u4e00-\u9fff（）()\-.,，。]+',v)) and v==v.strip(' .') and not Path(v).is_reserved(),'不允许这个文件名')
         p=p/v
         validate(p)
-    require(p.resolve().is_relative_to(root) and p.parent.is_dir(),'父目录不存在或不在工作区')
+    require(p.resolve().is_relative_to(canonical) and p.parent.is_dir(),'父目录不存在或不在工作区')
     if not folder: require(p.suffix.lower() in ('.txt','.md'),'仅允许 .txt 和 .md')
     return p
 def read(p):
@@ -118,9 +135,7 @@ def preserve_suffix(task,events,proposed):
 
 class Agent:
     def __init__(self,root,desktop=None,seed=31,verbose=False,journal=None,dual=False):
-        root.mkdir(parents=True,exist_ok=True)
-        validate(root)
-        self.root=root.resolve()
+        self.root=_workspace_root(root.absolute(),create=True)
         self.ui=desktop
         self.seed=seed
         self.verbose=verbose

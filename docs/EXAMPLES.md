@@ -32,6 +32,36 @@ The request allows creation of `复核.txt` only when both values match. The new
 
 Asking whether the codes agree grants no permission to create a file. State the creation condition, filename and contents. You can list the sources on separate lines and refer back to that list in the same message. [See the supported patterns and limits](PROJECT56.md).
 
+### 混合格式 / Mixed records
+
+在新工作区沿用上面的中文请求。先检查待批计划，再决定是否批准。
+
+In a fresh workspace, use the same Chinese request above with these two files. Inspect the pending plan before approving it.
+
+**`入库.txt`**
+~~~text
+交接记录
+备注：
+货号 = Q-190
+~~~
+
+**`拣货.md`**
+~~~text
+# 拣货明细
+
+| 品名 | 货号 |
+| --- | --- |
+| 杯架 | Q-190 |
+~~~
+
+原值在第 3 行和第 5 行。批准后应只新建 `复核.txt`，正文恰好是 `Q-190`。若第二份原值改成 `Q-0190`，应报告冲突并停写。若第一份再多一行同名字段，应停止。
+
+The values are on physical lines 3 and 5. Only `复核.txt` may be created after approval, with exactly `Q-190`. A second value of `Q-0190` must cause a mismatch. A repeated label must stop the operation, even if both occurrences match.
+
+仅限 2–6 个具名 UTF-8 文本原件、一个明确字段和单条记录。支持简单的单行键值、带分隔行的单数据行表格，或以“字段、值”为表头的键值表。多条记录、未标明的续行、同名字段、隐藏字符或不可信指令会阻止自动写入。
+
+Use 2–6 named UTF-8 text files, one exact field and one record per file. For tables use a header, alignment row and a single data row, or explicit `Field` and `Value` columns. Ambiguous continuations, repeated fields, multiple records, hidden characters and unsafe instructions stop the copy.
+
 ### 如果折页需要澄清 / If Fold asks for clarification
 
 - **编辑原请求 / Edit original request** — 检查标出的原句，补上缺失的细节。Review the highlighted wording and fill in the missing detail.

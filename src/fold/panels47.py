@@ -108,6 +108,14 @@ def sources(steps, marks, job=None, w=None):
     except (KeyError, ValueError, TypeError, AttributeError, IndexError):
         # Damaged or incomplete history may still show reads, never a verified link.
         rows={}
+    # A failed or unverifiable single-field check must not fall back to
+    # showing the whole document, including notes unrelated to the request.
+    agreement = any('recordSchema' in s or 'read32' in s or 'interpretation31' in s
+                    or (isinstance(s.get('project56'),dict) and 'agreement' in s['project56'])
+                    for s in steps)
+    # _project56 has replayed the exact content against all approved rows.
+    # A horizontal table's physical line can include unrelated private cells.
+    literal = marks[len(rows)+1]['result']['content'] if agreement and rows else None
     refs = set()
     for index, step in enumerate(steps, 1):
         mark = marks.get(index, {})
@@ -129,10 +137,16 @@ def sources(steps, marks, job=None, w=None):
             key = str(step.get('ref', '')) + '-' + str(i)
             if key in refs and line.strip():
                 keys.append(key + '  ' + line)
-        if name in rows:
+        if agreement:
+            # Build the display from the verified label and literal only.
+            # A Markdown row can include several unrelated fields.
+            fields = rows.get(name, {}).get('fields', [])
+            keys = [fields[0]['name'] + '：' + literal] if literal and len(fields) == 1 else []
+        elif name in rows:
             keys=[text[f['line']-1] for f in rows[name]['fields']]
-        excerpt = '\n'.join(keys or text).strip()
-        out.append(dict(step=index, path=name, web=web, title=str(data.get('title', ''))[:150],
+        excerpt = '\n'.join(keys if agreement else (keys or text)).strip()
+        title = '' if agreement else str(data.get('title', ''))[:150]
+        out.append(dict(step=index, path=name, web=web, title=title,
                         cited=bool(keys), excerpt=excerpt[:1200], clipped=len(excerpt)>1200 or bool(data.get('clipped'))))
         if name in rows:
             out[-1].update(project56=rows[name],title='')

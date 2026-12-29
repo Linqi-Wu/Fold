@@ -137,12 +137,25 @@ def validate_sheet(value):
     return dumps(rows)
 
 
-def authorize_content(req,value,corpus,observations):
+def authorize_content(req,value,corpus,observations,*,record_schema=None):
     """Validate the delivery, including literal IDs, arithmetic and known format constraints."""
-    text=strip_fence(value)
+    # Only the exact, replayed agreement operation carries a record schema.
+    # A standalone status code is data there. Generated drafts can never opt in.
+    literal=record_schema is not None
+    if literal:
+        agreement=project56.agreement(req.goal)
+        require(record_schema==project56.RECORD_SCHEMA and agreement and
+                req.output==agreement['target'] and req.kind in ('.txt','.md')
+                and not req.visual and type(value) is str and
+                value.strip()==value and len(value.splitlines())==1,
+                '字段原值或交付规则已变化。')
+    text=value if literal else strip_fence(value)
     require(text and len(text)<=5500 and not any(ord(x)<32 and x not in '\r\n\t' for x in text),'正文为空、过长或含控制字符。')
-    require(not CONTROL.search(text) and not UNTRUSTED.search(text) and not CLAIM.search(text),'正文混入了内部指令或操作声明。')
-    require(not re.search(r'(?:如下|分别为|分别是|包括|说明为|没有同时满足|写的是|的情况下|其中|[，、：])\s*$',text),'回复似乎未完成。')
+    identifier=literal and re.fullmatch(r'[A-Za-z0-9_-]{1,64}',text)
+    require((identifier or not CONTROL.search(text)) and not UNTRUSTED.search(text) and not CLAIM.search(text),
+            '正文混入了内部指令或操作声明。')
+    if not literal:
+        require(not re.search(r'(?:如下|分别为|分别是|包括|说明为|没有同时满足|写的是|的情况下|其中|[，、：])\s*$',text),'回复似乎未完成。')
     if req.kind=='.xlsx':
         text=validate_sheet(text)
         program53.check_sorted_values(req.goal,json.loads(text))
@@ -200,7 +213,8 @@ def _project(step,goal,evidence):
     confirmed=None
     for reply in replies:
         confirmed=validate_choice_for_docs(spec,docs,choices,reply,confirmed)
-    return project56.render(spec,docs,UNTRUSTED.search,choices=choices,confirmed=confirmed)
+    return project56.render(spec,docs,UNTRUSTED.search,choices=choices,confirmed=confirmed,
+                            record_schema=step.get('recordSchema'))
 
 
 def validate_choice_for_docs(spec,docs,choices,reply,confirmed=None):
@@ -303,7 +317,7 @@ def resolve(job,step,evidence,event,guard=lambda:None):
     if exact:
         calculated=True
         method,value=exact
-        answer=authorize_content(req,value,corpus,[value])
+        answer=authorize_content(req,value,corpus,[value],record_schema=step.get('recordSchema'))
         if project is not None:
             require(answer==project,'原文内容不能被安全地原样交付。')
             guard()

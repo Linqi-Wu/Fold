@@ -8,15 +8,17 @@ import re
 # Preserve negation. Convert *only* a complete negative formatting constraint
 # to a neutral marker. In particular "不要写文件" is not a format instruction.
 _NEG=r'(?:禁止|严禁|不准|不许|不能|不得|不必|不用|不需要|无需|不要|切勿|勿|别|不)'
-_STYLE=r'(?:说明|解释|标题|字段名|标签|前缀|后缀|冒号|引号|标点|表头|空白|空格|换行符?|回车|空行|行尾符|多余字符|其他内容|其它内容|其他字符|别的字符|额外字符|任何东西)'
+_STYLE=r'(?:说明|解释|标题|字段名|标签|前缀|后缀|冒号|引号|标点|表头|空白|空格|换行符?|回车|空行|行尾符|多余字符|其他内容|其它内容|其他字符|别的字符|额外字符|额外文字|任何东西)'
 _LIST=_STYLE+r'(?:(?:、|和|或|及|与|，|,|以及)'+_STYLE+r')*'
 _EDGE=r'(?=[。！？!?；;，,、\n]|$)'
 _DECOR=re.compile(
     _NEG+r'(?:再|额外|另|多)?(?:附加|加上|加|添加|写入?|带上?|含有?|留下?|插入|出现|附带?|混入|有|添)?'
     r'(?:任何|其它|其他|额外的?|多余的?|末尾的?|前后的?|半个|一个)?'+_LIST+_EDGE+
     r'|'+_LIST+r'(?:一概|全都|一律|都|均|也)?'+_NEG+r'(?:附加|加|写|添加|带|留|有)?'+_EDGE)
-_PROTECT=re.compile(_NEG+r'(?:再|去)?(?:改动?|修改|碰动)(?:任何|这几份|这两份|这三份)?(?:来源文件|原始文件|原文件|原件|原文|源文件)'+_EDGE+
-                    r'|(?:原件|来源文件|源文件|这?[两三四五六2-6]份)(?:都|均|一律)?'+_NEG+r'(?:改动?|修改)'+_EDGE)
+_PROTECT=re.compile(r'(?<![不没非])'+_NEG+r'(?:再|去)?(?:改动?|修改|碰动)(?:任何|这几份|这两份|这三份)?(?:来源文件|原始文件|原文件|原件|原文|源文件)'+_EDGE+
+                    r'|(?:原件|来源文件|原文件|源文件|这?[两三四五六2-6]份)(?:都|均|一律)?(?:不可|不被|'+_NEG+r')(?:改动?|修改)'+_EDGE)
+_SOURCE_PURPOSE=re.compile(r'(?:原件|来源文件|原文件|源文件)(?:均|都)?仅供(?:只读)?(?:核对|比对|查阅)'+_EDGE)
+_PRESERVE=re.compile(r'(?:保留(?:全部|原有)?前导零|(?:不要|不得|禁止|别|勿)改动?(?:原值|值))'+_EDGE)
 _DENY_OUTPUT=re.compile(_NEG+r'(?=(?:再|去|另)?(?:新建|写入|写文件|写出|写任何|生成|创建|保存|建|落盘|写[，。；,;]|输出))')
 # The scope is narrow. A control phrase on its own, a deferred read or a
 # metadata-only permission must stay visible to every access guard.
@@ -34,6 +36,47 @@ _GUARD=re.compile(
     r'不让你|没让你|别去碰|不可以(?:用|看|读|打开)|不予|别核|暂勿|只讨论|只解释|只审|只分析这句话|'
     r'只(?:可|能|许|准|允许)?(?:查看|读取|核对|看|检查)(?:名称|名字|标题|目录|文件名|元数据|首行|第一行)|'
     r'不要(?:按|照)(?:上面|这句|上述)|撤消|权限到期|未开放|不在范围|只限预览')
+
+# Only a real request covering the whole source set can enter extraction.
+# Read limits, instructions quoted for discussion and prior consent are
+# evaluated on the original request, before either local model is called.
+_OPEN=r'(?:打开|访问|读取?|查阅|查看|浏览|参考|使用|核对|检查|看|翻阅|接触)'
+_SUBSET=r'(?:第[一二三四五六1-6]|首|最后一|前[一二两三四五1-5]|后[一二两三四五1-5]|其中一|任一)(?:份|个|项|篇|张|件|本|行|列)'
+_LIMITED=re.compile(
+    r'(?:只|仅)(?:有|限|限于|能|可|让你|允许|准许|同意|准|许|供){0,3}(?:你|您)?(?:'+_OPEN+r')?'+_SUBSET+
+    r'|'+_SUBSET+r'(?:才|仅)?(?:可以?|能够|允许|获准|能)'+_OPEN+
+    r'|不在(?:本次|你|允许|可读|读取|访问|查阅|核对|查看|操作|的){0,4}范围|不(?:向|对)(?:你|您|助手)?开放|无权查阅|不可读|禁止访问'
+    r'|(?:未|没|没有|不)(?:曾|曾经)?(?:同意|准许|答应|希望|想让|愿意让|允许|准许你|让)(?:你|您|助手)?(?:再|去|先|直接|自行)?'+_OPEN+
+    r'|(?:先|需|须|等|待)(?:行|要|得|等|得到|征得|取得|获得|收到|我|的|本人){0,6}(?:同意|许可|确认|允许|批准)'
+    r'[^。；;！？!?]{0,12}'+_OPEN)
+_DISCUSSION=re.compile(r'例句|举个例|假定|(?:判断|分析|评价|点评|解释|检查|评估|看看|修改|审核|翻译)'
+                       r'[^。；;！？!?]{0,10}(?:这句话|这段话|句子|说法|措辞|以下指令|这条指令|请求的|任务描述|提示词)|'
+                       r'(?:这句话|这条指令|以下指令|这个请求)[^。；;！？!?]{0,8}(?:语法|清楚|合理|严谨|准确|歧义)')
+_ONE_NAME=r'["“「『《【]?[\w().（）-]{1,160}\.(?:txt|md)["”」』》】]?'
+_SINGLE_SOURCE=re.compile(
+    r'(?:只|仅)(?:同意|允许|准许|能|可)?(?:你|您)?'+_OPEN+_ONE_NAME+_EDGE+
+    r'|(?:只有|只限|仅限|仅有|仅)'+_ONE_NAME+r'(?:才|能|可|可以|允许|准许){0,2}'+_OPEN,re.I)
+
+
+def restricted_scope(compact):
+    return bool(_LIMITED.search(compact) or _DISCUSSION.search(compact) or _SINGLE_SOURCE.search(compact))
+
+
+def protect_originals(text):
+    """Normalize only a complete prohibition on editing the source."""
+    return _PROTECT.sub('保护原件',text)
+
+
+_VETO_CREATE=re.compile(
+    r'(?:不(?:允许|要|得|可|许|能|准|希望|想让|同意)?|无需|禁止|别|勿)'
+    r'(?:你|您|助手|再|去|自行|进行|任何|文件|实际|自动|产生|有|留下|另外|额外|直接|继续|做){0,6}'
+    r'(?:写入|写文件|生成|新建|创建|建文件|新文件|新文档|另存|保存|落盘|输出文件)')
+_ALTER_OUTPUT=re.compile(
+    r'(?:附加|附上|增添|添加|带上|加上|注明|标明|包含|要有|要带|补上|包括|另写|再写|写上)'
+    r'(?:一[个行份段]|额外的?|原件的?|来源的?|文件的?|末尾的?){0,3}'
+    r'(?:标题|列名|字段|标签|出处|文件名|来源|日期|行号|换行|回车|空格|说明|前缀|后缀)'
+    r'|(?:另存|另做|再存|另留|再做|保留|多存|留)(?:一[个份]|新|个|份)?(?:副本|备份)'
+    r'|(?:不计|略去|不算|忽视|不看|去除|去掉|剔除)(?:开头的?|前面的?)?(?:前导零|零|空格|空白|大小写|符号|格式)')
 _EXPLICIT_SUMMARY=re.compile(r'(?:这次|这回|本次|仅限|只做|全程|只需|只能|坚决|任务)(?:都|是|做)?只读|'
                              r'(?:只读|仅读取)(?:即可|就好|为止|，?不要创建|模式下)|'
                              r'不写入任何|先(?:来)?问我|不拟|暂不|先不要|禁止写入|(?:等待|需经|另得|得等|等我|取决于)|'
@@ -67,9 +110,9 @@ FIELD_TAIL=re.compile(r'(?:[，。；：、,;:!?？！\s】）)\]]|是不是|能
 
 def access_view(text):
     """Move only unambiguous formatting and negative write terms out of the read gate."""
-    if _GUARD.search(text):return None
+    if restricted_scope(text) or _GUARD.search(text):return None
     view=_DECOR.sub('格式不变',text)
-    view=_PROTECT.sub('保护原件',view)
+    view=_SOURCE_PURPOSE.sub('原件用于核对',protect_originals(view))
     view=_DENY_OUTPUT.sub('勿',view)
     return view.replace('仅供只读核对','仅读取核对').replace('只读','仅读取')
 
@@ -87,7 +130,8 @@ def source_is_target(mask):
 def raw_copy(mask):
     """Build a write-policy view only. The second model still checks the unedited request."""
     view=_DECOR.sub('格式不变',mask)
-    view=_PROTECT.sub('保护原件',view)
+    view=_PRESERVE.sub('原样',protect_originals(view))
+    view=_SOURCE_PURPOSE.sub('保护原件',view)
     view=_READ_ONLY_SOURCE.sub('保护原件',view)
     view=re.sub(r'(原件(?:是|为|有|包括)?S(?:[、与和及跟,，]S)+)[，,]只读(?:就好|即可)?'+_EDGE,r'\1保护原件',view)
     if not re.search(r'(?:仅限|全程|这次|本次|一律|本轮|只能|仅做|仅作|必须|只能做|只做|限于|只许|只允许)(?:在这里)?只读',view):
@@ -114,7 +158,7 @@ def raw_copy(mask):
 _DIFFERENT=re.compile(
     r'不(?:完全|逐字|都|都完全)?(?:相同|一样|一致|相等|相符|符|吻合|匹配)|不同|不合|对不上|对不齐|有出入|'
     r'有别|不等|有差异|有差别|有差|出现差异|发生冲突|有冲突|有分歧|有偏差|有任意差异|有任何差异|有一个字不同|'
-    r'不满足|否则|反之|没对上|不齐|存在差异|有一处差异|相异|有区别|有一点差别|有一点不同')
+    r'不满足|否则|反之|没对上|不齐|存在差异|有一处差异|相异|有区别|有一点差别|有一点不同|发现冲突|发生差异|出现冲突')
 _STOP=re.compile(
     r'(?:停止|暂停|放弃|停下|停手|停写|作罢|到此为止|打住|算了)(?:写入|写文件|创建|新建|生成|输出|落盘)?|'
     +_NEG+r'(?:再|去|往下|继续|另|做|有|实际|真的|产生|留下)?'
@@ -122,18 +166,46 @@ _STOP=re.compile(
     r'(?:任何|新的?|这个|一个|目标|输出)?(?:文档|文件|东西|结果|内容)?')
 _GLOBAL=re.compile(r'本次|今天|现在|目前|全程|任何情况|这次|本轮|无论|不论|即使|即便|不管|先别|只读|'
                    r'另外|此外|还有|所有情况|任何情形|一概|所有情形|总之|整个任务|任何时候|无条件|一律|也罢|补充|改为|改成|以及|并且|'
-                   r'后面|另行|还要|但是|不过|依然|依旧|即刻|除此之外|无条件|一律不准|一律禁止|'
+                   r'后面|另行|还要|但是|不过|依然|依旧|即刻|除此之外|(?:其它|其他|其余|剩余)(?:情况|时候|情形|分支|条件)|无条件|一律不准|一律禁止|'
                    r'不一致才|不一样才|不相同才|不同才|差异才|不同的?时候才|差异时才')
 _REVERSE=re.compile(r'(?:相同|一致|一样|相符|相等|吻合|匹配|对上|对得上)(?:时|了|后|的话)?[，,]?'
                     r'(?:也|就|则|仍然|还是|都)?(?:别|停|不要|不建|不写|禁止|不能|不许|不得|不可)')
 _DIAG=re.compile(r'(?:只需|只要|只用|仅需|只|仅)(?:在对话里|在这里|在聊天里)?'
                  r'(?:告诉我|报告|说明|指出|回复|报出|标出|反馈|显示|列出|回答|说清|告知|提示)')
+# Only a *complete* location request in the conflict branch is a diagnosis.
+# A positive instruction to append the same items remains a format change.
+_LOCATION=r'(?:原件名|文件名|来源名|来源文件|文件|原件|字段名|字段|物理行号|行号|所在行|位置)'
+_CITATION=(r'(?:只需|只要|只用|仅需|只|仅)?(?:在对话里|在这里|在聊天里)?'
+           r'(?:告诉我|说明|指出|回复|报出|标出|列出|告知|提示)(?:冲突|差异|不符|不同)?(?:的)?'
+           +_LOCATION+r'(?:(?:、|以及|与|和|及|，|,)'+_LOCATION+r')*')
+_NO_OUTPUT=r'(?:停止|禁止|不要|不得|别)(?:创建|新建|写入|写文件|生成)(?:新?文件)?'
+_THEN=r'(?:[，,]|并|并且|同时)(?:请)?'
+_DIAGNOSTIC_SENTENCE=re.compile(
+    r'(?:(?:如果|若|如|要是)?(?:不一致|不相同|不同|不相等|不一样|有差异|有冲突|有出入)|否则)'
+    r'(?:时|的话)?[，,]?(?:就|则)?(?:请)?(?:'
+    +_NO_OUTPUT+_THEN+_CITATION+r'|'+_CITATION+_THEN+_NO_OUTPUT+r')[。！!]?$')
+
+
+def diagnostic_prefix(text):
+    """Consume one complete, terminal no-write-and-cite sentence.
+
+    The prefix must independently satisfy the full agreement grammar. This
+    cannot remove a veto, another operand, prose or an output requirement.
+    """
+    parts=re.fullmatch(r'(.+[。；;])\s*([^。；;]+[。]?)',text,re.S)
+    if parts and _DIAGNOSTIC_SENTENCE.fullmatch(re.sub(r'\s+','',parts[2])):
+        return parts[1]
 
 # Match whole predicates from the left. In particular 有差异 inside 没有差异
 # and 相符 inside 不相符 must never start a branch of the opposite polarity.
 _NO_DIFFERENCE=r'(?:没有|毫无|无|没)(?:任何|一点|丝毫|一丝)?(?:差异|差别|出入|区别|偏差|分歧)'
 _QUALIFIED=re.compile(r'(?:不|非|没|没有|无需|不必|不要求|不需要|不一定|不算|不是|并未|未必|未|未能|不够|不能算)(?:都|完全|全部|严格|逐字)?$')
 _CONDITION_END=re.compile(r'(?:的时候|的情况下|时|了|的话)?(?:才|也|仍|还要|照样)(?:允许|能|要)?(?:建|生成|新建|创建|输出|写)')
+# A stop or a diagnosis may follow a mismatch. Unconsumed instructions to
+# create or write in that branch contradict an equality-only request.
+_CONFLICT_ACTION=re.compile(
+    r'建|生成|保存|另存|存到|存为|写进|写入|写到|写出|写文件|输出到|落盘|导出|交付|产出|照(?:做|写)|'
+    r'(?:采用|选|取|用|以|照|按)(?:其中|原件|文件)?(?:'+_SUBSET+r'|S)|为准|优先|择一|任选|照旧')
 # A lexical prefix is not a condition. For example 不同意, 不合并 and 有别的要求
 # must not open a conflict branch that could absorb a subsequent veto.
 _BRANCH_EDGE=re.compile(
@@ -171,7 +243,7 @@ def affirmative(mask,match):
     predicates=re.compile(
         r'(?P<equal>'+_NO_DIFFERENCE+'|'+match.pattern+r')(?:的时候|的情况下)?'
         r'|(?P<different>'+_DIFFERENT.pattern+r')'
-        r'|(?P<stop>'+_STOP.pattern+r')|(?P<diagnosis>'+_DIAG.pattern+r')')
+        r'|(?P<stop>'+_STOP.pattern+r')|(?P<diagnosis>'+_CITATION+_EDGE+'|'+_DIAG.pattern+r')')
     kept=[]
     for part in re.split(r'[。！？!?；;\n]',view):
         if not part:continue
@@ -180,6 +252,7 @@ def affirmative(mask,match):
         branch=False
         for mark in predicates.finditer(part):
             before=part[pos:mark.start()]
+            if branch and _CONFLICT_ACTION.search(before):return ''
             out+=before
             pos=mark.end()
             token=mark[0]
@@ -194,6 +267,9 @@ def affirmative(mask,match):
                 else:out+=mark['equal']
                 if token!=mark['equal']:out+='时'
             elif mark.lastgroup=='different':
+                if branch and token=='不同' and part[pos:].startswith(('之处','点','位置')):
+                    out+='差异'
+                    continue
                 if _CHOICE.search(before):return ''
                 if _CONDITION_END.match(part[pos:]):return ''
                 if token not in ('否则','反之') and not _BRANCH_EDGE.match(part[pos:]):return ''
@@ -203,12 +279,14 @@ def affirmative(mask,match):
                 if part[pos:].startswith(('T','S')):return ''
                 out+='诊断'
             else:out+=token
+        if branch and _CONFLICT_ACTION.search(part[pos:]):return ''
         kept.append(out+part[pos:])
     return normalize_sole_creation('。'.join(kept))
 
 
 def write_forbidden(view):
     return not view or bool(_EXPLICIT_SUMMARY.search(view) or _REVERSE.search(view)
+                            or _VETO_CREATE.search(view) or _ALTER_OUTPUT.search(view)
                             or _STOP.search(view.replace('原封不动','原样')))
 
 

@@ -117,6 +117,8 @@ class TestReceipts(unittest.TestCase):
                                                  'src/fold/assist.py',
                                                  'src/fold/agreement.py',
                                                  'src/fold/agreement_parts.py',
+                                                 'src/fold/text_policy.py','src/fold/document_records.py',
+                                                 'tests/test_document_records.py',
                                                  'src/fold/project56.py','tests/test_project56.py',
                                                  'src/fold/attachments57.py','tests/test_attachments57.py',
                                                  'src/fold/lookup58.py','tests/test_lookup58.py',

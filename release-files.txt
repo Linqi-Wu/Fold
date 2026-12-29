@@ -178,6 +178,7 @@ src/fold/desktop_flow.py
 src/fold/dialogue26.py
 src/fold/diff80.py
 src/fold/discovery29.py
+src/fold/document_records.py
 src/fold/evaluate.py
 src/fold/evidence40.py
 src/fold/experience.py
@@ -316,6 +317,7 @@ src/fold/tables50.py
 src/fold/task39.py
 src/fold/teaching20.js
 src/fold/teaching20.py
+src/fold/text_policy.py
 src/fold/tools55.py
 src/fold/transfer51.py
 src/fold/uia_text.py
@@ -378,6 +380,7 @@ tests/test_counted17.py
 tests/test_delivery50.py
 tests/test_diagnostic25.py
 tests/test_diff80.py
+tests/test_document_records.py
 tests/test_draft21.py
 tests/test_draft22.py
 tests/test_draft27.py
@@ -437,6 +440,7 @@ tests/test_order23.py
 tests/test_output68.py
 tests/test_panels47.py
 tests/test_panels56.py
+tests/test_paths36.py
 tests/test_pending23.py
 tests/test_permissions32.py
 tests/test_permissions92.py
@@ -450,6 +454,7 @@ tests/test_question_workflow28.py
 tests/test_receipt72.py
 tests/test_recipient29.py
 tests/test_record60.py
+tests/test_record_execution.py
 tests/test_references26.py
 tests/test_release31.py
 tests/test_report66.py

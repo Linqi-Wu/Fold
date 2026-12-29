@@ -6,7 +6,7 @@ import approvals
 import background_mode
 from quality42 import NeedsInput
 import project56
-from agent import Agent,require,read,safe,validate
+from agent import Agent,require,read,safe,validate,_workspace_root
 from journal import now
 from planning import plan,render,digest,dumps,STEP_NAMES,TEXT,FORMATS,sheet_totals,valid_goal
 from office_tools import inspect_document,prepare_document
@@ -18,9 +18,7 @@ class Workflows:
     def __init__(self,root,journal,verbose=False,secondary=False,center=False):
         self.center=center
         self.secondary=secondary
-        root.mkdir(parents=True,exist_ok=True)
-        validate(root)
-        self.root=root.resolve()
+        self.root=_workspace_root(root.absolute(),create=True)
         self.journal=journal
         self.db=journal.conn
         self.verbose=verbose
@@ -105,6 +103,9 @@ class Workflows:
             stage['intent55']=analyze(goal,stage['sources'],stage['output'])
             if request:
                 stage['project56']=request
+                if request.get('agreement') is True:
+                    # The approval ticket covers the grammar as well as the operands.
+                    stage['recordSchema']=project56.RECORD_SCHEMA
                 if interpretation is not None:
                     require(target and not stage['visual'] and sum(s['op']=='create' for s in steps)==1,
                             '请重新核对计划')
@@ -328,7 +329,8 @@ class Workflows:
                     require(p==safe(self.root,s['path'],True) and not p.exists(),'目标已变化，未写入')
                     self.record_route(n,i,'holo_verified')
                 recheck()
-                with p.open('xb') as f:
+                from preflight44 import hold_sources
+                with hold_sources(self,job,i,p,data), p.open('xb') as f:
                     f.write(data)
                     f.flush()
                     os.fsync(f.fileno())

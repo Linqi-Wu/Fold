@@ -124,6 +124,8 @@ def reviewed():
               'scripts/mac_release.py','tests/test_stage37.py','tests/test_mac_release37.py','docs/MAC_BUILD.md'}
     required.update({SCREENSHOT,'docs/assets/fold.svg','docs/EVALUATION.md','docs/EXAMPLES.md',
                      'docs/ROADMAP.md','tests/test_community35.py'})
+    required.update({'src/fold/document_records.py','src/fold/text_policy.py',
+                     'tests/test_document_records.py','tests/test_record_execution.py','tests/test_paths36.py'})
     require(required.issubset(names),'Missing required source')
     for name in names:
         name_check(name)

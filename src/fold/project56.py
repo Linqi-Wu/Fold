@@ -4,18 +4,9 @@ This module never opens a path. Both source selection and creation authority sta
 with the caller. A clarification can select an existing line, never provide text.
 """
 import re
-import unicodedata
-
-
-class Missing(ValueError):
-    """A source or an extraction rule needs attention."""
-
-
-class Disagreement(Missing):
-    """Exact mismatch with physical locations only. No document values."""
-    def __init__(self,message,proof):
-        self.proof=proof
-        super().__init__(message)
+import document_records
+from document_records import (Disagreement, Missing, SCHEMA as RECORD_SCHEMA,
+                              identity as _fold, valid_field as _field)
 
 
 class RecordBoundary(Missing):
@@ -35,10 +26,6 @@ class Ambiguous(Missing):
         super().__init__(f"「{source}」中「{field}」有多条记录，请从原文件第{options}行选择一行。")
 
 
-def _fold(s):
-    return unicodedata.normalize("NFKC", s).casefold()
-
-
 def _path(name):
     if type(name) is not str or not 1 <= len(name) <= 160 or not name.lower().endswith((".txt", ".md")):
         return False
@@ -50,11 +37,6 @@ def _path(name):
 def _files(names, *, minimum=2):
     return (type(names) is list and minimum <= len(names) <= 6 and all(map(_path, names))
             and len({_fold(n).replace("\\", "/") for n in names}) == len(names))
-
-
-def _field(label):
-    return (type(label) is str and label.strip() == label and
-            bool(re.fullmatch(r"[A-Za-z\u3400-\u9fff][\w -]{0,39}", label)))
 
 
 _SEP = r"(?: {0,2}[｜|，,；;、/] {0,2}|\t)"
@@ -487,7 +469,7 @@ def _records(name, text, fields, sep, unsafe, *, lookup=False, table=False):
     return found, None
 
 
-def render(spec, docs, unsafe, choices=None, *, confirmed=None):
+def render(spec, docs, unsafe, choices=None, *, confirmed=None, record_schema=RECORD_SCHEMA):
     """Return text and physical source line numbers. No raw text is stored in proof."""
     lookup=type(spec) is dict and spec.get('lookup58') is True
     single=lookup and spec.get('single59') is True
@@ -524,25 +506,25 @@ def render(spec, docs, unsafe, choices=None, *, confirmed=None):
             raise Missing(f"缺少原件「{name}」，请重新提供该文件。")
     if len(docs) != len(names):
         raise Missing("原件范围与批准的文件不一致，请重新确认。")
-    # Validate every line in every input before offering a narrow exception.
-    # Only the Markdown renderer encodes column separators inside literal values.
+    if match and record_schema is not None:
+        if record_schema != RECORD_SCHEMA:
+            raise Missing("核对规则已变化，请重新核准。")
+        values = [document_records.read_scalar(n, docs[n], fields[0], unsafe) for n in names]
+        return document_records.compare(names, fields[0], values)
+
+    # Saved approvals without a schema retain the original colon-only grammar.
+    # Lookup, multi-field extraction and reports have independent contracts.
     parsed = [_records(name, docs[name], fields, sep, unsafe, lookup=lookup,
                        table='table77' in keys) for name in names]
     records = [record for record, _ in parsed]
     if match:
-        # Compare exact source strings, never normalized identifiers or model output.
-        values,proof=[],[]
-        for name,record in zip(names,records):
-            candidates=record[fields[0]]
-            if len(candidates)!=1:
+        values = []
+        for name, record in zip(names, records):
+            candidates = record[fields[0]]
+            if len(candidates) != 1:
                 raise Missing(f"「{name}」的「{fields[0]}」重复，不能选择其中一项作为一致依据。")
-            line,value=next(iter(candidates.items()))
-            proof.append(dict(source=name,lines=[line]))
-            values.append(value)
-        if len(set(values))!=1:
-            positions='、'.join(f"第{i}份第{p['lines'][0]}行" for i,p in enumerate(proof,1))
-            raise Disagreement(f"「{fields[0]}」不一致。{positions}（{'、'.join(names)}）。",proof)
-        return values[0],proof
+            values.append(document_records.Scalar(*next(iter(candidates.items()))))
+        return document_records.compare(names, fields[0], values)
     conflicts = [(i, conflict) for i, (_, conflict) in enumerate(parsed, 1) if conflict]
     choices = {} if choices is None else choices
     if type(choices) is not dict:

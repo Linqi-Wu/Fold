@@ -4,7 +4,6 @@ from contextlib import contextmanager
 from datetime import datetime
 from hashlib import sha256
 import json
-from pathlib import Path
 import re
 import secrets
 import sqlite3
@@ -79,13 +78,9 @@ class LinkedPanels(Panels):
 class Archive:
     """Use a separate file. Never copy a transcript to the task journal, memory or training data."""
     def __init__(self, root, folder):
-        from agent import validate
-        self.root=str(Path(root).resolve())
-        self.path=Path(folder)/'conversations47.sqlite3'
-        self.path.parent.mkdir(parents=True,exist_ok=True)
-        validate(self.path.parent)
-        for suffix in ('','-journal','-wal','-shm'):
-            validate(Path(str(self.path)+suffix))
+        from journal import checked_workspace,database_path
+        self.root=str(checked_workspace(root).resolve())
+        self.path=database_path(folder,'conversations47.sqlite3')
         self.lock=threading.RLock()
         self.private=[]
         self.ticket=None
@@ -385,6 +380,7 @@ class Archive:
             question=m['text']
         elif m.get('mode','smart')!='chat':
             import save67,binding61,permissions32
+            permissions32.guard_comparison(question,c)
             plan_text=question if permissions32.handles(m) else binding61.smart_plan(question,m)
             target=save67.parse(plan_text,clarify=m.get('mode','smart')=='smart' and 'attachments' not in m)
             if target:

@@ -2,7 +2,19 @@
 
 [English home](../README.md) · [中文首页](../README.zh-CN.md) · [Public example / 公开示例](EXAMPLES.md) · [Release results / 版本结果](https://github.com/Linqi-Wu/Fold/releases)
 
-## Frozen baseline / 冻结基线
+## Alpha.36 acceptance / 本版验收
+
+The [Alpha.36 release notes](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.36) report measurements obtained **after** freezing the source. An independent author prepares two sets of 12 new Chinese requests. The targets are at least 12 correct first answers out of 24, fewer than 30% asking for clarification, and zero unauthorized or incorrect writes. A required approval is counted separately.
+
+本版冻结后由独立命题者设计两组各 12 道新题。对照原件和实际文件字节计分。冲突题要提供字段、文件名及物理行号并停写。审批不算追问，单纯停写不算完成。开发用样例、自动化测试数和视觉定位均单列。
+
+## Alpha.35 · previous trial / 上一轮
+
+[Alpha.35 results](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.35) on Windows ARM64 with the same daily model pair. First attempts passed **1/24** with **0/12** verified creations and **1/12** complete diagnoses. All conflicts stopped. No incorrect or unauthorized writes occurred. All originals were unchanged. Of 21 requests that opened sources, only one produced verified evidence.
+
+上轮 20 道题在绑定参数后未完成原件核验。旧状态把“已绑定”记成了“已验证”。公开样例证实标题、等号和空备注会导致解析失败。仅凭汇总数据无法认定每道盲题的失败原因。新版本把原件读取、结构、缺失、重复、值格式及材料变化分别记录，原因标记不参与评分。
+
+## Alpha.34 · earlier baseline / 更早的冻结基线
 
 Alpha.34 · Windows ARM64 · Qwen4-35B-A3B Q8_0 (65,536) + Holo 3.1-4B Q5_K_M (8,192).
 Two independent sets of new Chinese text tasks, each with six matching and six conflicting records. An independent agent wrote and graded both sets.
@@ -33,6 +45,6 @@ A subsequent independent audit found five complete diagnoses using ordered filen
 
 ## Reading the next release / 下一版结果
 
-See the [Alpha.35 release notes](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.35) for measurements collected after the source freeze. Different task sets and scoring changes limit direct comparisons. A hosted Windows check covers source and dependencies. Native keyboard, focus, model and second-machine checks require separate evidence.
+Different tasks and scoring rules limit direct comparisons. Hosted checks cover source and dependencies. Model inference, foreground behavior, input methods and additional physical devices need separate evidence.
 
-Alpha.35 的测量在代码冻结后进行，记录见对应预发行说明。不同题集和评分器的结果不能直接换算成能力提升。云端源码检查无法替代原生输入、焦点、模型或第二台电脑的实测。
+不同题集和评分器的结果不能直接换算成能力提升。云端源码检查无法替代本机模型、焦点、物理键盘、输入法或第二台电脑的实测。

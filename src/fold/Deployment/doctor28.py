@@ -25,10 +25,11 @@ def verify():
     import server,model_config,discovery29,modelhub30,language31,first_run32,compat33,acceptance34,amount34
     import autopair35,win_pair38,portable_agent,precise39,task39,workspace40,calculations40,evidence40,scope41,operations41,reason41,quality42,semantic43,proof43,constraints44,preflight44,watch45,capture45,scene46,readframe46,panels47,conversations47
     import pair_core,memory48,general49,delivery50,tables50,bounds50,transfer51,routing52,ledger52,scope53,sheet53,program53,intent55,tools55,loop55,agreement,agreement_parts,understand31,permissions32,language33,assist,project56,attachments57,lookup58,followup59,record60,request61,binding61,field62,named63,comparison64,comparison65,report66,save67,replay67,literal68,output68,inline68,supply69,pending69,allow70,local70,filename71,receipt72,verify72,report_receipt73,report74,report_retry75,reuse76,table77,naming78,named_report78,compare79,diff80,missing82,listing83,files84,local84,agents90,agents91,permissions92,layers93,sharing94,collab95,project96,bundle98,context99,git99,checks96
+    import document_records, text_policy
     modelhub30.validate(pair_core.COMPACT_VISION)
     for plan in autopair35.CATALOG:modelhub30.validate(plan)
     require(server.RUN==layout.STATE and agent.WORK==layout.DATA/'Workspace','数据目录错误')
-    for p in (PIL,psutil,mcp,win32com.client,openpyxl,agent,model_config):
+    for p in (PIL,psutil,mcp,win32com.client,openpyxl,agent,model_config,document_records,text_policy):
         require(Path(p.__file__).resolve().is_relative_to(home),'模块不属于安装目录')
     for name in ['WebView2/Microsoft.Web.WebView2.Core.dll','WebView2/Microsoft.Web.WebView2.WinForms.dll',
                  'WebView2/WebView2Loader.dll','Fold.exe','Engine/llama-server.exe','center.html','center.py','models27.js','agents91.js','permissions92.js','layers93.js','sharing94.js','collab95.js','project96.js']:
@@ -48,5 +49,5 @@ def verify():
         for key in ['lines','numbers']:
             meta=invoke((home/'MCPPlugins'/key/'server.py').read_bytes())
             require(bool(meta['tools']),'缺少示例工具')
-    return dict(version='v1.0.0-alpha.35',native=hex(machine),engine=layout.ENGINE.name,python=sys.version.split()[0],isolated=True,spreadsheet=True,packages=len((home/'runtime.lock').read_text().splitlines()),full='--build' in sys.argv or '--full' in sys.argv)
+    return dict(version='v1.0.0-alpha.36',native=hex(machine),engine=layout.ENGINE.name,python=sys.version.split()[0],isolated=True,spreadsheet=True,packages=len((home/'runtime.lock').read_text().splitlines()),full='--build' in sys.argv or '--full' in sys.argv)
 if __name__=='__main__':print(json.dumps(verify(),ensure_ascii=False))

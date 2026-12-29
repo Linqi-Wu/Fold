@@ -20,6 +20,18 @@ core = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(core)
 
 
+class PublishedWindowsModules(unittest.TestCase):
+    def test_package_includes_each_reviewed_windows_module(self):
+        # Source tests run on a full checkout. An omitted dependency may
+        # otherwise be discovered only on the first installed launch.
+        names = (core.SOURCE.parents[1]/'release-files.txt').read_text(encoding='utf8').splitlines()
+        reviewed = {Path(n).name for n in names
+                    if Path(n).parent == Path('src/fold') and n.endswith('.py')}
+        mac_only = {'mac_adapter.py', 'mac_session.py', 'mac_window.py'}
+        packaged = {n for n in core.make_manifest()['files'] if '/' not in n and n.endswith('.py')}
+        self.assertEqual(packaged, reviewed - mac_only)
+
+
 class CoreInventory(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()

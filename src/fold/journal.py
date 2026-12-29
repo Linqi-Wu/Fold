@@ -1,17 +1,30 @@
 """Local task journal. Only explicitly demonstrated, replay-checked turns enter review."""
 import json,sqlite3,datetime,re,copy
 from pathlib import Path
-from agent import require,validate
-SECRET=re.compile(r'(?i)(密码|口令|身份证|密钥|令牌|token|password|secret|access.key|api.key|bearer\s|sk-[a-z0-9]|https?://|[\w.-]+@[\w.-]+\.\w+|(?<!\d)\d{11,}(?!\d))')
+from agent import require,_workspace_root
+from agents91 import _safe
+from text_policy import SECRET
 def now():return datetime.datetime.now().isoformat(timespec='seconds')
+
+def checked_workspace(root):
+    """Check the original workspace before opening storage, without creating it."""
+    root=Path(root).absolute()
+    require(root.is_absolute() and all(v==v.rstrip(' .') for v in root.parts),'工作区路径不合法')
+    for part in (*reversed(root.parents),root):
+        _safe(part)
+    require(not root.exists() or root.is_dir(),'工作区不是目录')
+    return root
+
+def database_path(directory,name):
+    folder=_workspace_root(Path(directory).absolute(),create=True)
+    for suffix in ('','-journal','-wal','-shm'):
+        _safe(folder/(name+suffix))
+    return folder/name
 
 class Journal:
     def __init__(self,directory):
-        self.directory=Path(directory)
-        self.directory.mkdir(parents=True,exist_ok=True)
-        validate(self.directory)
-        db=self.directory/'journal.sqlite3'
-        validate(db)
+        db=database_path(directory,'journal.sqlite3')
+        self.directory=db.parent
         self.conn=sqlite3.connect(db,timeout=5)
         self.conn.executescript("""
         CREATE TABLE IF NOT EXISTS facts(k TEXT PRIMARY KEY, v TEXT NOT NULL, stamp TEXT NOT NULL);

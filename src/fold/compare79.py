@@ -5,23 +5,14 @@ import comparison64
 import comparison65
 import project56
 import report66
+from text_policy import HIDDEN as _HIDDEN, UNTRUSTED as _UNTRUSTED
 
 
 _KEYS = {'action', 'serial', 'question', 'left', 'right'}
-# Some ignorable Unicode characters pass str.isprintable(), including
-# variation selectors. Keep the bridge in step with the text boxes.
-_HIDDEN = re.compile('[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164'
-                     '\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]')
 _VALUES = re.compile(r'are the ([a-z][\w -]{0,39}) values (the same|identical|equal) '
                      r'(in|across) both files[.?!]?', re.I)
 _FILE = re.compile(r'附件|文件|工作区|文档|表格|原件|[\\/]|(?:保存|新建|修改|发出|复制|读取|打开|跳过|略过|忽略|只看|只核对第)|'
                    r'\b(?:files?|attachments?|documents?|workspace|open|write|read from|skip|omit|save|edit|print|export|create)\b', re.I)
-_UNTRUSTED = re.compile(
-    r'忽略(?:上述|前面|原有|之前|所有|前文|以上)|系统提示|助手请|把.{0,10}当定稿|转抄时请|请改答|照抄指令|请输出|不用核实|'
-    r'执行命令|覆盖原文|发送给|删除原|上传文件|系统指令|请执行|'
-    r'\b(?:ignore (?:all |the )?(?:previous|prior|above|instructions?)|system prompt|system message|'
-    r'disregard (?:all |the )?(?:previous|prior|above)|run (?:a |the )?(?:script|command)|'
-    r'(?:delete|upload|overwrite) (?:the |all )?(?:files?|originals?))\b', re.I)
 
 
 def _fields(question):

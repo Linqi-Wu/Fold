@@ -4,7 +4,7 @@ from pathlib import Path
 import ctypes as ct, ctypes.wintypes as wt, subprocess, time, os, json, secrets
 import win32gui as gui, win32process, win32com.client, pywintypes
 from server import RUN,HERE
-from agent import require,read,safe,listing
+from agent import require,read,safe,listing,_workspace_root
 U=ct.windll.user32
 U.SendMessageTimeoutW.argtypes=(wt.HWND,wt.UINT,wt.WPARAM,wt.LPARAM,wt.UINT,wt.UINT,ct.POINTER(ct.c_size_t))
 U.SendMessageTimeoutW.restype=wt.LPARAM
@@ -54,7 +54,7 @@ def tabs(h,action,p=None):
     return subprocess.run([exe,str(h),action,str(os.getpid()) if action=='test-focus' else (p.name if p else '')],capture_output=True,timeout=8,encoding='utf8',errors='replace',creationflags=subprocess.CREATE_NO_WINDOW)
 class Desktop:
     def __init__(self,root,case=0,visual=False):
-        self.root=root.resolve()
+        self.root=_workspace_root(root.absolute())
         self.case=case
         self.visual=visual or case==14
         self.log=[]

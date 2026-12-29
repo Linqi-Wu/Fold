@@ -1,14 +1,14 @@
 # Roadmap / 版本计划
 
-**Alpha.36 is a source preview.** Later milestones and thresholds below are proposals. See [evaluation](EVALUATION.md) for recorded outcomes.
+**Alpha.37 is a source preview.** Later milestones and thresholds below are proposals. See [evaluation](EVALUATION.md) for recorded outcomes.
 
-**Alpha.36 为源码预览版。** 后续版本与门槛是拟议目标。实际成绩见[评测记录](EVALUATION.md)。如果验收未通过，优先修复问题。
+**Alpha.37 为源码预览版。** 后续版本与门槛是拟议目标。实际成绩见[评测记录](EVALUATION.md)。如果验收未通过，优先修复问题。
 
 | Milestone / 版本 | What to demonstrate / 要验证的结果 |
 | --- | --- |
 | Alpha.35 | A new contributor can locate a feature, reproduce a synthetic task and run offline checks. Document the limits of existing tests and review source packaging. 新贡献者能定位代码、复现示例和运行离线检查。公开测试局限，审核源码包。 |
 | Alpha.36 | Separate document evidence from file access, check mixed formats, preserve physical lines and bind the parser to approvals. 分离文档证据与文件访问，支持混合格式，保留物理行号并绑定审批规则。 |
-| Alpha.37 | Test difficult field boundaries, permissions and recovery using additional public fixtures. Build on the independent results. 根据独立评测结果，增加字段边界、权限和失败恢复的公开样例。 |
+| Alpha.37 | Check read restrictions before opening files. Distinguish protected sources, a ban on all writing and a stop on conflict. Verify on new tasks. 读取前核验限制，区分原件保护、全局禁写和仅在冲突时停写，用新题独立验收。 |
 | Alpha.38 | Finish safe read-only work before asking about an optional output. Honor exact instructions and disclose assumptions. 先完成允许的只读工作，再询问必要的输出信息。遵守明确约束并说明假设。 |
 | Alpha.39 | Test stale inputs, interruptions and recovery. Recheck state before retrying. Verify every success claim and prevent duplicate output. 模拟原件变化与中断，重试前复核，不重复创建，不误报完成。 |
 | Alpha.40 | Build a proposed 200-case public benchmark for supported tasks. Keep independently authored unseen tasks separate. 建设约 200 题的公开回归集，与独立盲测分开。 |

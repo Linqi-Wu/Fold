@@ -167,6 +167,7 @@ src/fold/compare79.py
 src/fold/comparison64.py
 src/fold/comparison65.py
 src/fold/compat33.py
+src/fold/conditional_policy.py
 src/fold/constraints44.py
 src/fold/context99.py
 src/fold/conversations47.py
@@ -373,6 +374,8 @@ tests/test_comparison_intent28.py
 tests/test_composition16.py
 tests/test_compositions28.py
 tests/test_condition15.py
+tests/test_conditional_policy.py
+tests/test_conditional_scope.py
 tests/test_context99.py
 tests/test_conversations47.py
 tests/test_core54.py

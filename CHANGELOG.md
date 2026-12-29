@@ -1,5 +1,15 @@
 # Changelog / 更新记录
 
+## v1.0.0-alpha.37 · Windows source preview
+
+- Check read restrictions even when the user selects files without repeating their names. Include previews and pending source choices.
+- Separate source protection, a complete write veto and conflict-only reporting. Check that an actual field equality condition governs creation. Keep original approval and readback checks.
+- Add synthetic controller tests, a portable policy suite and first-answer diagnostics. [Evaluation criteria](docs/EVALUATION.md) · [Results](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.37).
+
+- 点选附件、预览和待确认来源也要先检查禁读要求，无需用户在正文重写文件名。
+- 区分原件保护、全局禁写和冲突时停写。新建必须受明确的字段同值条件约束，保留审批和回读复核。
+- 补充控制器对照、便携测试和首答诊断。[查看验收口径](docs/EVALUATION.md)。
+
 ## v1.0.0-alpha.36 · Windows source preview
 
 - Fold can check one exact field across documents with headings, notes, equals signs, bullets or simple Markdown tables. It records physical line numbers and stops on ambiguous records. Approval binds the reader version and the original file hashes. [Try an example](docs/EXAMPLES.md).

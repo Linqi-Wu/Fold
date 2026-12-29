@@ -126,6 +126,8 @@ def reviewed():
                      'docs/ROADMAP.md','tests/test_community35.py'})
     required.update({'src/fold/document_records.py','src/fold/text_policy.py',
                      'tests/test_document_records.py','tests/test_record_execution.py','tests/test_paths36.py'})
+    required.update({'src/fold/language33.py','src/fold/conditional_policy.py',
+                     'tests/test_conditional_policy.py','tests/test_conditional_scope.py'})
     require(required.issubset(names),'Missing required source')
     for name in names:
         name_check(name)

@@ -482,6 +482,10 @@ class Workflows:
         if cmd in LEARNING_COMMANDS:return self.library.command(cmd,payload)
         if cmd=='/任务列表':return self.catalog()
         if cmd in ('/任务','/规划','/办公','/办公规划','/自主','/自主规划'):
+            # Text commands have no UI picker. Honour explicit access
+            # restrictions before planning can take a source digest.
+            import permissions32
+            permissions32.guard_comparison(payload,None)
             n=self.submit(payload,cmd.startswith('/办公'),cmd.startswith('/自主'))
             if cmd in ('/规划','/办公规划','/自主规划'):return self.status(n)
             if self.verbose:print(self.status(n),flush=True)

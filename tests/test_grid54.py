@@ -68,7 +68,11 @@ class TestReceipts(unittest.TestCase):
             with zipfile.ZipFile(folder/'public.zip') as archive:
                 self.assertCountEqual(archive.namelist(), (*grid.PUBLIC, 'job.json'))
                 archive.extractall(folder)
-            self.assertEqual(grid.read(folder/'job.json')['version'], manifest['version'])
+            job = grid.read(folder/'job.json')
+            self.assertEqual(job['version'], manifest['version'])
+            policy_cases = [name for shard in job['shards'] for name in shard
+                            if name.startswith('test_conditional_policy.')]
+            self.assertGreaterEqual(len(policy_cases), 12)
             row = run(folder/'scripts/grid54.py', 'worker', prepared['job'], '2', 'reserve')
             self.assertEqual(row, grid.read(folder/'reserve/shard-02.json'))
             self.assertEqual(row['results'], 'P')
@@ -118,6 +122,8 @@ class TestReceipts(unittest.TestCase):
                                                  'src/fold/agreement.py',
                                                  'src/fold/agreement_parts.py',
                                                  'src/fold/text_policy.py','src/fold/document_records.py',
+                                                 'src/fold/language33.py','src/fold/conditional_policy.py',
+                                                 'tests/test_conditional_policy.py',
                                                  'tests/test_document_records.py',
                                                  'src/fold/project56.py','tests/test_project56.py',
                                                  'src/fold/attachments57.py','tests/test_attachments57.py',
@@ -166,7 +172,7 @@ class TestReceipts(unittest.TestCase):
                                 capture_output=True, encoding='utf8', timeout=30,
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertGreaterEqual(int(result.stdout), 892)
+        self.assertGreaterEqual(int(result.stdout), grid.MIN_CASES)
 
     def test_independent_case_result_flags(self):
         class Fail(unittest.TestCase):
@@ -182,7 +188,7 @@ class TestReceipts(unittest.TestCase):
 
 if __name__=='__main__':
     synthetic=grid.load_cases()
-    assert len(synthetic)>=892
+    assert len(synthetic)>=grid.MIN_CASES
     suite=unittest.TestSuite(synthetic.values())
     suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(TestReceipts))
     result=unittest.TextTestRunner().run(suite)

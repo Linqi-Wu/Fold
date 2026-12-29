@@ -16,7 +16,7 @@ using Microsoft.Web.WebView2.Core;
 [assembly: AssemblyTitle("折页")]
 [assembly: AssemblyProduct("折页 · 桌面助手")]
 [assembly: AssemblyDescription("本地桌面任务与对话")]
-[assembly: AssemblyFileVersion("1.0.0.36")]
+[assembly: AssemblyFileVersion("1.0.0.37")]
 
 
 internal static class UserLanguage {

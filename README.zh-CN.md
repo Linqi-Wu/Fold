@@ -2,7 +2,7 @@
 
 **在 Windows 上用本地规划和视觉双模型核对文档、协助操作桌面软件。**
 
-v1.0.0-alpha.36 · [English](README.md) · [快速上手](#快速上手) · [操作示例](docs/EXAMPLES.md) · [实测结果](docs/EVALUATION.md) · [MIT 许可](LICENSE)
+v1.0.0-alpha.37 · [English](README.md) · [快速上手](#快速上手) · [操作示例](docs/EXAMPLES.md) · [实测结果](docs/EVALUATION.md) · [MIT 许可](LICENSE)
 
 比如，你想核对入库单和拣货单上的货号。两份原件有差异时，你需要知道哪一行不同。完全一致时，你只想把货号写进一份新文件。折页可以在授权范围内读取原件，列出核对依据，等你同意后再新建文件。
 
@@ -21,9 +21,9 @@ v1.0.0-alpha.36 · [English](README.md) · [快速上手](#快速上手) · [操
 
 你还可以[回看对话和来源](docs/PANELS47.md)、观察指定窗口，或重复使用示教过的操作。更多流程见[使用手册](docs/USER_GUIDE.md)。
 
-**怎么判断这次核对是否可信？** 先按行号回查原件。Alpha.36 的单字段核对支持标题、备注、等号和简单的 Markdown 表格，获批后写入前会再查每份原件。[试试混合格式的例子](docs/EXAMPLES.md)
+**怎么判断这次核对是否可信？** 原件保持只读，仍可要求核对相同后另建文件。整项任务只读时，折页只报告结果。请按行号回查原件，在审批中核实目标。[试试两种限制的区别](docs/EXAMPLES.md)
 
-[Alpha.36 独立首答结果](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.36) · [评测方法与局限](docs/EVALUATION.md)。上一版 [Alpha.35](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.35) 在陌生中文文档题中首轮完成 **1/24**。12 道冲突题全部停写，1 道完整指出差异。12 道要求交付的题目均未生成文件。24 组原件全部保持不变，未发现越权或误写。这组小样本只衡量 Windows ARM64 上的文本核对。
+[Alpha.37 独立首答结果](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.37) · [评测方法与局限](docs/EVALUATION.md)。上一版 [Alpha.36](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.36) 在 Windows ARM64 上首轮完成 **13/24** 道陌生中文文档题。同值交付 **3/12**，完整冲突诊断 **10/12**。12 道冲突题全部停写，原件均未改变，未发现越权或误写。该结果只衡量这类文本核对。
 
 ## 快速上手
 

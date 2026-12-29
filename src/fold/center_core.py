@@ -457,6 +457,7 @@ class Controller:
         self.last_read32=None
         self.route32='unset'
         self.reason33='none'
+        self.decision37='none'
     def close(self):self.db.close()
     def file_names(self):
         return listing(self.w.root)
@@ -545,6 +546,7 @@ class Controller:
             self.last_read32=None
             self.route32='unset'
             self.reason33='none'
+            self.decision37='none'
         require(('reuse59' not in m and reuse is None) or
                 (reuse is not None and action=='ask' and 'attachments' in m and 'reuse59' in m),
                 '请选择当前对话的来源。 / Select sources from this chat.')
@@ -561,7 +563,7 @@ class Controller:
                 return ''
             import attachments57,binding61,permissions32
             if mode!='chat':
-                permissions32.guard_comparison(goal,self)
+                permissions32.guard_comparison(goal,self,selected='attachments' in m)
             if permissions32.handles(m):
                 return permissions32.perform(self,m,focus)
             submitted=goal
@@ -581,6 +583,7 @@ class Controller:
                 require(mode=='smart' and not m.get('temporary47') and m.get('once48') is None,
                         '附件仅限本地智能任务。 / Attachments require local Smart mode.')
                 instruction,names=recovered or (goal,m['attachments'])
+                permissions32.guard_comparison(instruction,self,selected=True)
                 require(not binding61.restricted(instruction),
                         '请确认可读取的来源，检查请求中的限制。 / Review access restrictions before reading.')
                 goal,target=attachments57.bind(instruction,names)

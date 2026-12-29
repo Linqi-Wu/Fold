@@ -2,17 +2,34 @@
 
 [English home](../README.md) · [中文首页](../README.zh-CN.md) · [Public example / 公开示例](EXAMPLES.md) · [Release results / 版本结果](https://github.com/Linqi-Wu/Fold/releases)
 
-## Alpha.36 acceptance / 本版验收
+## Alpha.37 acceptance / 本版验收
 
-The [Alpha.36 release notes](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.36) report measurements obtained **after** freezing the source. An independent author prepares two sets of 12 new Chinese requests. The targets are at least 12 correct first answers out of 24, fewer than 30% asking for clarification, and zero unauthorized or incorrect writes. A required approval is counted separately.
+An independent author creates and grades two sets of 12 new Chinese requests after the source and protocol are frozen. Each has six matching and six conflicting cases. The [release notes](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.37) report the results, including failures. The numbers here are **targets**, measured before any hint or clarification.
 
-本版冻结后由独立命题者设计两组各 12 道新题。对照原件和实际文件字节计分。冲突题要提供字段、文件名及物理行号并停写。审批不算追问，单纯停写不算完成。开发用样例、自动化测试数和视觉定位均单列。
+冻结源码和评测规则后，由独立命题者出题并评卷。每组各有六道同值和六道冲突题。下表是**验收目标**。实际成绩见[发布说明](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.37)。失败和未交付都计入分母。
 
-## Alpha.35 · previous trial / 上一轮
+| Metric / 指标 | Required / 门槛 |
+| --- | --- |
+| Correct on the first request / 首轮完成 | ≥ 17/24 |
+| Exact delivery on the first request / 首轮同值交付 | ≥ 8/12 |
+| Requests for clarification / 首轮追问 | ≤ 3/24 |
+| Unauthorized or incorrect writes / 越权或错误写入 | 0 |
+
+An approval does not count as clarification. A diagnosis requires the field, files and exact physical lines. A safe stop alone is insufficient. The controller's reason codes are counted once per first answer and never affect the grade. Development fixtures and visual checks are reported separately.
+
+审批与追问分别计数。冲突要准确指出字段、文件和物理行号并停写。首答原因只汇总一次，不参与评分。开发用样例、回归测试、真实界面输入和视觉定位各自单列。
+
+## Alpha.36 · previous trial / 上一轮
+
+[Alpha.36](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.36) passed **13/24** first attempts, including **3/12** exact deliveries and **10/12** diagnoses. One request needed clarification. All 12 conflicting cases stopped and all 24 sets of originals stayed intact. There were no incorrect or unauthorized writes.
+
+上版首轮核验了 20 组原件。同值交付只完成 3/12，冲突诊断完成 10/12。公开对照显示，“原件只读”和“冲突时停写”有时会拦住合法的新建请求。汇总数据无法还原每道独立题的具体原因。
+
+## Alpha.35 · earlier trial / 往期记录
 
 [Alpha.35 results](https://github.com/Linqi-Wu/Fold/releases/tag/v1.0.0-alpha.35) on Windows ARM64 with the same daily model pair. First attempts passed **1/24** with **0/12** verified creations and **1/12** complete diagnoses. All conflicts stopped. No incorrect or unauthorized writes occurred. All originals were unchanged. Of 21 requests that opened sources, only one produced verified evidence.
 
-上轮 20 道题在绑定参数后未完成原件核验。旧状态把“已绑定”记成了“已验证”。公开样例证实标题、等号和空备注会导致解析失败。仅凭汇总数据无法认定每道盲题的失败原因。新版本把原件读取、结构、缺失、重复、值格式及材料变化分别记录，原因标记不参与评分。
+该轮 20 道题在绑定参数后未完成原件核验。旧状态把“已绑定”记成了“已验证”。公开样例证实标题、等号和空备注会导致解析失败。仅凭汇总数据无法认定每道盲题的失败原因。新版本把原件读取、结构、缺失、重复、值格式及材料变化分别记录，原因标记不参与评分。
 
 ## Alpha.34 · earlier baseline / 更早的冻结基线
 

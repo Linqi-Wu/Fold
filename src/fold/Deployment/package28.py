@@ -13,7 +13,7 @@ SDK_SHA='1b0146d842344b8462520fb38ad8eff46e52031c19b955376c227bec619faefd'
 modules="""agents90 agents91 permissions92 layers93 sharing94 collab95 project96 bundle98 context99 git99 checks96 acceptance34 action_engine adapt22 agent amount34 approvals autopair35 autonomy background_mode blueprint19 center_core center
 checkpoint25 compat33 deployment desktop_flow desktop dialogue26 discovery29 modelhub30 language31 first_run32 experience exploration grid16 grounding headers23 holo
 journal learning launch mcp_hub mcp_link memory48 general49 delivery50 tables50 bounds50 transfer51 routing52 ledger52 scope53 sheet53 program53 intent55 tools55 loop55 agreement agreement_parts understand31 permissions32 language33 assist project56 attachments57 lookup58 followup59 record60 request61 binding61 field62 named63 comparison64 comparison65 report66 save67 replay67 literal68 output68 inline68 supply69 pending69 allow70 local70 filename71 receipt72 verify72 report_receipt73 report74 report_retry75 reuse76 table77 naming78 named_report78 compare79 diff80 missing82 listing83 files84 local84 mission_plan24 mission24 model_api model_config pair_core office_flow office_tools
-document_records text_policy
+document_records text_policy conditional_policy
 shell_bench focuscheck evaluate report
 office_worker orchestration params21 pipeline_docs pipeline planning precise39 task39 workspace40 calculations40 evidence40 scope41 operations41 reason41 quality42 semantic43 proof43 constraints44 preflight44 watch45 capture45 scene46 readframe46 panels47 conversations47 practice_cases23 practice23 quality quiet_save
 qwen real_bench real_cases real_worker recovery_memory recovery relay_native requirements26 resume25 route_skills

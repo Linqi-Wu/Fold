@@ -20,6 +20,9 @@ MODULES = {'sheet53': 'src/fold/sheet53.py',
            'agreement': 'src/fold/agreement.py',
            'agreement_parts': 'src/fold/agreement_parts.py',
            'text_policy': 'src/fold/text_policy.py',
+           'language33': 'src/fold/language33.py',
+           'conditional_policy': 'src/fold/conditional_policy.py',
+           'test_conditional_policy': 'tests/test_conditional_policy.py',
            'document_records': 'src/fold/document_records.py',
            'project56': 'src/fold/project56.py',
            'attachments57': 'src/fold/attachments57.py',
@@ -96,6 +99,7 @@ MODULES = {'sheet53': 'src/fold/sheet53.py',
 PUBLIC = ('LICENSE', 'scripts/grid54.py', *MODULES.values())
 PROTOCOL = 'fold-grid-1'
 MAX_BYTES = 131072
+MIN_CASES = 1079
 
 
 def require(ok, why):
@@ -163,7 +167,7 @@ def load_cases():
                 for case in group:
                     require(case.id() not in cases, 'Duplicate case identifier')
                     cases[case.id()] = case
-    require(len(cases) >= 553, 'Portable suite incomplete')
+    require(len(cases) >= MIN_CASES, 'Portable suite incomplete')
     return dict(sorted(cases.items()))
 
 

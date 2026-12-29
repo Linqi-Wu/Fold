@@ -32,6 +32,23 @@ The request allows creation of `复核.txt` only when both values match. The new
 
 Asking whether the codes agree grants no permission to create a file. State the creation condition, filename and contents. You can list the sources on separate lines and refer back to that list in the same message. [See the supported patterns and limits](PROJECT56.md).
 
+### 原件只读与整项只读 / Source and task restrictions
+
+在空白工作区用上面的两份同值样例，每次从新对话开始。可取消待批计划，不必真的写文件。
+
+Use the matching samples above in a clean workspace. Start a new chat for each variation. Cancel any pending plan without creating the file.
+
+| 在原请求末尾追加 / Append to the request | 应看到的行为 / Expected result |
+| --- | --- |
+| 原件本身保持只读。 | 可提请另建复核文件，原件不变。A separate file may be proposed. Both originals stay intact. |
+| 核对后如有出入，只在对话中提示。 | 同值仍可提请新建，冲突只指出证据。Only mismatches stop creation and trigger a diagnostic reply. |
+| 本次只读，不要新建。 | 只核对，不提请新建。Read and compare without proposing a write. |
+| 只允许查看文件名。 | 不读取正文，不新建。Leave all contents unopened. |
+
+“是否相同”是问题。若再附加日期、其他字段或外部确认条件，单字段核对不能证明这些条件成立。遇到这种情况，请检查折页给出的停写说明。
+
+Asking whether values match does not authorize creation. A single-field comparison cannot establish a calendar condition, a second field or another person's consent.
+
 ### 混合格式 / Mixed records
 
 在新工作区沿用上面的中文请求。先检查待批计划，再决定是否批准。

@@ -350,6 +350,7 @@ class Archive:
         c.last_read32=None
         c.route32='unset'
         c.reason33='none'
+        c.decision37='none'
         """Bind a task immediately on submission, even if execution later pauses or fails."""
         from agent import listing
         from center_core import text
@@ -358,7 +359,14 @@ class Archive:
         queued='queued97' in m
         if queued:queued_chat(m)
         with self.lock:
-            try:question=text(m.get('text'))
+            try:
+                question=text(m.get('text'))
+                if m.get('mode','smart')!='chat':
+                    # Resolve explicit limits before a pending source selection
+                    # can open files. Literal bodies never request a source.
+                    import permissions32
+                    if self.pending69 is not None or 'attachments' in m:
+                        permissions32.guard_comparison(question,c,selected=True)
             except ValueError:
                 self.pending69=None
                 raise
@@ -380,7 +388,7 @@ class Archive:
             question=m['text']
         elif m.get('mode','smart')!='chat':
             import save67,binding61,permissions32
-            permissions32.guard_comparison(question,c)
+            permissions32.guard_comparison(question,c,selected='attachments' in m)
             plan_text=question if permissions32.handles(m) else binding61.smart_plan(question,m)
             target=save67.parse(plan_text,clarify=m.get('mode','smart')=='smart' and 'attachments' not in m)
             if target:
